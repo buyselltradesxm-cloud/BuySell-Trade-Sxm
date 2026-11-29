@@ -14,6 +14,8 @@
 		AA0123456789012345678911 /* SXMBrowseView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0123456789012345678912 /* SXMBrowseView.swift */; };
 		2FAD9763203C412B000D30F8 /* config.xml in Resources */ = {isa = PBXBuildFile; fileRef = 2FAD9762203C412B000D30F8 /* config.xml */; };
 		4D22ABE92AF431CB00220026 /* CapApp-SPM in Frameworks */ = {isa = PBXBuildFile; productRef = 4D22ABE82AF431CB00220026 /* CapApp-SPM */; };
+		B160AD012FCA4BEA8D082001 /* BigoAdapterTarget in Frameworks */ = {isa = PBXBuildFile; productRef = B160AD022FCA4BEA8D082002 /* BigoAdapterTarget */; };
+		C170AD012FCA4BEA8D083001 /* PangleAdapterTarget in Frameworks */ = {isa = PBXBuildFile; productRef = C170AD022FCA4BEA8D083002 /* PangleAdapterTarget */; };
 		50379B232058CBB4000EE86E /* capacitor.config.json in Resources */ = {isa = PBXBuildFile; fileRef = 50379B222058CBB4000EE86E /* capacitor.config.json */; };
 		504EC3081FED79650016851F /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 504EC3071FED79650016851F /* AppDelegate.swift */; };
 		504EC30D1FED79650016851F /* Main.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 504EC30B1FED79650016851F /* Main.storyboard */; };
@@ -51,6 +53,8 @@
 			buildActionMask = 2147483647;
 			files = (
 				4D22ABE92AF431CB00220026 /* CapApp-SPM in Frameworks */,
+				B160AD012FCA4BEA8D082001 /* BigoAdapterTarget in Frameworks */,
+				C170AD012FCA4BEA8D083001 /* PangleAdapterTarget in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -115,6 +119,8 @@
 			name = App;
 			packageProductDependencies = (
 				4D22ABE82AF431CB00220026 /* CapApp-SPM */,
+				B160AD022FCA4BEA8D082002 /* BigoAdapterTarget */,
+				C170AD022FCA4BEA8D083002 /* PangleAdapterTarget */,
 			);
 			productName = App;
 			productReference = 504EC3041FED79650016851F /* App.app */;
@@ -148,6 +154,8 @@
 			mainGroup = 504EC2FB1FED79650016851F;
 			packageReferences = (
 				D4C12C0A2AAA248700AAC8A2 /* XCLocalSwiftPackageReference "CapApp-SPM" */,
+				B160AD032FCA4BEA8D082003 /* XCRemoteSwiftPackageReference "googleads-mobile-ios-mediation-bigo" */,
+				C170AD032FCA4BEA8D083003 /* XCRemoteSwiftPackageReference "googleads-mobile-ios-mediation-pangle" */,
 			);
 			productRefGroup = 504EC3051FED79650016851F /* Products */;
 			projectDirPath = "";
@@ -344,6 +352,11 @@
 				);
 				MARKETING_VERSION = 1.0;
 				OTHER_SWIFT_FLAGS = "$(inherited) \"-D\" \"COCOAPODS\" \"-DDEBUG\"";
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-ObjC",
+					"-lc++",
+				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.korekdigitalmarketing.buyselltradesxm;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
@@ -366,6 +379,11 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-ObjC",
+					"-lc++",
+				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.korekdigitalmarketing.buyselltradesxm;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "";
@@ -404,11 +422,40 @@
 		};
 /* End XCLocalSwiftPackageReference section */
 
+/* Begin XCRemoteSwiftPackageReference section */
+		B160AD032FCA4BEA8D082003 /* XCRemoteSwiftPackageReference "googleads-mobile-ios-mediation-bigo" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/googleads/googleads-mobile-ios-mediation-bigo.git";
+			requirement = {
+				kind = revision;
+				revision = 0c722c3aa35e27e0331a1f8a2e278f8a14292cd1;
+			};
+		};
+		C170AD032FCA4BEA8D083003 /* XCRemoteSwiftPackageReference "googleads-mobile-ios-mediation-pangle" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/googleads/googleads-mobile-ios-mediation-pangle.git";
+			requirement = {
+				kind = revision;
+				revision = e2575c68eb62409ec9dba4a6f8950134c6f10256;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
 /* Begin XCSwiftPackageProductDependency section */
 		4D22ABE82AF431CB00220026 /* CapApp-SPM */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = D4C12C0A2AAA248700AAC8A2 /* XCLocalSwiftPackageReference "CapApp-SPM" */;
 			productName = "CapApp-SPM";
+		};
+		B160AD022FCA4BEA8D082002 /* BigoAdapterTarget */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = B160AD032FCA4BEA8D082003 /* XCRemoteSwiftPackageReference "googleads-mobile-ios-mediation-bigo" */;
+			productName = BigoAdapterTarget;
+		};
+		C170AD022FCA4BEA8D083002 /* PangleAdapterTarget */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = C170AD032FCA4BEA8D083003 /* XCRemoteSwiftPackageReference "googleads-mobile-ios-mediation-pangle" */;
+			productName = PangleAdapterTarget;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};
