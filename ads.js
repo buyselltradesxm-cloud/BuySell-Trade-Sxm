@@ -175,7 +175,7 @@
     return f;
   }
 
-  function renderReel(images, source) {
+  function renderReel(images, source, videoSlide) {
     var stage = el("span", "ad-reel");
     var video = el("video");
     video.muted = true;
@@ -190,20 +190,20 @@
       stage.appendChild(image);
     });
     video.poster = images[0];
-    stage.appendChild(video);
+    stage.insertBefore(video, stage.children[videoSlide] || null);
 
-    var videoSlide = images.length;
     var slide = 0;
-    var manual = false;
+    var paused = false; // the visitor's hold: tap the number on screen to stop or restart the carousel
     var current = stage.firstElementChild;
     // One button per slide: nobody has to wait for the video, and it stays reachable when a phone blocks or freezes auto-play.
     var nav = el("div", "ad-reel-nav");
     var buttons = Array.prototype.map.call(stage.children, function (child, i) {
-      var button = el("button", "", String(i + 1));
+      var button = el("button");
       button.type = "button";
-      if (i !== videoSlide) button.setAttribute("aria-label", "Photo " + (i + 1));
       button.addEventListener("click", function () {
-        if (i === videoSlide && slide === videoSlide && !video.muted) video.muted = true; // second tap: sound off
+        if (i !== slide) choose(i);
+        else if (i !== videoSlide) { paused = !paused; showSlide(); wait(); }
+        else if (!video.muted) video.muted = true; // second tap on Video: sound off
         else choose(i);
       });
       nav.appendChild(button);
@@ -221,7 +221,13 @@
       current.classList.remove("ad-reel-current");
       current = stage.children[slide];
       current.classList.add("ad-reel-current");
-      buttons.forEach(function (button, i) { button.setAttribute("aria-pressed", String(i === slide)); });
+      buttons.forEach(function (button, i) {
+        var held = paused && i === slide;
+        button.setAttribute("aria-pressed", String(i === slide));
+        if (i === videoSlide) return;
+        button.textContent = (held ? "⏸ " : "") + (i + 1);
+        button.setAttribute("aria-label", "Photo " + (i + 1) + (held ? (lang() === "fr" ? ", en pause" : ", paused") : ""));
+      });
       paintVideoButton();
     }
     showSlide();
@@ -233,19 +239,24 @@
       if (!video.src) video.src = source;
       return video.play();
     }
-    function choose(i) {
-      manual = true; // the visitor is in control: auto-advance stops
-      ++playback;
+    // A photo stays 3 seconds; the video plays to its end and its "ended" event moves on.
+    function wait() {
       clearTimeout(timer);
+      if (slide !== videoSlide && !paused && visible && !motion.matches) timer = setTimeout(next, 3000);
+    }
+    function choose(i) {
+      ++playback;
       video.pause();
       slide = i;
+      paused = false;
       // Sound only ever starts from a tap: browsers block it otherwise, and an ad should not talk by itself.
       video.muted = i !== videoSlide;
       showSlide();
       if (i === videoSlide) play().catch(function () {});
+      wait();
     }
     function next() {
-      if (manual || !visible || !stage.isConnected) return;
+      if (paused || motion.matches || !visible || !stage.isConnected) return;
       slide = (slide + 1) % stage.children.length;
       schedule();
     }
@@ -254,14 +265,10 @@
       clearTimeout(timer);
       video.pause();
       if (!visible || (DIRECT_ONLY && !window.__BST_AD_VISIBLE__)) { video.muted = true; return; }
-      if (manual) {
-        if (slide === videoSlide) play().catch(function () {});
-        return;
-      }
-      if (motion.matches) return;
+      if (motion.matches) return; // reduced motion: nothing moves on its own, the buttons still work
       if (slide !== videoSlide) {
         showSlide();
-        timer = setTimeout(next, 5000);
+        wait();
         return;
       }
       play().then(function () {
@@ -310,7 +317,8 @@
     var reel = CFG.campaignReels && CFG.campaignReels[c.id];
     if (key === "feed" && imgSrc && reel && safeImageSrc(reel.video)) {
       var images = [imgSrc].concat(reel.flyers || []).map(safeImageSrc).filter(Boolean);
-      var slideshow = renderReel(images, reel.video);
+      var place = Math.min(images.length, Math.max(0, (reel.videoPosition || images.length + 1) - 1));
+      var slideshow = renderReel(images, reel.video, place);
       stack = slideshow.stage;
       reelNav = slideshow.nav;
       a.appendChild(stack);

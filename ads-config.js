@@ -216,8 +216,9 @@ window.AdsConfig = {
   campaignReels: {
     "majesty-car-rental": {
       onceInFeed: true,
-      flyers: ["/ads/majesty-rental-flyer.webp", "/ads/majesty-tahoe-flyer.webp", "/ads/majesty-business.jpeg"],
-      video: "/ads/majesty-experience.mp4?v=sound"
+      flyers: ["/ads/majesty-tahoe-flyer.webp", "/ads/majesty-rental-flyer.webp"],
+      video: "/ads/majesty-experience.mp4?v=sound",
+      videoPosition: 3   // where the video sits among the slides
     }
   },
 
