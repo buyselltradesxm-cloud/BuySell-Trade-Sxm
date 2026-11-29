@@ -560,8 +560,9 @@ struct SXMBrandTitle: View {
     private let sun = Color(red: 242 / 255, green: 183 / 255, blue: 5 / 255)
     private let coral = Color(red: 228 / 255, green: 87 / 255, blue: 46 / 255)
 
-    private func word(_ text: String, _ color: Color, _ order: Double) -> some View {
+    private func word(_ text: String, _ color: Color, _ order: Double, spacing: CGFloat = 0) -> some View {
         Text(text)
+            .kerning(spacing)
             .foregroundColor(color)
             .opacity(shown ? 1 : 0)
             .offset(y: shown ? 0 : -10)
@@ -577,15 +578,14 @@ struct SXMBrandTitle: View {
                 word("Trade", coral, 2)
             }
             .font(.system(size: 19, weight: .heavy, design: .rounded))
-            word("SXM", ink, 3)
+            word("SXM", ink, 3, spacing: 4)
                 .font(.system(size: 12, weight: .black, design: .rounded))
-                .tracking(4)
         }
         .lineLimit(1)
         .minimumScaleFactor(0.7)
         .overlay(shine.mask(VStack(alignment: .leading, spacing: 0) {
             Text("Buy Sell Trade").font(.system(size: 19, weight: .heavy, design: .rounded))
-            Text("SXM").font(.system(size: 12, weight: .black, design: .rounded)).tracking(4)
+            Text("SXM").kerning(4).font(.system(size: 12, weight: .black, design: .rounded))
         }.lineLimit(1).minimumScaleFactor(0.7)))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Buy Sell Trade SXM")
