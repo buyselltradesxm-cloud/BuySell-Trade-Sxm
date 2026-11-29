@@ -312,7 +312,8 @@
       }, 8000);
       play().catch(function () {
         // The phone refused to start it (Low Power Mode, data saver): stay on the video with a play button.
-        if (attempt === playback && stage.isConnected) { clearTimeout(timer); tap.hidden = false; }
+        // and move on after 5 s, so the carousel never freezes
+        if (attempt === playback && stage.isConnected) { clearTimeout(timer); tap.hidden = false; timer = setTimeout(function () { if (attempt === playback) next(); }, 5000); }
       });
     }
     video.addEventListener("ended", function () { video.muted = true; video.currentTime = 0; if (slide === videoSlide) next(); });

@@ -14,7 +14,7 @@ const types = {
   ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
   ".json": "application/json; charset=utf-8", ".webmanifest": "application/manifest+json; charset=utf-8",
   ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".svg": "image/svg+xml",
-  ".ico": "image/x-icon", ".woff2": "font/woff2"
+  ".ico": "image/x-icon", ".woff2": "font/woff2", ".mp4": "video/mp4"
 };
 
 http.createServer((req, res) => {
@@ -25,7 +25,15 @@ http.createServer((req, res) => {
   fs.readFile(file, (error, data) => {
     if (error) { res.writeHead(404).end("not found"); return; }
     const type = types[path.extname(file).toLowerCase()] || "application/octet-stream";
-    res.writeHead(200, { "Content-Type": type, "Cache-Control": "no-store" });
+    // iPhones only play video from a server that answers byte ranges, as the live host does.
+    const range = /bytes=(\d+)-(\d*)/.exec(req.headers.range || "");
+    if (range) {
+      const from = +range[1], to = range[2] ? Math.min(+range[2], data.length - 1) : data.length - 1;
+      res.writeHead(206, { "Content-Type": type, "Accept-Ranges": "bytes", "Content-Range": `bytes ${from}-${to}/${data.length}`, "Content-Length": to - from + 1 });
+      res.end(data.subarray(from, to + 1));
+      return;
+    }
+    res.writeHead(200, { "Content-Type": type, "Cache-Control": "no-store", "Accept-Ranges": "bytes" });
     res.end(type.startsWith("text/html") ? data.toString("utf8").replace(/;\s*upgrade-insecure-requests/g, "") : data);
   });
 }).listen(port, () => console.log("smoke server on http://localhost:" + port));

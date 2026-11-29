@@ -1,0 +1,6 @@
+Please check the home screen.
+
+1. Sponsored ads (Majesty, Tchala Plus) change by themselves every 3 seconds; the video plays to the end.
+2. Pull down to refresh: the sponsored ads stay.
+3. Title next to the logo: Buy Sell Trade SXM, animated.
+4. Two small banners between listings.
