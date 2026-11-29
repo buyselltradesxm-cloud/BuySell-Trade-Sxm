@@ -51,6 +51,7 @@ public class SXMNativePlugin: CAPPlugin, CAPBridgedPlugin, ASWebAuthenticationPr
         CAPPluginMethod(name: "openWorkflow", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "workflowIdentity", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "refreshDone", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "messageArrived", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "pushStatus", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "pushEnable", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "pushDisable", returnType: CAPPluginReturnPromise),
@@ -259,8 +260,8 @@ public class SXMNativePlugin: CAPPlugin, CAPBridgedPlugin, ASWebAuthenticationPr
         DispatchQueue.main.async { [weak self] in self?.finishPush(["status": "error"]) }
     }
 
-    /// While the app is open the page already announces new messages.
-    public func willPresent(notification: UNNotification) -> UNNotificationPresentationOptions { [] }
+    /// Show the banner while the app is open too: native screens cover the page's own popup.
+    public func willPresent(notification: UNNotification) -> UNNotificationPresentationOptions { [.banner, .list, .sound] }
 
     /// A tapped notification is a new message: open the inbox.
     public func didReceive(response: UNNotificationResponse) {
@@ -326,6 +327,13 @@ public class SXMNativePlugin: CAPPlugin, CAPBridgedPlugin, ASWebAuthenticationPr
                 SXMAdReport.bannerUnitID = bannerId
             }
             self?.root?.setNativeAdsAllowed(allowed)
+            call.resolve()
+        }
+    }
+
+    @objc func messageArrived(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            NotificationCenter.default.post(name: .sxmMessageArrived, object: nil)
             call.resolve()
         }
     }

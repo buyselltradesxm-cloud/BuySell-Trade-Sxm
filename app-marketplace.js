@@ -3551,12 +3551,19 @@ window.addEventListener("popstate", ()=>{
   openListingFromUrl(true);
 });
 
-function showToast(msg){
+function showToast(msg, onTap){
   const toast = document.getElementById("toast");
   toast.textContent = msg;
+  if(onTap){ // a real button, so the keyboard and screen readers can open it too
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = msg;
+    button.onclick = ()=>{ toast.classList.remove("show"); onTap(); };
+    toast.replaceChildren(button);
+  }
   toast.classList.add("show");
   clearTimeout(showToast.timer);
-  showToast.timer = setTimeout(()=>toast.classList.remove("show"), 2200);
+  showToast.timer = setTimeout(()=>toast.classList.remove("show"), onTap ? 7000 : 2200);
 }
 
 function clearListingFromUrl(){
@@ -7435,6 +7442,8 @@ function clearAccountMessaging(){
 
 async function handleIncomingMessage(message){
   if(!message || !state.user || message.recipient_id !== state.user.id || isBlockedUser(message.sender_id)) return;
+  // The iPhone app draws Messages natively: tell it to reload now (older builds reject, ignored).
+  if(window.SXM?.shell().nativeWorkflows) SXM.plugin().messageArrived?.()?.catch(()=>{});
   const userId = state.user.id;
   const m = {...message};
   const convKey = (m.listing_id || "0") + ":" + m.sender_id;
@@ -7488,8 +7497,17 @@ async function handleIncomingMessage(message){
   if(!alreadyReading && state.user?.id === userId){
     pushNotification({kind:"message", title:(state.lang === "fr" ? "Nouveau message de " : "New message from ") + fromName,
       text:m.body, at:m.created_at, listingId:id, convKey});
-    showToast((state.lang === "fr" ? "Nouveau message de " : "New message from ") + fromName);
+    const preview = m.body.length > 90 ? m.body.slice(0, 90) + "…" : m.body;
+    showToast((state.lang === "fr" ? "Nouveau message de " : "New message from ") + fromName + "\n" + preview,
+      ()=>openMessages().then(()=>openInboxThread(convKey)));
   }
+}
+
+// Live events are lost while the page is in the background or offline: reload on return.
+function catchUpMessages(){
+  if(!state.user || document.hidden) return;
+  if(document.querySelector("#messagesModal.open")) loadInbox();
+  else refreshMessageBadge();
 }
 
 /* ---------------- INIT ---------------- */
@@ -7547,5 +7565,6 @@ if (willLoadListingsFromBackend()) {
 
   /* Realtime : messages entrants. RLS limite déjà la diffusion aux participants,
      on ignore donc simplement nos propres envois (sender === moi). */
-  SB.subscribeInbox(handleIncomingMessage);
+  SB.subscribeInbox(handleIncomingMessage, catchUpMessages);
+  document.addEventListener("visibilitychange", catchUpMessages);
 }

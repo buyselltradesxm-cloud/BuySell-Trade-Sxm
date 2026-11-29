@@ -467,9 +467,10 @@ struct SXMPhotoPicker: UIViewControllerRepresentable {
     }
 }
 
+extension Notification.Name { static let sxmMessageArrived = Notification.Name("sxmMessageArrived") }
+
 struct SXMInboxView: View {
     @ObservedObject var model: SXMWorkflowModel
-    @Environment(\.scenePhase) private var scenePhase
     var body: some View {
         List {
             if !model.error.isEmpty { Text(model.error).foregroundColor(.red) }
@@ -486,15 +487,15 @@ struct SXMInboxView: View {
                     }.padding(.vertical, 6)
                 }
             }
-            Button(model.text("Actualiser", "Refresh")) { Task { await model.inbox() } }
         }
         .refreshable { await model.inbox() }
         .task {
             while !Task.isCancelled {
-                if scenePhase == .active { await model.inbox() }
+                if UIApplication.shared.applicationState == .active { await model.inbox() }
                 do { try await Task.sleep(nanoseconds: 8_000_000_000) } catch { break }
             }
         }
+        .onReceive(NotificationCenter.default.publisher(for: .sxmMessageArrived)) { _ in Task { await model.inbox() } }
     }
 }
 
@@ -502,7 +503,6 @@ struct SXMThreadView: View {
     @ObservedObject var model: SXMWorkflowModel
     let thread: SXMThread
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.scenePhase) private var scenePhase
     @State private var messages: [SXMMessage] = []
     @State private var loading = false
     @State private var sending = false
@@ -571,7 +571,7 @@ struct SXMThreadView: View {
                     }
                     TextField(model.text("Votre message", "Your message"), text: draft).textFieldStyle(.roundedBorder).disabled(sending)
                     HStack {
-                        Button(model.text("Actualiser", "Refresh")) { Task { await load(manual: true) } }.disabled(loading || sending)
+                        if uncertain { Button(model.text("Actualiser", "Refresh")) { Task { await load(manual: true) } }.disabled(loading || sending) }
                         Spacer()
                         Button { Task { await send() } } label: {
                             if sending { ProgressView() } else { Text(model.text("Envoyer", "Send")) }
@@ -599,10 +599,11 @@ struct SXMThreadView: View {
         .onChange(of: model.session?.userId) { _ in messages = [] }
         .task {
             while !Task.isCancelled && !blocked && model.session?.userId != nil {
-                if scenePhase == .active { await load() }
+                if UIApplication.shared.applicationState == .active { await load() }
                 do { try await Task.sleep(nanoseconds: 6_000_000_000) } catch { break }
             }
         }
+        .onReceive(NotificationCenter.default.publisher(for: .sxmMessageArrived)) { _ in Task { await load() } }
     }
     private func load(older: Bool = false, manual: Bool = false) async {
         guard !loading, !blocked else { return }

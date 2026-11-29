@@ -1267,19 +1267,29 @@
         .sort(function (a, b) { return String(b.lastAt || "").localeCompare(String(a.lastAt || "")); });
     },
 
-    // abonnement realtime : cb(message) à chaque nouveau message reçu.
+    // abonnement realtime : cb(message) à chaque nouveau message reçu ;
+    // onRejoin() après une reconnexion (les messages manqués ne sont pas rejoués).
     // renvoie une fonction pour se désabonner (ou no-op).
-    subscribeInbox: function (cb) {
+    subscribeInbox: function (cb, onRejoin) {
       if (!window.db) return function () {};
-      var channel = window.db
-        .channel("inbox-" + Math.random().toString(36).slice(2))
-        .on(
-          "postgres_changes",
-          { event: "INSERT", schema: "public", table: "messages" },
-          function (payload) { cb && cb(payload.new); }
-        )
-        .subscribe();
-      return function () { window.db.removeChannel(channel); };
+      var channel = null, stopped = false, joined = false;
+      // Load the login token before joining: a join sent without it stays anonymous, and RLS then delivers nothing.
+      window.db.realtime.setAuth().catch(function () {}).then(function () {
+        if (stopped) return;
+        channel = window.db
+          .channel("inbox-" + Math.random().toString(36).slice(2))
+          .on(
+            "postgres_changes",
+            { event: "INSERT", schema: "public", table: "messages" },
+            function (payload) { cb && cb(payload.new); }
+          )
+          .subscribe(function (status) {
+            if (status !== "SUBSCRIBED") return;
+            if (joined && onRejoin) onRejoin();
+            joined = true;
+          });
+      });
+      return function () { stopped = true; if (channel) window.db.removeChannel(channel); };
     },
 
     /* ---------------- BLOCKED USERS ---------------- */
