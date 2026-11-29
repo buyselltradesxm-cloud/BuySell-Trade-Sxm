@@ -175,60 +175,85 @@
     return f;
   }
 
-  function renderReel(images, source, videoSlide) {
+  // Sponsor carousel (campaignReels). Every slide fills the same 4:3 frame: the sharp picture on a blurred
+  // copy of itself, so nothing is cut. Slides move left to right, photos stay 3 s, the video plays to its end.
+  function renderReel(images, source, videoSlide, poster) {
+    var fr = lang() === "fr";
     var stage = el("span", "ad-reel");
-    var video = el("video");
+    var video = el("video", "ad-slide-media");
     video.muted = true;
     video.playsInline = true;
     video.preload = "none";
+    video.poster = poster || images[0];
     video.setAttribute("aria-hidden", "true");
+    function addSlide(backdrop, media) {
+      var box = el("span", "ad-slide");
+      var back = el("img", "ad-slide-bg");
+      back.src = backdrop;
+      back.alt = "";
+      box.appendChild(back);
+      box.appendChild(media);
+      return box;
+    }
     images.forEach(function (src) {
-      var image = el("img");
+      var image = el("img", "ad-slide-media");
       image.src = src;
       image.alt = "";
-      image.loading = "lazy";
-      stage.appendChild(image);
+      stage.appendChild(addSlide(src, image));
     });
-    video.poster = images[0];
-    stage.insertBefore(video, stage.children[videoSlide] || null);
+    stage.insertBefore(addSlide(poster || images[0], video), stage.children[videoSlide] || null);
 
     var slide = 0;
-    var paused = false; // the visitor's hold: tap the number on screen to stop or restart the carousel
+    var paused = false; // the visitor's hold: tap the dot of the slide on screen to stop or restart
     var current = stage.firstElementChild;
-    // One button per slide: nobody has to wait for the video, and it stays reachable when a phone blocks or freezes auto-play.
+    current.classList.add("ad-reel-current");
+    function noop() {}
+    // Dots and sound sit in a strip under the picture, outside the link: a tap on them must not open WhatsApp.
     var nav = el("div", "ad-reel-nav");
     var buttons = Array.prototype.map.call(stage.children, function (child, i) {
-      var button = el("button");
+      var button = el("button", i === videoSlide ? "ad-video-dot" : "");
       button.type = "button";
       button.addEventListener("click", function () {
-        if (i !== slide) choose(i);
-        else if (i !== videoSlide) { paused = !paused; showSlide(); wait(); }
-        else if (!video.muted) video.muted = true; // second tap on Video: sound off
-        else choose(i);
+        if (i !== slide) return choose(i);
+        paused = !paused;
+        showSlide();
+        if (i !== videoSlide) wait();
+        else if (paused) video.pause();
+        else play().catch(noop);
       });
       nav.appendChild(button);
       return button;
     });
-    // The video button also says whether the sound is on.
-    function paintVideoButton() {
-      var fr = lang() === "fr", word = fr ? "Vidéo" : "Video", shown = slide === videoSlide;
-      buttons[videoSlide].textContent = (!shown ? "▶ " : video.muted ? "🔇 " : "🔊 ") + word;
-      buttons[videoSlide].setAttribute("aria-label", !shown ? word : word + ", " +
-        (video.muted ? (fr ? "activer le son" : "turn sound on") : (fr ? "couper le son" : "turn sound off")));
+    var sound = el("button", "ad-reel-sound");
+    sound.type = "button";
+    sound.addEventListener("click", function () {
+      video.muted = !video.muted; // sound only ever starts from a tap: browsers block it otherwise
+      if (!video.muted && video.paused) { paused = false; showSlide(); play().catch(noop); }
+    });
+    function paintSound() {
+      sound.hidden = slide !== videoSlide;
+      sound.textContent = video.muted ? "🔇" : "🔊";
+      sound.setAttribute("aria-label", video.muted ? (fr ? "Activer le son" : "Turn sound on") : (fr ? "Couper le son" : "Turn sound off"));
     }
-    video.addEventListener("volumechange", paintVideoButton);
+    video.addEventListener("volumechange", paintSound);
     function showSlide() {
-      current.classList.remove("ad-reel-current");
-      current = stage.children[slide];
-      current.classList.add("ad-reel-current");
+      var incoming = stage.children[slide];
+      if (incoming !== current) {
+        // the one on screen leaves to the right while the next comes in from the left
+        Array.prototype.forEach.call(stage.children, function (other) { other.classList.remove("ad-reel-leaving"); });
+        current.classList.remove("ad-reel-current");
+        current.classList.add("ad-reel-leaving");
+        current = incoming;
+        current.classList.add("ad-reel-current");
+      }
       buttons.forEach(function (button, i) {
         var held = paused && i === slide;
+        var name = i === videoSlide ? (fr ? "Vidéo" : "Video") : "Photo " + (i + 1);
         button.setAttribute("aria-pressed", String(i === slide));
-        if (i === videoSlide) return;
-        button.textContent = (held ? "⏸ " : "") + (i + 1);
-        button.setAttribute("aria-label", "Photo " + (i + 1) + (held ? (lang() === "fr" ? ", en pause" : ", paused") : ""));
+        button.setAttribute("aria-label", name + (held ? (fr ? ", en pause" : ", paused") : ""));
+        button.classList.toggle("ad-held", held);
       });
-      paintVideoButton();
+      paintSound();
     }
     showSlide();
     var timer;
@@ -247,12 +272,11 @@
     function choose(i) {
       ++playback;
       video.pause();
+      video.muted = true;
       slide = i;
       paused = false;
-      // Sound only ever starts from a tap: browsers block it otherwise, and an ad should not talk by itself.
-      video.muted = i !== videoSlide;
       showSlide();
-      if (i === videoSlide) play().catch(function () {});
+      if (i === videoSlide) play().catch(noop);
       wait();
     }
     function next() {
@@ -265,12 +289,13 @@
       clearTimeout(timer);
       video.pause();
       if (!visible || (DIRECT_ONLY && !window.__BST_AD_VISIBLE__)) { video.muted = true; return; }
-      if (motion.matches) return; // reduced motion: nothing moves on its own, the buttons still work
+      if (motion.matches) return; // reduced motion: nothing moves on its own, the dots still work
       if (slide !== videoSlide) {
         showSlide();
         wait();
         return;
       }
+      if (paused) return;
       play().then(function () {
         if (attempt === playback && stage.isConnected) showSlide();
       }).catch(function () {
@@ -280,7 +305,7 @@
     video.addEventListener("ended", function () { video.muted = true; video.currentTime = 0; if (slide === videoSlide) next(); });
     // Tapping anything else (a listing, a window opening over the ad) or leaving the page silences it.
     document.addEventListener("click", function (event) {
-      if (!video.muted && !stage.contains(event.target) && !nav.contains(event.target)) video.muted = true;
+      if (!video.muted && event.target !== sound && !stage.contains(event.target) && !nav.contains(event.target)) video.muted = true;
     }, true);
     document.addEventListener("visibilitychange", function () {
       if (document.hidden) { video.muted = true; video.pause(); }
@@ -296,7 +321,37 @@
       }, { threshold: 0.5 });
       observer.observe(stage);
     }
-    return { stage: stage, nav: nav };
+    return { stage: stage, nav: nav, sound: sound };
+  }
+
+  // A compact card: the picture with nothing on top of it, a strip with the label and controls, short text.
+  function renderReelCard(container, key, c, href, cover, reel) {
+    var images = [cover].concat(reel.flyers || []).map(safeImageSrc).filter(Boolean);
+    var place = Math.min(images.length, Math.max(0, (reel.videoPosition || images.length + 1) - 1));
+    var show = renderReel(images, reel.video, place, safeImageSrc(reel.videoPoster));
+    function link(cls) {
+      var a = el("a", cls);
+      a.href = href;
+      a.target = "_blank";
+      a.rel = "sponsored noopener nofollow";
+      a.addEventListener("click", function () { track("ad_click", { slot: key, type: "campaign", id: c.id }); });
+      return a;
+    }
+    var card = el("div", "ad-reel-card");
+    card.setAttribute("data-ad-id", c.id || "");
+    var picture = link("ad-reel-link");
+    picture.tabIndex = -1; // the text link below is the one for keyboards and screen readers
+    picture.setAttribute("aria-hidden", "true");
+    picture.appendChild(show.stage);
+    var bar = el("div", "ad-reel-bar");
+    [flag(L(CFG.label) || "Sponsored"), show.nav, show.sound].forEach(function (part) { bar.appendChild(part); });
+    var text = link("ad-reel-text");
+    if (L(c.headline)) text.appendChild(el("strong", "", L(c.headline)));
+    text.appendChild(el("span", "", [c.sponsor, L(c.text)].filter(Boolean).join(" · ")));
+    if (L(c.cta)) text.appendChild(el("b", "", L(c.cta) + " ›"));
+    [picture, bar, text].forEach(function (part) { card.appendChild(part); });
+    mount(container, card, "campaign", c.id);
+    track("ad_impression", { slot: key, type: "campaign", id: c.id });
   }
 
   function renderCampaign(container, key, c) {
@@ -305,6 +360,9 @@
     var downloadUrl = note && safeHttpUrl(note.url);
     if (downloadUrl) href = downloadUrl;
     if (!href) { collapse(container); return; }   // pickCampaign already filters this, belt-and-suspenders
+    var imgSrc = safeImageSrc(c.image);
+    var reel = CFG.campaignReels && CFG.campaignReels[c.id];
+    if (key === "feed" && imgSrc && reel && safeImageSrc(reel.video)) { renderReelCard(container, key, c, href, imgSrc, reel); return; }
     var a = el("a", "ad-unit ad-campaign");
     if (c.id === "triple-r") a.classList.add("ad-restaurant");
     a.href = href;
@@ -312,17 +370,7 @@
     a.rel = "sponsored noopener nofollow";
     a.setAttribute("data-ad-id", c.id || "");
     a.appendChild(flag(L(CFG.label) || "Sponsored"));
-    var stack, reelNav;
-    var imgSrc = safeImageSrc(c.image);
-    var reel = CFG.campaignReels && CFG.campaignReels[c.id];
-    if (key === "feed" && imgSrc && reel && safeImageSrc(reel.video)) {
-      var images = [imgSrc].concat(reel.flyers || []).map(safeImageSrc).filter(Boolean);
-      var place = Math.min(images.length, Math.max(0, (reel.videoPosition || images.length + 1) - 1));
-      var slideshow = renderReel(images, reel.video, place);
-      stack = slideshow.stage;
-      reelNav = slideshow.nav;
-      a.appendChild(stack);
-    }
+    var stack;
     var flyers = CFG.campaignFlyers && CFG.campaignFlyers[c.id];
     var frenchFlyer = flyers && safeImageSrc(flyers.fr);
     var englishFlyer = flyers && safeImageSrc(flyers.en);
@@ -351,14 +399,14 @@
       });
       a.appendChild(img);
     }
-    if ((!stack || reel) && (L(c.headline) || L(c.text))) {
+    if (!stack && (L(c.headline) || L(c.text))) {
       var body = el("span", "ad-body");
       if (L(c.headline)) body.appendChild(el("strong", "ad-head", L(c.headline)));
       if (L(c.text)) body.appendChild(el("span", "ad-text", L(c.text)));
       if (L(c.cta)) body.appendChild(el("span", "ad-cta", L(c.cta)));
       a.appendChild(body);
     }
-    if ((!stack || reel) && c.sponsor) a.appendChild(el("span", "ad-sponsor", c.sponsor));
+    if (!stack && c.sponsor) a.appendChild(el("span", "ad-sponsor", c.sponsor));
     if (c.id === "triple-r") {
       var website = el("span", "ad-website", href);
       website.setAttribute("translate", "no");
@@ -374,7 +422,6 @@
       a.appendChild(caption);
     }
     mount(container, a, "campaign", c.id);
-    if (reelNav) container.appendChild(reelNav); // outside the link: a tap here must not open WhatsApp
     track("ad_impression", { slot: key, type: "campaign", id: c.id });
   }
 
@@ -775,12 +822,31 @@
       ".content-ad .ad-unit.ad-flyer-campaign{flex-direction:column;align-items:center;gap:8px;animation:ad-flyer-arrive .55s ease-out both;}",
       ".content-ad .ad-flyer-campaign .ad-flag{position:static;align-self:flex-start;}",
       ".ad-flyers{display:grid;width:100%;max-width:600px;}",
-      ".ad-reel{display:block;position:relative;width:100%;max-width:440px;aspect-ratio:1;margin-inline:auto;background:#f1ece0;border-radius:9px;overflow:hidden;}",
-      ".ad-reel img,.ad-reel video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:0;transition:opacity .3s ease;}",
-      ".ad-reel .ad-reel-current{opacity:1;}",
-      ".ad-reel-nav{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:8px;}",
-      ".ad-reel-nav button{min-width:44px;min-height:44px;padding:0 14px;border:1.5px solid rgba(19,42,46,.25);border-radius:22px;background:var(--white,#fff);color:var(--ink,#132a2e);font:inherit;font-size:14px;font-weight:700;cursor:pointer;}",
-      ".ad-reel-nav button[aria-pressed=true]{background:var(--ink,#132a2e);border-color:var(--ink,#132a2e);color:#fff;}",
+      ".ad-reel-card{max-width:360px;margin-inline:auto;overflow:hidden;border:1.5px solid rgba(19,42,46,.18);border-radius:14px;background:var(--white,#fff);}",
+      ".ad-reel-link{display:block;}",
+      ".ad-reel{display:block;position:relative;width:100%;aspect-ratio:4/3;overflow:hidden;background:#132a2e;}",
+      ".ad-slide{position:absolute;inset:0;overflow:hidden;transform:translateX(-100%);visibility:hidden;}",
+      ".ad-slide>*{position:absolute;inset:0;width:100%;height:100%;}",
+      ".ad-slide-bg{object-fit:cover;filter:blur(16px) brightness(.7);transform:scale(1.15);}",
+      ".ad-slide-media{object-fit:contain;}",
+      ".ad-slide.ad-reel-current{transform:none;visibility:visible;transition:transform .5s ease;}",
+      ".ad-slide.ad-reel-leaving{transform:translateX(100%);visibility:visible;transition:transform .5s ease;}",
+      "@media(prefers-reduced-motion:reduce){.ad-slide{transition:none!important;}}",
+      ".ad-reel-bar{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;min-height:36px;padding:3px 10px 0;}",
+      ".ad-reel-bar .ad-flag{justify-self:start;}",
+      ".ad-reel-nav{grid-column:2;display:flex;}",
+      ".ad-reel-nav button{display:grid;place-items:center;width:28px;height:30px;padding:0;border:0;background:none;color:var(--ink,#132a2e);cursor:pointer;}",
+      ".ad-reel-nav button::before{content:'';width:8px;height:8px;border-radius:50%;background:rgba(19,42,46,.25);}",
+      ".ad-reel-nav button.ad-video-dot::before{width:0;height:0;border-radius:0;background:none;border-left:9px solid rgba(19,42,46,.35);border-block:5px solid transparent;}",
+      ".ad-reel-nav button[aria-pressed=true]::before{background:var(--ink,#132a2e);transform:scale(1.25);}",
+      ".ad-reel-nav button.ad-video-dot[aria-pressed=true]::before{background:none;border-left-color:var(--ink,#132a2e);}",
+      ".ad-reel-nav button.ad-held::before{content:'❚❚';width:auto;height:auto;border:0;background:none;font-size:9px;transform:none;}",
+      ".ad-reel-sound{grid-column:3;justify-self:end;display:grid;place-items:center;width:32px;height:32px;padding:0;border:1px solid rgba(19,42,46,.2);border-radius:50%;background:var(--white,#fff);font-size:15px;cursor:pointer;}",
+      ".ad-reel-sound[hidden]{display:none;}",
+      ".ad-reel-text{display:flex;flex-direction:column;gap:2px;padding:4px 12px 11px;color:var(--ink,#132a2e);text-decoration:none;}",
+      ".ad-reel-text strong{font-size:15px;line-height:1.25;}",
+      ".ad-reel-text span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-size:12px;line-height:1.35;color:var(--mute,#5b6b6e);}",
+      ".ad-reel-text b{font-size:13px;color:var(--sea-deep,#0a5a66);}",
       ".ad-flyers img{grid-area:1/1;display:block;width:100%;height:auto;border-radius:9px;}",
       ".ad-flyers img+img{opacity:0;animation:ad-flyer-switch 10s ease-in-out infinite;}",
       ".ad-flyer-campaign:focus-visible .ad-flyers img+img{animation-play-state:paused;}",

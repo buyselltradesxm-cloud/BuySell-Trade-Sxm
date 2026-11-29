@@ -218,7 +218,8 @@ window.AdsConfig = {
       onceInFeed: true,
       flyers: ["/ads/majesty-tahoe-flyer.webp", "/ads/majesty-rental-flyer.webp"],
       video: "/ads/majesty-experience.mp4?v=sound",
-      videoPosition: 3   // where the video sits among the slides
+      videoPosition: 3,  // where the video sits among the slides
+      videoPoster: "/ads/majesty-video-poster.webp" // still from the video, shown before it starts
     }
   },
 

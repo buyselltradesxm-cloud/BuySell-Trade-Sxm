@@ -9,7 +9,7 @@ Before publishing a new sponsor, check how it looks and give it a section that f
 
 - Any shape works. The picture keeps its proportions, is never cropped and is at most 440 px tall.
 - Text sits under the picture. On desktop, a tall picture has its text beside it.
-- Videos play in a square stage (`campaignReels`), so tall and wide slides both fit.
+- A carousel (`campaignReels`) is a compact card with a 4:3 frame: each slide sits on a blurred copy of itself, so it fills the frame and nothing is cut. Give `videoPoster` a still from the video.
 - Shrink big files first (about 1200 px on the long side, under 200 KB for images).
 - Look at it on a computer and a phone (FR and EN) before it goes live, and adjust the layout in `ads.js` if the text is squeezed or the card is too big.
 
