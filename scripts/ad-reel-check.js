@@ -55,14 +55,14 @@ function serve(route) {
     assert.strictEqual(await current(), order[0]);
     assert.strictEqual(await sound.isVisible(), false, "no sound button on a photo");
 
-    if (reducedMotion === "no-preference" && !appWithoutVisibility) {
+    if (!appWithoutVisibility) {
       const started = Date.now();
       await shows(order[1]);
       assert(Date.now() - started < 5000, "a photo should switch after about 3 seconds");
       // left to right: the incoming slide comes from the left, the outgoing one leaves to the right
       await page.waitForTimeout(150);
       const motion = await page.evaluate(() => { const x = (s) => document.querySelector(s).getBoundingClientRect().left - document.querySelector(".ad-reel").getBoundingClientRect().left; return [x(".ad-reel-current"), x(".ad-reel-leaving")]; });
-      assert(motion[0] < 0 && motion[1] > 0, "slides must move left to right: " + motion);
+      if (reducedMotion === "no-preference") assert(motion[0] < 0 && motion[1] > 0, "slides must move left to right: " + motion);
       await shows("video");
       await page.waitForTimeout(4500);
       assert.strictEqual(await current(), "video", "the video is not cut short");
@@ -104,7 +104,7 @@ function serve(route) {
     await page.waitForTimeout(3800);
     assert.strictEqual(await current(), order[3], "a held photo stays put");
     await dots.nth(3).click();
-    if (reducedMotion === "no-preference" && !appWithoutVisibility) await shows(order[0]);
+    if (!appWithoutVisibility) await shows(order[0]);
     assert.strictEqual(page.context().pages().length, 1, "a control tap must not open the link");
     assert.strictEqual(await page.locator(".ad-reel-text").getAttribute("href"), campaign.url);
     if (process.argv[2] && !appWithoutVisibility) {

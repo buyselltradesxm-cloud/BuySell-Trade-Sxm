@@ -272,7 +272,7 @@
     // A photo stays 3 seconds; the video plays to its end and its "ended" event moves on.
     function wait() {
       clearTimeout(timer);
-      if (slide !== videoSlide && !paused && visible && !motion.matches) timer = setTimeout(next, 3000);
+      if (slide !== videoSlide && !paused && visible) timer = setTimeout(next, 3000);
     }
     function choose(i) {
       tap.hidden = true;
@@ -286,7 +286,7 @@
       wait();
     }
     function next() {
-      if (paused || motion.matches || !visible || !stage.isConnected) return;
+      if (paused || !visible || !stage.isConnected) return;
       slide = (slide + 1) % stage.children.length;
       schedule();
     }
@@ -295,7 +295,7 @@
       clearTimeout(timer);
       video.pause();
       if (!visible || (DIRECT_ONLY && !window.__BST_AD_VISIBLE__)) { video.muted = true; return; }
-      if (motion.matches) return; // reduced motion: nothing moves on its own, the dots still work
+      // Reduce Motion still advances (the owner wants it automatic); only the slide animation is dropped in CSS.
       if (slide !== videoSlide) {
         showSlide();
         wait();

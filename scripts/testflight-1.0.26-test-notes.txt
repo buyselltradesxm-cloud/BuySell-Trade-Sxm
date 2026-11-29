@@ -1,0 +1,5 @@
+Please check the home screen.
+
+1. Next to the logo: "Buy Sell Trade" in color with "SXM" below, words dropping in, then a light shine every few seconds (still if Reduce Motion is on).
+2. Sponsored ads (Majesty, Tchala Plus): pictures change every 3 seconds by themselves, the video plays to the end.
+3. Two small banners between listings (from 1.0.25).

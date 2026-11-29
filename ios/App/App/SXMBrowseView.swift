@@ -550,6 +550,70 @@ extension SXMListing {
 
 private let sea = Color(red: 11 / 255, green: 110 / 255, blue: 127 / 255)
 private let ink = Color(red: 19 / 255, green: 42 / 255, blue: 46 / 255)
+
+/// The brand name next to the logo: each word drops in, then a light sweep crosses it every few seconds.
+/// Kept as simple statements: long mixed expressions time out in the Swift compiler.
+struct SXMBrandTitle: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var shown = false
+    @State private var sweep: CGFloat = -1
+    private let sun = Color(red: 242 / 255, green: 183 / 255, blue: 5 / 255)
+    private let coral = Color(red: 228 / 255, green: 87 / 255, blue: 46 / 255)
+
+    private func word(_ text: String, _ color: Color, _ order: Double) -> some View {
+        Text(text)
+            .foregroundColor(color)
+            .opacity(shown ? 1 : 0)
+            .offset(y: shown ? 0 : -10)
+            .scaleEffect(shown ? 1 : 0.6)
+            .animation(reduceMotion ? nil : .spring(response: 0.45, dampingFraction: 0.55).delay(order * 0.12), value: shown)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 4) {
+                word("Buy", sea, 0)
+                word("Sell", sun, 1)
+                word("Trade", coral, 2)
+            }
+            .font(.system(size: 19, weight: .heavy, design: .rounded))
+            word("SXM", ink, 3)
+                .font(.system(size: 12, weight: .black, design: .rounded))
+                .tracking(4)
+        }
+        .lineLimit(1)
+        .minimumScaleFactor(0.7)
+        .overlay(shine.mask(VStack(alignment: .leading, spacing: 0) {
+            Text("Buy Sell Trade").font(.system(size: 19, weight: .heavy, design: .rounded))
+            Text("SXM").font(.system(size: 12, weight: .black, design: .rounded)).tracking(4)
+        }.lineLimit(1).minimumScaleFactor(0.7)))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Buy Sell Trade SXM")
+        .accessibilityAddTraits(.isHeader)
+        .onAppear(perform: start)
+    }
+
+    private var shine: some View {
+        GeometryReader { box in
+            LinearGradient(colors: [.clear, Color.white.opacity(0.8), .clear], startPoint: .leading, endPoint: .trailing)
+                .frame(width: box.size.width * 0.4)
+                .offset(x: sweep * box.size.width)
+        }
+        .allowsHitTesting(false)
+    }
+
+    private func start() {
+        if reduceMotion {
+            shown = true
+            return
+        }
+        shown = true
+        sweep = -0.5
+        withAnimation(.easeInOut(duration: 1.4).delay(0.9).repeatForever(autoreverses: false).delay(2.5)) {
+            sweep = 1.2
+        }
+    }
+}
 private let paper = Color(red: 251 / 255, green: 247 / 255, blue: 239 / 255)
 
 private enum SXMAreas {
@@ -637,8 +701,7 @@ struct SXMBrowseView: View {
     private var header: some View {
         HStack(spacing: 12) {
             Image("MarketLogo").resizable().scaledToFit().frame(width: 44, height: 44).accessibilityHidden(true)
-            Text(fr ? "Découvrir" : "Discover")
-                .font(.system(size: 22, weight: .bold, design: .rounded)).foregroundColor(ink)
+            SXMBrandTitle()
             Spacer(minLength: 0)
             Image(systemName: "globe.americas.fill").foregroundColor(sea)
                 .accessibilityLabel(fr ? "Langue" : "Language")
