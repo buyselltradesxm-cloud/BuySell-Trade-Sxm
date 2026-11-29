@@ -18,6 +18,17 @@ function whatsNewFor(locale, notes) {
   return locale.toLowerCase().startsWith('fr') ? notes.fr : notes.en;
 }
 
+// Optional App Store SEO text (name, subtitle, keywords per language), applied with the next submission.
+function readListing(file = path.join(__dirname, 'appstore-listing.json')) {
+  if (!fs.existsSync(file)) return null;
+  const listing = JSON.parse(fs.readFileSync(file, 'utf8'));
+  for (const [lang, t] of Object.entries(listing)) {
+    if (!t.name || t.name.length > 30 || (t.subtitle || '').length > 30 || (t.keywords || '').length > 100)
+      throw new Error(`App Store listing "${lang}" is over Apple's limits (name/subtitle 30, keywords 100)`);
+  }
+  return listing;
+}
+
 function readNotes(version) {
   const text = fs.readFileSync(path.join(__dirname, `appstore-${version}-whats-new.txt`), 'utf8');
   const fr = (text.match(/FRANÇAIS\s*\n([\s\S]*?)(?:\n\s*ENGLISH|$)/) || [])[1]?.trim();
@@ -60,7 +71,10 @@ async function submit(api, version, notes, dryRun, opts = {}) {
   if (versions.data.some(v => v.attributes.versionString === version && !EDITABLE.includes(v.attributes.appStoreState)))
     throw new Error(`Version ${version} already exists and is not editable — nothing changed`);
   plan.steps.push(target ? (target.attributes.versionString === version ? `use editable version ${version}` : `rename editable ${target.attributes.versionString} to ${version}`) : `create version ${version}`);
-  plan.steps.push(`attach build ${build.attributes.version} (${build.id})`, 'set What\'s New on every localization', 'add to a review submission and submit');
+  const listing = opts.listing || null;
+  plan.steps.push(`attach build ${build.attributes.version} (${build.id})`, 'set What\'s New on every localization');
+  if (listing) plan.steps.push('set App Store name, subtitle and keywords from appstore-listing.json');
+  plan.steps.push('add to a review submission and submit');
   if (dryRun) return plan;
 
   if (!target) {
@@ -74,11 +88,27 @@ async function submit(api, version, notes, dryRun, opts = {}) {
 
   const locs = await api(`/v1/appStoreVersions/${target.id}/appStoreVersionLocalizations?limit=50`);
   if (!locs.data.length) throw new Error('The version has no localizations; fill the App Store page first');
+  const textFor = locale => listing && listing[locale.toLowerCase().startsWith('fr') ? 'fr' : 'en'];
   for (const loc of locs.data) {
-    await api(`/v1/appStoreVersionLocalizations/${loc.id}`, 'PATCH', {data: {type: 'appStoreVersionLocalizations', id: loc.id,
-      attributes: {whatsNew: whatsNewFor(loc.attributes.locale, notes)}}});
+    const attributes = {whatsNew: whatsNewFor(loc.attributes.locale, notes)};
+    if (textFor(loc.attributes.locale)) attributes.keywords = textFor(loc.attributes.locale).keywords;
+    await api(`/v1/appStoreVersionLocalizations/${loc.id}`, 'PATCH', {data: {type: 'appStoreVersionLocalizations', id: loc.id, attributes}});
   }
   plan.locales = locs.data.map(l => l.attributes.locale);
+
+  if (listing) {
+    // Name and subtitle live on the app info that belongs to the version being prepared (not the live one).
+    const LIVE = ['READY_FOR_SALE', 'READY_FOR_DISTRIBUTION', 'ACCEPTED', 'REPLACED_WITH_NEW_INFO'];
+    const infos = await api(`/v1/apps/${APP}/appInfos`);
+    const info = infos.data.find(i => !LIVE.includes(i.attributes.state || i.attributes.appStoreState));
+    if (!info) throw new Error('No editable app info for the name/subtitle — not submitted');
+    const infoLocs = await api(`/v1/appInfos/${info.id}/appInfoLocalizations?limit=50`);
+    for (const loc of infoLocs.data) {
+      const t = textFor(loc.attributes.locale);
+      if (t) await api(`/v1/appInfoLocalizations/${loc.id}`, 'PATCH', {data: {type: 'appInfoLocalizations', id: loc.id,
+        attributes: {name: t.name, subtitle: t.subtitle}}});
+    }
+  }
 
   let draft = subs.data.find(s => s.attributes.state === 'READY_FOR_REVIEW');
   if (!draft) draft = (await api('/v1/reviewSubmissions', 'POST', {data: {type: 'reviewSubmissions',
@@ -97,11 +127,11 @@ async function submit(api, version, notes, dryRun, opts = {}) {
   return plan;
 }
 
-module.exports = {submit, whatsNewFor, readNotes};
+module.exports = {submit, whatsNewFor, readNotes, readListing};
 if (require.main === module) {
   const version = process.env.APPSTORE_VERSION || '';
   const dryRun = process.env.APPSTORE_DRY_RUN !== 'false';
-  submit(appleClient(process.env), version, readNotes(version), dryRun, {replaceWaiting: process.env.APPSTORE_REPLACE_WAITING === 'true'}).then(plan => {
+  submit(appleClient(process.env), version, readNotes(version), dryRun, {replaceWaiting: process.env.APPSTORE_REPLACE_WAITING === 'true', listing: readListing()}).then(plan => {
     fs.writeFileSync('appstore-submit-result.json', JSON.stringify(plan, null, 2) + '\n');
     console.log(JSON.stringify(plan, null, 2));
   }).catch(error => { console.error(error.message); process.exit(1); });
