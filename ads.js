@@ -326,7 +326,9 @@
 
   // A compact card: the picture with nothing on top of it, a strip with the label and controls, short text.
   function renderReelCard(container, key, c, href, cover, reel) {
-    var images = [cover].concat(reel.flyers || []).map(safeImageSrc).filter(Boolean);
+    // byLanguage: the visitor's language flyer first, the other one last
+    var own = reel.byLanguage && reel.byLanguage[lang() === "fr" ? "fr" : "en"], other = reel.byLanguage && reel.byLanguage[lang() === "fr" ? "en" : "fr"];
+    var images = [own || cover].concat(reel.flyers || [], other ? [other] : []).map(safeImageSrc).filter(Boolean);
     var place = Math.min(images.length, Math.max(0, (reel.videoPosition || images.length + 1) - 1));
     var show = renderReel(images, reel.video, place, safeImageSrc(reel.videoPoster));
     function link(cls) {
@@ -347,7 +349,8 @@
     [flag(L(CFG.label) || "Sponsored"), show.nav, show.sound].forEach(function (part) { bar.appendChild(part); });
     var text = link("ad-reel-text");
     if (L(c.headline)) text.appendChild(el("strong", "", L(c.headline)));
-    text.appendChild(el("span", "", [c.sponsor, L(c.text)].filter(Boolean).join(" · ")));
+    var note = CFG.campaignDownloadNotes && CFG.campaignDownloadNotes[c.id];
+    text.appendChild(el("span", "", [c.sponsor, note ? L(note.link) + L(note.text) : L(c.text)].filter(Boolean).join(" · ")));
     if (L(c.cta)) text.appendChild(el("b", "", L(c.cta) + " ›"));
     [picture, bar, text].forEach(function (part) { card.appendChild(part); });
     mount(container, card, "campaign", c.id);
@@ -362,7 +365,7 @@
     if (!href) { collapse(container); return; }   // pickCampaign already filters this, belt-and-suspenders
     var imgSrc = safeImageSrc(c.image);
     var reel = CFG.campaignReels && CFG.campaignReels[c.id];
-    if (key === "feed" && imgSrc && reel && safeImageSrc(reel.video)) { renderReelCard(container, key, c, href, imgSrc, reel); return; }
+    if (reel && safeImageSrc(reel.video) && (reel.placement || "feed") === key && (imgSrc || reel.byLanguage)) { renderReelCard(container, key, c, href, imgSrc, reel); return; }
     var a = el("a", "ad-unit ad-campaign");
     if (c.id === "triple-r") a.classList.add("ad-restaurant");
     a.href = href;

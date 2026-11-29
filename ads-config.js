@@ -214,6 +214,13 @@ window.AdsConfig = {
   },
 
   campaignReels: {
+    "tchala-plus": {
+      placement: "content-1",
+      byLanguage: { fr: "/ads/tchala-plus-fr.webp", en: "/ads/tchala-plus-en.webp" },
+      video: "/ads/tchala-plus-ad.mp4",
+      videoPosition: 2,
+      videoPoster: "/ads/tchala-plus-video-poster.webp"
+    },
     "majesty-car-rental": {
       onceInFeed: true,
       flyers: ["/ads/majesty-tahoe-flyer.webp", "/ads/majesty-rental-flyer.webp"],
