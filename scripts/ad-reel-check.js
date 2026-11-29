@@ -55,7 +55,8 @@ function serve(route) {
     assert.strictEqual(await current(), order[0]);
     assert.strictEqual(await sound.isVisible(), false, "no sound button on a photo");
 
-    if (!appWithoutVisibility) {
+    {
+      // the app case must move too, even if the app never says the ad is visible
       const started = Date.now();
       await shows(order[1]);
       assert(Date.now() - started < 5000, "a photo should switch after about 3 seconds");
@@ -69,9 +70,6 @@ function serve(route) {
       await page.evaluate(() => { const v = document.querySelector(".ad-reel video"); v.currentTime = v.duration - 0.6; });
       await shows(order[3]);
       await shows(order[0]);
-    } else {
-      await page.waitForTimeout(3800);
-      assert.strictEqual(await current(), order[0], "nothing moves on its own");
     }
 
     for (const i of [1, 3, 2]) {
@@ -104,7 +102,7 @@ function serve(route) {
     await page.waitForTimeout(3800);
     assert.strictEqual(await current(), order[3], "a held photo stays put");
     await dots.nth(3).click();
-    if (!appWithoutVisibility) await shows(order[0]);
+    await shows(order[0]);
     assert.strictEqual(page.context().pages().length, 1, "a control tap must not open the link");
     assert.strictEqual(await page.locator(".ad-reel-text").getAttribute("href"), campaign.url);
     if (process.argv[2] && !appWithoutVisibility) {

@@ -651,8 +651,9 @@ struct SXMBrowseView: View {
                     }
                     if !model.showingSaved { spotlight }
                     if !model.showingSaved && model.discoverVisible {
+                        // Same view across pull-to-refresh: rebuilding it made the ads disappear.
                         SXMSponsoredSection(origin: model.sponsoredOrigin, placement: "content-1", french: fr)
-                            .id(sponsoredRevision).padding(.horizontal, 20)
+                            .padding(.horizontal, 20)
                     }
                     shortcuts
                     locationPicker
@@ -877,9 +878,8 @@ struct SXMListingGrid: View {
     var body: some View {
         VStack(spacing: 20) {
             rowsWithSmallBanner(Array(listings.prefix(adAfter)), after: adAfter / 2)
-            if let revision = sponsoredRevision, !model.showingSaved && model.discoverVisible {
+            if sponsoredRevision != nil, !model.showingSaved && model.discoverVisible {
                 SXMSponsoredSection(origin: model.sponsoredOrigin, placement: "feed", french: model.french)
-                    .id(revision)
             }
             // Saved already has the pinned bottom banner (bottomAd): one Google ad per screen.
             if listings.count > adAfter && model.adsAllowed && !model.showingSaved {
@@ -887,9 +887,8 @@ struct SXMListingGrid: View {
             }
             if listings.count > 16 && sponsoredRevision != nil && !model.showingSaved {
                 rowsWithSmallBanner(Array(listings[adAfter..<16]), after: 4)
-                if let revision = sponsoredRevision, model.discoverVisible {
+                if model.discoverVisible {
                     SXMSponsoredSection(origin: model.sponsoredOrigin, placement: "restaurant", french: model.french)
-                        .id("restaurant-\(revision)")
                 }
                 listingRows(Array(listings.dropFirst(16)))
             } else if listings.count > adAfter {
@@ -922,13 +921,14 @@ private struct SXMSponsoredSection: View {
     let origin: URL
     let placement: String
     let french: Bool
-    @Environment(\.scenePhase) private var scenePhase
     @State private var height: CGFloat = 0
     @State private var onscreen = false
+    // scenePhase does not update in this UIKit-hosted screen; read the app state directly.
+    @State private var appActive = UIApplication.shared.applicationState == .active
 
     var body: some View {
         SXMSponsoredWebView(origin: origin, placement: placement, french: french,
-                            visible: onscreen && scenePhase == .active, height: $height)
+                            visible: onscreen && appActive, height: $height)
             .frame(height: max(1, height))
             .accessibilityHidden(height == 0)
             .background {
@@ -939,6 +939,8 @@ private struct SXMSponsoredSection: View {
                         .onChange(of: frame) { updateVisibility($0) }
                 }
             }
+            .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in appActive = true }
+            .onReceive(NotificationCenter.default.publisher(for: UIApplication.willResignActiveNotification)) { _ in appActive = false }
     }
 
     private func updateVisibility(_ frame: CGRect) {

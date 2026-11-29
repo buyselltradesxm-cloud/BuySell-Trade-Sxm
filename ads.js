@@ -294,7 +294,9 @@
       var attempt = ++playback;
       clearTimeout(timer);
       video.pause();
-      if (!visible || (DIRECT_ONLY && !window.__BST_AD_VISIBLE__)) { video.muted = true; return; }
+      // In the apps, only the page's own state counts: the iOS app's "visible" flag can stay false
+      // (its scene-phase check does not work in a UIKit-hosted screen), which froze the carousel.
+      if (!visible || document.hidden) { video.muted = true; return; }
       // Reduce Motion still advances (the owner wants it automatic); only the slide animation is dropped in CSS.
       if (slide !== videoSlide) {
         showSlide();

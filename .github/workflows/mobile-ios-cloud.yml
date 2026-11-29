@@ -106,6 +106,7 @@ jobs:
               fi
               sleep 20
               xcrun simctl io "$UDID" screenshot "$SHOTS/$NAME-$TAB.png"
+              if [ "$TAB" = launch ]; then sleep 6; xcrun simctl io "$UDID" screenshot "$SHOTS/$NAME-launch-later.png"; fi
             done
             xcrun simctl shutdown "$UDID" || true
           done
