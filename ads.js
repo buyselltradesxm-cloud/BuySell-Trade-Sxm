@@ -302,12 +302,15 @@
         return;
       }
       if (paused) return;
-      play().then(function () {
-        if (attempt === playback && stage.isConnected) showSlide();
-      }).catch(function () {
-        // The phone refused to start it (Low Power Mode, data saver): stay on the video with a play button
-        // instead of skipping it, so the carousel never moves on before the video has played.
-        if (attempt === playback && stage.isConnected) { showSlide(); tap.hidden = false; }
+      // Show the video slide at once (its still is on it); some phones never settle play() while loading.
+      showSlide();
+      timer = setTimeout(function () {
+        // not started within 8 s: move on rather than freeze the carousel
+        if (attempt === playback && video.currentTime < 0.1) next();
+      }, 8000);
+      play().catch(function () {
+        // The phone refused to start it (Low Power Mode, data saver): stay on the video with a play button.
+        if (attempt === playback && stage.isConnected) { clearTimeout(timer); tap.hidden = false; }
       });
     }
     video.addEventListener("ended", function () { video.muted = true; video.currentTime = 0; if (slide === videoSlide) next(); });
