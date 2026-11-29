@@ -1,5 +1,7 @@
 import UIKit
 import Capacitor
+import BigoADS
+import PangleAdapter
 
 @UIApplicationMain
 class AppDelegate: UIResponder, UIApplicationDelegate {
@@ -10,6 +12,9 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         // English is the default: Google's consent form (UMP) follows the app's preferred language, not the in-app FR/EN toggle.
         // shortcut: forces English for this app only (iOS system prompts too); upgrade to follow the toggle if French-first users complain.
         UserDefaults.standard.set(["en"], forKey: "AppleLanguages")
+        // "Do not sell" for everyone (US privacy laws): set before the ads SDK starts. 0 = Pangle "no consent".
+        BigoAdSdk.setUserConsentWithOption(BigoConsentOptionsCCPA, consent: false)
+        GADMediationAdapterPangle.setPAConsent(0)
         return true
     }
 

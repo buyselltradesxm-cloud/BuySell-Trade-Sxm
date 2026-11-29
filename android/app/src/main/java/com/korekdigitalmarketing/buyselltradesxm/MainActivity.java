@@ -36,6 +36,9 @@ public class MainActivity extends BridgeActivity {
     private boolean french;
 
     @Override public void onCreate(Bundle savedInstanceState) {
+        // "Do not sell" for everyone (US privacy laws): set before the ads SDK starts. 0 = Pangle "no consent".
+        sg.bigo.ads.BigoAdSdk.setUserConsent(this, sg.bigo.ads.ConsentOptions.CCPA, false);
+        com.google.ads.mediation.pangle.PangleMediationAdapter.setPAConsent(0);
         registerPlugin(PlayBillingPlugin.class);
         registerPlugin(SXMSharePlugin.class);
         registerPlugin(SXMLayoutPlugin.class);
