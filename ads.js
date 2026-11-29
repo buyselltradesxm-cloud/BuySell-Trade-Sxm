@@ -328,7 +328,8 @@
   function renderReelCard(container, key, c, href, cover, reel) {
     // byLanguage: the visitor's language flyer first, the other one last
     var own = reel.byLanguage && reel.byLanguage[lang() === "fr" ? "fr" : "en"], other = reel.byLanguage && reel.byLanguage[lang() === "fr" ? "en" : "fr"];
-    var images = [own || cover].concat(reel.flyers || [], other ? [other] : []).map(safeImageSrc).filter(Boolean);
+    // cover: a fixed first slide; the language flyers then follow it
+    var images = [reel.cover || own || cover].concat(reel.flyers || [], reel.cover && own ? [own] : [], other ? [other] : []).map(safeImageSrc).filter(Boolean);
     var place = Math.min(images.length, Math.max(0, (reel.videoPosition || images.length + 1) - 1));
     var show = renderReel(images, reel.video, place, safeImageSrc(reel.videoPoster));
     function link(cls) {

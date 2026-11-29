@@ -216,6 +216,7 @@ window.AdsConfig = {
   campaignReels: {
     "tchala-plus": {
       placement: "content-1",
+      cover: "/ads/tchala-plus-all-in-one.webp",
       byLanguage: { fr: "/ads/tchala-plus-fr.webp", en: "/ads/tchala-plus-en.webp" },
       video: "/ads/tchala-plus-ad.mp4",
       videoPosition: 2,
