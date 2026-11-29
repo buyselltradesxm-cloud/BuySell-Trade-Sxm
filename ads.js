@@ -224,6 +224,11 @@
       nav.appendChild(button);
       return button;
     });
+    var tap = el("button", "ad-reel-play", "▶");
+    tap.type = "button";
+    tap.hidden = true;
+    tap.setAttribute("aria-label", fr ? "Lire la vidéo" : "Play the video");
+    tap.addEventListener("click", function () { paused = false; tap.hidden = true; play().catch(function () { tap.hidden = false; }); });
     var sound = el("button", "ad-reel-sound");
     sound.type = "button";
     sound.addEventListener("click", function () {
@@ -270,6 +275,7 @@
       if (slide !== videoSlide && !paused && visible && !motion.matches) timer = setTimeout(next, 3000);
     }
     function choose(i) {
+      tap.hidden = true;
       ++playback;
       video.pause();
       video.muted = true;
@@ -299,7 +305,9 @@
       play().then(function () {
         if (attempt === playback && stage.isConnected) showSlide();
       }).catch(function () {
-        if (attempt === playback) next();
+        // The phone refused to start it (Low Power Mode, data saver): stay on the video with a play button
+        // instead of skipping it, so the carousel never moves on before the video has played.
+        if (attempt === playback && stage.isConnected) { showSlide(); tap.hidden = false; }
       });
     }
     video.addEventListener("ended", function () { video.muted = true; video.currentTime = 0; if (slide === videoSlide) next(); });
@@ -321,7 +329,8 @@
       }, { threshold: 0.5 });
       observer.observe(stage);
     }
-    return { stage: stage, nav: nav, sound: sound };
+    video.addEventListener("playing", function () { tap.hidden = true; });
+    return { stage: stage, nav: nav, sound: sound, tap: tap };
   }
 
   // A compact card: the picture with nothing on top of it, a strip with the label and controls, short text.
@@ -353,7 +362,10 @@
     var note = CFG.campaignDownloadNotes && CFG.campaignDownloadNotes[c.id];
     text.appendChild(el("span", "", [c.sponsor, note ? L(note.link) + L(note.text) : L(c.text)].filter(Boolean).join(" · ")));
     if (L(c.cta)) text.appendChild(el("b", "", L(c.cta) + " ›"));
-    [picture, bar, text].forEach(function (part) { card.appendChild(part); });
+    var frame = el("div", "ad-reel-frame");
+    frame.appendChild(picture);
+    frame.appendChild(show.tap);
+    [frame, bar, text].forEach(function (part) { card.appendChild(part); });
     mount(container, card, "campaign", c.id);
     track("ad_impression", { slot: key, type: "campaign", id: c.id });
   }
@@ -828,6 +840,9 @@
       ".ad-flyers{display:grid;width:100%;max-width:600px;}",
       ".ad-reel-card{max-width:360px;margin-inline:auto;overflow:hidden;border:1.5px solid rgba(19,42,46,.18);border-radius:14px;background:var(--white,#fff);}",
       ".ad-reel-link{display:block;}",
+      ".ad-reel-frame{position:relative;}",
+      ".ad-reel-play{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:64px;height:64px;padding:0 0 0 5px;border:0;border-radius:50%;background:rgba(19,42,46,.8);color:#fff;font-size:26px;cursor:pointer;}",
+      ".ad-reel-play[hidden]{display:none;}",
       ".ad-reel{display:block;position:relative;width:100%;aspect-ratio:4/3;overflow:hidden;background:#132a2e;}",
       ".ad-slide{position:absolute;inset:0;overflow:hidden;transform:translateX(-100%);visibility:hidden;}",
       ".ad-slide>*{position:absolute;inset:0;width:100%;height:100%;}",
