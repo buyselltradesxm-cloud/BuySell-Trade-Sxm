@@ -1,0 +1,6 @@
+Please test with two accounts on two devices.
+
+1. Messages: send a message. It should appear in the open conversation without tapping Refresh.
+2. Notifications on: with the app open, a banner should appear when a message arrives.
+3. The Refresh buttons are gone (one appears only if a sent message was not confirmed). Pull down to refresh still works.
+4. Home screen, Majesty Car Rental ad: tap buttons 1 to 4 and Video under the card. Each photo and the video should show, and WhatsApp should not open from those buttons.

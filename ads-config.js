@@ -216,7 +216,7 @@ window.AdsConfig = {
   campaignReels: {
     "majesty-car-rental": {
       onceInFeed: true,
-      flyers: ["/ads/majesty-rental-flyer.webp", "/ads/majesty-tahoe-flyer.webp"],
+      flyers: ["/ads/majesty-rental-flyer.webp", "/ads/majesty-tahoe-flyer.webp", "/ads/majesty-business.jpeg"],
       video: "/ads/majesty-experience.mp4"
     }
   },

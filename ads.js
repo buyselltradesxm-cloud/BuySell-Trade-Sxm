@@ -189,23 +189,49 @@
       image.loading = "lazy";
       stage.appendChild(image);
     });
+    video.poster = images[0];
     stage.appendChild(video);
 
     var videoSlide = images.length;
     var slide = 0;
+    var manual = false;
     var current = stage.firstElementChild;
-    current.classList.add("ad-reel-current");
+    // One button per slide: nobody has to wait for the video, and it stays reachable when a phone blocks or freezes auto-play.
+    var nav = el("div", "ad-reel-nav");
+    var buttons = Array.prototype.map.call(stage.children, function (child, i) {
+      var button = el("button", "", i === videoSlide ? "▶ " + (lang() === "fr" ? "Vidéo" : "Video") : String(i + 1));
+      button.type = "button";
+      if (i !== videoSlide) button.setAttribute("aria-label", "Photo " + (i + 1));
+      button.addEventListener("click", function () { choose(i); });
+      nav.appendChild(button);
+      return button;
+    });
     function showSlide() {
       current.classList.remove("ad-reel-current");
       current = stage.children[slide];
       current.classList.add("ad-reel-current");
+      buttons.forEach(function (button, i) { button.setAttribute("aria-pressed", String(i === slide)); });
     }
+    showSlide();
     var timer;
     var playback = 0;
     var visible = false;
     var motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    function play() {
+      if (!video.src) video.src = source;
+      return video.play();
+    }
+    function choose(i) {
+      manual = true; // the visitor is in control: auto-advance stops
+      ++playback;
+      clearTimeout(timer);
+      video.pause();
+      slide = i;
+      showSlide();
+      if (i === videoSlide) play().catch(function () {});
+    }
     function next() {
-      if (!visible || !stage.isConnected) return;
+      if (manual || !visible || !stage.isConnected) return;
       slide = (slide + 1) % stage.children.length;
       schedule();
     }
@@ -213,14 +239,18 @@
       var attempt = ++playback;
       clearTimeout(timer);
       video.pause();
-      if (!visible || motion.matches || (DIRECT_ONLY && !window.__BST_AD_VISIBLE__)) return;
+      if (!visible || (DIRECT_ONLY && !window.__BST_AD_VISIBLE__)) return;
+      if (manual) {
+        if (slide === videoSlide) play().catch(function () {});
+        return;
+      }
+      if (motion.matches) return;
       if (slide !== videoSlide) {
         showSlide();
         timer = setTimeout(next, 5000);
         return;
       }
-      if (!video.src) video.src = source;
-      video.play().then(function () {
+      play().then(function () {
         if (attempt === playback && stage.isConnected) showSlide();
       }).catch(function () {
         if (attempt === playback) next();
@@ -229,7 +259,7 @@
     video.addEventListener("ended", function () { video.currentTime = 0; if (slide === videoSlide) next(); });
     video.addEventListener("error", function () { if (slide === videoSlide) next(); });
     if (DIRECT_ONLY) window.addEventListener("bst:native-ad-visibility", schedule);
-    if (window.IntersectionObserver && !motion.matches) {
+    if (window.IntersectionObserver) {
       var observer = new IntersectionObserver(function (entries) {
         if (!stage.isConnected) { observer.disconnect(); clearTimeout(timer); video.pause(); return; }
         visible = entries[0].intersectionRatio >= 0.5;
@@ -237,7 +267,7 @@
       }, { threshold: 0.5 });
       observer.observe(stage);
     }
-    return stage;
+    return { stage: stage, nav: nav };
   }
 
   function renderCampaign(container, key, c) {
@@ -253,12 +283,14 @@
     a.rel = "sponsored noopener nofollow";
     a.setAttribute("data-ad-id", c.id || "");
     a.appendChild(flag(L(CFG.label) || "Sponsored"));
-    var stack;
+    var stack, reelNav;
     var imgSrc = safeImageSrc(c.image);
     var reel = CFG.campaignReels && CFG.campaignReels[c.id];
     if (key === "feed" && imgSrc && reel && safeImageSrc(reel.video)) {
       var images = [imgSrc].concat(reel.flyers || []).map(safeImageSrc).filter(Boolean);
-      stack = renderReel(images, reel.video);
+      var slideshow = renderReel(images, reel.video);
+      stack = slideshow.stage;
+      reelNav = slideshow.nav;
       a.appendChild(stack);
     }
     var flyers = CFG.campaignFlyers && CFG.campaignFlyers[c.id];
@@ -312,6 +344,7 @@
       a.appendChild(caption);
     }
     mount(container, a, "campaign", c.id);
+    if (reelNav) container.appendChild(reelNav); // outside the link: a tap here must not open WhatsApp
     track("ad_impression", { slot: key, type: "campaign", id: c.id });
   }
 
@@ -715,6 +748,9 @@
       ".ad-reel{display:block;position:relative;width:100%;max-width:440px;aspect-ratio:1;margin-inline:auto;background:#f1ece0;border-radius:9px;overflow:hidden;}",
       ".ad-reel img,.ad-reel video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:0;transition:opacity .3s ease;}",
       ".ad-reel .ad-reel-current{opacity:1;}",
+      ".ad-reel-nav{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:8px;}",
+      ".ad-reel-nav button{min-width:44px;min-height:44px;padding:0 14px;border:1.5px solid rgba(19,42,46,.25);border-radius:22px;background:var(--white,#fff);color:var(--ink,#132a2e);font:inherit;font-size:14px;font-weight:700;cursor:pointer;}",
+      ".ad-reel-nav button[aria-pressed=true]{background:var(--ink,#132a2e);border-color:var(--ink,#132a2e);color:#fff;}",
       ".ad-flyers img{grid-area:1/1;display:block;width:100%;height:auto;border-radius:9px;}",
       ".ad-flyers img+img{opacity:0;animation:ad-flyer-switch 10s ease-in-out infinite;}",
       ".ad-flyer-campaign:focus-visible .ad-flyers img+img{animation-play-state:paused;}",

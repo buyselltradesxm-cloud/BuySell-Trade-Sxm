@@ -1258,7 +1258,7 @@ function openNotification(id){
   closeNotifPanel();
   if(!n) return;
   if(n.kind === "message"){
-    openMessages().then(()=>{ if(n.convKey && typeof openInboxThread === "function") openInboxThread(n.convKey); });
+    openConversation(n.convKey);
   }else if(n.listingId){
     openListing(n.listingId);
   }
@@ -4043,6 +4043,13 @@ async function openMessages(){
   const search = document.getElementById("msgrSearch");
   if(search) search.value = inboxSearchTerm;
   await loadInbox();
+}
+
+// From a popup or the bell: Messages must come up in front of whatever window is already open.
+async function openConversation(convKey){
+  if(!window.SXM?.shell().nativeWorkflows) document.body.append(document.getElementById("messagesModal"));
+  await openMessages();
+  if(convKey && document.querySelector("#messagesModal.open")) openInboxThread(convKey);
 }
 
 function inboxAvatar(name){
@@ -7457,7 +7464,13 @@ async function handleIncomingMessage(message){
   const l = L.find(x=>String(x.id) === String(m.listing_id));
   const id = l ? l.id : m.listing_id;
   const fromName = m.sender_name || (l ? sellerName(l) : (state.lang === "fr" ? "un utilisateur" : "a user"));
-  const alreadyReading = activeConvKey === convKey && !!document.querySelector("#messagesModal.open");
+  const messagesOpen = !!document.querySelector("#messagesModal.open");
+  const showing = activeConvKey === convKey && messagesOpen;
+  // The buyer may be looking at this seller's chat inside the listing itself.
+  const chat = l?.sellerId === m.sender_id ? document.getElementById("chatLog-" + id) : null;
+  const box = !messagesOpen && chat?.closest(".modal.open") ? chat.getBoundingClientRect() : null;
+  // A background tab is not being read: leave the message unread and notify.
+  const alreadyReading = !document.hidden && (showing || !!box && box.top < innerHeight && box.bottom > 0);
   const thread = chatThreads[id];
   // A listing owner may have several buyers: do not mix their detail threads.
   if(thread && l?.sellerId === m.sender_id && !thread.messages.some(row=>row.mid === m.id)){
@@ -7482,7 +7495,8 @@ async function handleIncomingMessage(message){
     conv.unread = (conv.unread || 0) + 1;
     setUnreadMessageCount(unreadMessageCount + 1);
   }
-  if(alreadyReading) renderInboxLog(conv);
+  inboxConvs = [conv, ...inboxConvs.filter(c=>c !== conv)]; // newest conversation first
+  if(showing) renderInboxLog(conv);
   if(document.querySelector("#messagesModal.open")) renderInboxRail();
   if(alreadyReading && !m.read && window.SB && SB.markMessageRead){
     let saved = false;
@@ -7499,7 +7513,7 @@ async function handleIncomingMessage(message){
       text:m.body, at:m.created_at, listingId:id, convKey});
     const preview = m.body.length > 90 ? m.body.slice(0, 90) + "…" : m.body;
     showToast((state.lang === "fr" ? "Nouveau message de " : "New message from ") + fromName + "\n" + preview,
-      ()=>openMessages().then(()=>openInboxThread(convKey)));
+      ()=>openConversation(convKey));
   }
 }
 
@@ -7508,6 +7522,15 @@ function catchUpMessages(){
   if(!state.user || document.hidden) return;
   if(document.querySelector("#messagesModal.open")) loadInbox();
   else refreshMessageBadge();
+}
+
+// One live channel per signed-in account, joined with that account's token. Visitors open none.
+let liveInboxUser = null, stopLiveInbox = null;
+function watchInbox(userId){
+  if(userId === liveInboxUser) return;
+  stopLiveInbox?.();
+  liveInboxUser = userId;
+  stopLiveInbox = userId ? SB.subscribeInbox(handleIncomingMessage, catchUpMessages) : null;
 }
 
 /* ---------------- INIT ---------------- */
@@ -7530,6 +7553,7 @@ if (willLoadListingsFromBackend()) {
      le client depuis l'intérieur du callback onAuthStateChange. */
   SB.onAuthChange(function (user) {
     setTimeout(function () {
+      watchInbox(user ? user.id : null);
       if (user) {
         applySupabaseUser(user).then(function (applied) {
           if(!applied) return;
@@ -7563,8 +7587,5 @@ if (willLoadListingsFromBackend()) {
     }, 0);
   });
 
-  /* Realtime : messages entrants. RLS limite déjà la diffusion aux participants,
-     on ignore donc simplement nos propres envois (sender === moi). */
-  SB.subscribeInbox(handleIncomingMessage, catchUpMessages);
   document.addEventListener("visibilitychange", catchUpMessages);
 }
