@@ -1,4 +1,4 @@
-// Sponsor carousel: compact, filled, slides left to right, 3 s per photo, the whole video, then on.
+// Sponsor carousel: compact, filled, slides left to right, price flyer 5 s, other photos 3 s, the whole video, then on.
 // Self-contained (local files, no network). Optional argument: folder for screenshots.
 const assert = require("assert"), fs = require("fs"), path = require("path");
 const { chromium } = require("playwright");
@@ -58,8 +58,10 @@ function serve(route) {
     {
       // the app case must move too, even if the app never says the ad is visible
       const started = Date.now();
+      await page.waitForTimeout(4000);
+      assert.strictEqual(await current(), order[0], "the price flyer stays 5 seconds");
       await shows(order[1]);
-      assert(Date.now() - started < 5000, "a photo should switch after about 3 seconds");
+      assert(Date.now() - started < 7000, "the price flyer should switch after about 5 seconds");
       // left to right: the incoming slide comes from the left, the outgoing one leaves to the right
       await page.waitForTimeout(150);
       const motion = await page.evaluate(() => { const x = (s) => document.querySelector(s).getBoundingClientRect().left - document.querySelector(".ad-reel").getBoundingClientRect().left; return [x(".ad-reel-current"), x(".ad-reel-leaving")]; });

@@ -177,7 +177,7 @@
 
   // Sponsor carousel (campaignReels). Every slide fills the same 4:3 frame: the sharp picture on a blurred
   // copy of itself, so nothing is cut. Slides move left to right, photos stay 3 s, the video plays to its end.
-  function renderReel(images, source, videoSlide, poster) {
+  function renderReel(images, source, videoSlide, poster, firstMs) {
     var fr = lang() === "fr";
     var stage = el("span", "ad-reel");
     var video = el("video", "ad-slide-media");
@@ -269,10 +269,10 @@
       if (!video.src) video.src = source;
       return video.play();
     }
-    // A photo stays 3 seconds; the video plays to its end and its "ended" event moves on.
+    // A photo stays 3 seconds (the first one firstMs if set); the video plays to its end and its "ended" event moves on.
     function wait() {
       clearTimeout(timer);
-      if (slide !== videoSlide && !paused && visible) timer = setTimeout(next, 3000);
+      if (slide !== videoSlide && !paused && visible) timer = setTimeout(next, slide === 0 && firstMs || 3000);
     }
     function choose(i) {
       tap.hidden = true;
@@ -346,7 +346,7 @@
     // cover: a fixed first slide; the language flyers then follow it
     var images = [reel.cover || own || cover].concat(reel.flyers || [], reel.cover && own ? [own] : [], other ? [other] : []).map(safeImageSrc).filter(Boolean);
     var place = Math.min(images.length, Math.max(0, (reel.videoPosition || images.length + 1) - 1));
-    var show = renderReel(images, reel.video, place, safeImageSrc(reel.videoPoster));
+    var show = renderReel(images, reel.video, place, safeImageSrc(reel.videoPoster), reel.firstMs);
     function link(cls) {
       var a = el("a", cls);
       a.href = href;

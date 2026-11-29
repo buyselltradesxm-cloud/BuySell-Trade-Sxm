@@ -220,6 +220,7 @@ window.AdsConfig = {
       byLanguage: { fr: "/ads/tchala-plus-fr.webp", en: "/ads/tchala-plus-en.webp" },
       video: "/ads/tchala-plus-ad.mp4",
       videoPosition: 2,
+      firstMs: 5000,     // the first flyer stays 5 seconds; other photos 3
       videoPoster: "/ads/tchala-plus-video-poster.webp"
     },
     "majesty-car-rental": {
@@ -227,6 +228,7 @@ window.AdsConfig = {
       flyers: ["/ads/majesty-tahoe-flyer.webp", "/ads/majesty-rental-flyer.webp"],
       video: "/ads/majesty-experience.mp4?v=sound",
       videoPosition: 3,  // where the video sits among the slides
+      firstMs: 5000,     // the price flyer (first slide) stays 5 seconds; other photos 3
       videoPoster: "/ads/majesty-video-poster.webp" // still from the video, shown before it starts
     }
   },
