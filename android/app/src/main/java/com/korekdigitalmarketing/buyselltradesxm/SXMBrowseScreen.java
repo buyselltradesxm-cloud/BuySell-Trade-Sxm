@@ -13,6 +13,7 @@ import android.text.Editable;
 import android.text.TextWatcher;
 import android.view.Gravity;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.EditText;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -173,6 +174,9 @@ final class SXMBrowseScreen extends ScrollView {
     private AdView bottomAd;
     private final SXMSponsoredView sponsoredTop, sponsoredFeed, sponsoredRestaurant;
     private AdView inlineAd;
+    // Two small banners between posts: created once, then re-attached on every render.
+    private final LinearLayout[] smallAdContainers = new LinearLayout[2];
+    private final AdView[] smallAds = new AdView[2];
     private TextView adDisclosure;
     private final Runnable adRetry = this::loadInlineAd;
     private boolean adsAllowed;
@@ -566,9 +570,12 @@ final class SXMBrowseScreen extends ScrollView {
     }
 
     void setAdsAllowed(boolean allowed) {
+        boolean changed = adsAllowed != allowed;
         adsAllowed = allowed;
         syncSearchAd();
         syncBottomAd();
+        if (!allowed) clearSmallAds();
+        if (changed) render(); // puts the small banners between the posts, or takes them out
         if (!allowed) {
             removeCallbacks(adRetry);
             adContainer.setVisibility(View.GONE);
@@ -615,6 +622,53 @@ final class SXMBrowseScreen extends ScrollView {
             }
         });
         banner.loadAd(new AdRequest.Builder().build());
+    }
+
+    // Same rules as the other banners: consent, not Pro (adsAllowed). Shown only once Google sends an ad.
+    private View smallAd(int slot) {
+        if (!adsAllowed || !UserMessagingPlatform.getConsentInformation(getContext()).canRequestAds()) return null;
+        if (smallAdContainers[slot] != null) return smallAdContainers[slot];
+        int width = Math.min(420, getResources().getConfiguration().screenWidthDp - 52);
+        if (width < 250) return null;
+        boolean debug = (getContext().getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0;
+        LinearLayout box = new LinearLayout(getContext());
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setGravity(Gravity.CENTER_HORIZONTAL);
+        box.setPadding(0, dp(8), 0, dp(8));
+        box.setBackground(shape(Color.WHITE, 16));
+        box.setVisibility(View.GONE);
+        TextView disclosure = label(french ? "PUBLICITÉ" : "ADVERTISEMENT", 10, true);
+        disclosure.setTextColor(SEA);
+        disclosure.setGravity(Gravity.CENTER_HORIZONTAL);
+        disclosure.setPadding(0, 0, 0, dp(4));
+        box.addView(disclosure, new LinearLayout.LayoutParams(-1, -2));
+        AdView banner = new AdView(getContext());
+        banner.setAdUnitId(debug ? "ca-app-pub-3940256099942544/6300978111" :
+            getResources().getString(R.string.admob_browse_banner_id));
+        banner.setAdSize(AdSize.getInlineAdaptiveBannerAdSize(width, 60));
+        banner.setAdListener(new AdListener() {
+            @Override public void onAdLoaded() {
+                if (smallAds[slot] == banner) box.setVisibility(View.VISIBLE);
+            }
+            @Override public void onAdFailedToLoad(LoadAdError error) {
+                if (smallAds[slot] == banner) box.setVisibility(View.GONE);
+            }
+        });
+        box.addView(banner, new LinearLayout.LayoutParams(-1, -2));
+        smallAds[slot] = banner;
+        smallAdContainers[slot] = box;
+        banner.loadAd(new AdRequest.Builder().build());
+        return box;
+    }
+
+    private void clearSmallAds() {
+        for (int slot = 0; slot < smallAds.length; slot++) {
+            if (smallAds[slot] == null) continue;
+            if (smallAdContainers[slot].getParent() != null) ((ViewGroup) smallAdContainers[slot].getParent()).removeView(smallAdContainers[slot]);
+            smallAds[slot].destroy();
+            smallAds[slot] = null;
+            smallAdContainers[slot] = null;
+        }
     }
 
     private void clearBottomAd() {
@@ -707,6 +761,11 @@ final class SXMBrowseScreen extends ScrollView {
             if (visibility == View.VISIBLE) { bottomAd.setVisibility(View.VISIBLE); bottomAd.resume(); }
             else { bottomAd.pause(); bottomAd.setVisibility(View.GONE); }
         }
+        for (AdView small : smallAds) {
+            if (changed != this || small == null) continue;
+            if (visibility == View.VISIBLE) { small.setVisibility(View.VISIBLE); small.resume(); }
+            else { small.pause(); small.setVisibility(View.GONE); }
+        }
         if (changed != this || inlineAd == null) return;
         if (visibility == View.VISIBLE) { inlineAd.setVisibility(View.VISIBLE); inlineAd.resume(); }
         else { inlineAd.pause(); inlineAd.setVisibility(View.GONE); }
@@ -717,9 +776,10 @@ final class SXMBrowseScreen extends ScrollView {
         if (getVisibility() != View.VISIBLE) return;
         if (inlineAd != null) inlineAd.resume();
         if (bottomAd != null) bottomAd.resume();
+        for (AdView small : smallAds) if (small != null) small.resume();
     }
-    void pauseAd() { if (inlineAd != null) inlineAd.pause(); if (bottomAd != null) bottomAd.pause(); }
-    void destroyAd() { removeCallbacks(adRetry); if (inlineAd != null) { inlineAd.destroy(); inlineAd = null; } io.shutdownNow(); }
+    void pauseAd() { if (inlineAd != null) inlineAd.pause(); if (bottomAd != null) bottomAd.pause(); for (AdView small : smallAds) if (small != null) small.pause(); }
+    void destroyAd() { removeCallbacks(adRetry); clearSmallAds(); if (inlineAd != null) { inlineAd.destroy(); inlineAd = null; } io.shutdownNow(); }
     private void setRows(JSONArray rows) {
         listings.clear();
         for (int i = 0; i < rows.length(); i++) {
@@ -823,6 +883,16 @@ final class SXMBrowseScreen extends ScrollView {
                 if (twoColumns && j == i && i + 1 >= Math.min(shown.size(), visibleLimit)) {
                     View spacer = new View(getContext());
                     LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(0, 1, 1); sp.leftMargin = dp(10); row.addView(spacer, sp);
+                }
+            }
+            int posts = i + (twoColumns ? 2 : 1); // posts drawn so far
+            if (!savedOnly && shown.size() > posts && (posts == adAfter / 2 || posts == adAfter + 4)) {
+                View banner = smallAd(posts == adAfter / 2 ? 0 : 1);
+                if (banner != null) {
+                    if (banner.getParent() != null) ((ViewGroup) banner.getParent()).removeView(banner);
+                    LinearLayout.LayoutParams smallParams = new LinearLayout.LayoutParams(-1, -2);
+                    smallParams.bottomMargin = dp(12);
+                    grid.addView(banner, smallParams);
                 }
             }
             if (i + (twoColumns ? 2 : 1) == adAfter && shown.size() > adAfter) {

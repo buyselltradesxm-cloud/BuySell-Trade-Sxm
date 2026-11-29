@@ -1,0 +1,6 @@
+Please test on the home screen (Discover).
+
+1. Two small Google banners now appear between listings: one after the first rows and one further down. They need at least 5 listings and only show when ads are allowed (not on Pro accounts).
+2. Scroll down and open a listing near a banner, then go back. The list should stay where it was.
+3. Switch to Messages and back to Discover. The listings should not jump.
+4. Majesty Car Rental ad: price list, Tahoe, video, then the sign photo. Photos change every 3 seconds and the video plays to the end.

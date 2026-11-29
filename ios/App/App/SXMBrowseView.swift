@@ -794,9 +794,26 @@ struct SXMListingGrid: View {
     var sponsoredRevision: Int? = nil
     @Environment(\.sizeCategory) private var sizeCategory
     private var adAfter: Int { listings.count <= 4 ? 2 : listings.count <= 12 ? 4 : 8 }
+    /// Two small AdMob banners between posts, on Discover only. They sit a row or two away from the
+    /// larger ad block (after `adAfter` posts) so two Google ads never touch.
+    /// The rows are split by the data only, so showing or hiding a banner never rebuilds them
+    /// (a rebuild would close a listing that is open).
+    @ViewBuilder
+    private func rowsWithSmallBanner(_ part: [SXMListing], after: Int) -> some View {
+        if sponsoredRevision != nil && after > 0 && after % 2 == 0 && part.count > after {
+            listingRows(Array(part.prefix(after)))
+            if model.adsAllowed && !model.showingSaved && model.discoverVisible {
+                SXMInlineAdSection(french: model.french, maxHeight: 60)
+            }
+            listingRows(Array(part.dropFirst(after)))
+        } else {
+            listingRows(part)
+        }
+    }
+
     var body: some View {
         VStack(spacing: 20) {
-            listingRows(Array(listings.prefix(adAfter)))
+            rowsWithSmallBanner(Array(listings.prefix(adAfter)), after: adAfter / 2)
             if let revision = sponsoredRevision, !model.showingSaved && model.discoverVisible {
                 SXMSponsoredSection(origin: model.sponsoredOrigin, placement: "feed", french: model.french)
                     .id(revision)
@@ -806,14 +823,14 @@ struct SXMListingGrid: View {
                 SXMInlineAdSection(french: model.french)
             }
             if listings.count > 16 && sponsoredRevision != nil && !model.showingSaved {
-                listingRows(Array(listings[adAfter..<16]))
+                rowsWithSmallBanner(Array(listings[adAfter..<16]), after: 4)
                 if let revision = sponsoredRevision, model.discoverVisible {
                     SXMSponsoredSection(origin: model.sponsoredOrigin, placement: "restaurant", french: model.french)
                         .id("restaurant-\(revision)")
                 }
                 listingRows(Array(listings.dropFirst(16)))
             } else if listings.count > adAfter {
-                listingRows(Array(listings.dropFirst(adAfter)))
+                rowsWithSmallBanner(Array(listings.dropFirst(adAfter)), after: 4)
             }
         }.padding(.horizontal, 20)
     }
