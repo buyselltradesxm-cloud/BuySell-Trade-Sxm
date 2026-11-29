@@ -2,6 +2,7 @@ import UIKit
 import Capacitor
 import BigoADS
 import PangleAdapter
+import VungleAdsSDK
 
 @UIApplicationMain
 class AppDelegate: UIResponder, UIApplicationDelegate {
@@ -15,6 +16,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         // "Do not sell" for everyone (US privacy laws): set before the ads SDK starts. 0 = Pangle "no consent".
         BigoAdSdk.setUserConsentWithOption(BigoConsentOptionsCCPA, consent: false)
         GADMediationAdapterPangle.setPAConsent(0)
+        VunglePrivacySettings.setCCPAStatus(false) // Liftoff: false = opted out
         return true
     }
 
