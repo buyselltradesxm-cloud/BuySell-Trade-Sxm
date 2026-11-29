@@ -3,7 +3,7 @@
 const assert = require("assert"), fs = require("fs"), path = require("path");
 const { chromium } = require("playwright");
 const root = path.join(__dirname, "..");
-const types = { ".js": "text/javascript", ".webp": "image/webp", ".jpeg": "image/jpeg", ".mp4": "video/mp4" };
+const types = { ".js": "text/javascript; charset=utf-8", ".webp": "image/webp", ".jpeg": "image/jpeg", ".mp4": "video/mp4" };
 const campaign = { id: "majesty-car-rental", active: true, placements: ["feed"], weight: 1, sponsor: "Majesty Car Rental", url: "https://wa.me/17215503417", image: "/ads/majesty-rental-wide.webp",
   headline_fr: "Louez votre voiture à SXM", headline_en: "Rent your car in SXM", text_fr: "Véhicules 5 ou 7 places selon le modèle.", text_en: "5- or 7-seat vehicles, depending on the model.",
   cta_fr: "Demander un devis sur WhatsApp", cta_en: "Get a quote on WhatsApp" };
@@ -41,7 +41,26 @@ const campaign = { id: "majesty-car-rental", active: true, placements: ["feed"],
       assert.strictEqual(await buttons.nth(i).getAttribute("aria-pressed"), "true");
     }
     await page.waitForFunction(() => document.querySelector(".ad-reel video").currentTime > 0.5, null, { timeout: 8000 });
+    // sound: on after tapping Video, off on a second tap, on another tap elsewhere and on a photo
+    const muted = () => page.evaluate(() => document.querySelector(".ad-reel video").muted);
+    const label = () => buttons.nth(4).innerText();
+    assert.strictEqual(await muted(), false, "tapping Video turns the sound on");
+    // the file really carries a soundtrack
+    await page.waitForFunction(() => document.querySelector(".ad-reel video").webkitAudioDecodedByteCount > 0, null, { timeout: 8000 });
+    assert.match(await label(), /🔊/);
+    await buttons.nth(4).click();
+    await page.waitForFunction(() => document.querySelector(".ad-reel-nav button:last-child").textContent.startsWith("🔇"));
+    assert.strictEqual(await muted(), true, "second tap mutes");
+    await buttons.nth(4).click();
+    assert.strictEqual(await muted(), false);
+    await page.mouse.click(5, 890); // anywhere else on the page
+    assert.strictEqual(await muted(), true, "tapping elsewhere mutes");
+    await buttons.nth(4).click();
+    await page.evaluate(() => { Object.defineProperty(document, "hidden", { configurable: true, get: () => true }); document.dispatchEvent(new Event("visibilitychange")); delete document.hidden; });
+    assert.strictEqual(await muted(), true, "leaving the page mutes");
+    await buttons.nth(4).click();
     await buttons.nth(1).click();
+    assert.strictEqual(await muted(), true, "a photo is silent");
     await page.waitForTimeout(5800);
     assert.strictEqual(await current(), "majesty-rental-flyer.webp", "a chosen photo stays put");
     assert.strictEqual(page.context().pages().length, 1, "a button tap must not open the link");

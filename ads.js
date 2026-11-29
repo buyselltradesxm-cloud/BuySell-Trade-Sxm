@@ -199,18 +199,30 @@
     // One button per slide: nobody has to wait for the video, and it stays reachable when a phone blocks or freezes auto-play.
     var nav = el("div", "ad-reel-nav");
     var buttons = Array.prototype.map.call(stage.children, function (child, i) {
-      var button = el("button", "", i === videoSlide ? "▶ " + (lang() === "fr" ? "Vidéo" : "Video") : String(i + 1));
+      var button = el("button", "", String(i + 1));
       button.type = "button";
       if (i !== videoSlide) button.setAttribute("aria-label", "Photo " + (i + 1));
-      button.addEventListener("click", function () { choose(i); });
+      button.addEventListener("click", function () {
+        if (i === videoSlide && slide === videoSlide && !video.muted) video.muted = true; // second tap: sound off
+        else choose(i);
+      });
       nav.appendChild(button);
       return button;
     });
+    // The video button also says whether the sound is on.
+    function paintVideoButton() {
+      var fr = lang() === "fr", word = fr ? "Vidéo" : "Video", shown = slide === videoSlide;
+      buttons[videoSlide].textContent = (!shown ? "▶ " : video.muted ? "🔇 " : "🔊 ") + word;
+      buttons[videoSlide].setAttribute("aria-label", !shown ? word : word + ", " +
+        (video.muted ? (fr ? "activer le son" : "turn sound on") : (fr ? "couper le son" : "turn sound off")));
+    }
+    video.addEventListener("volumechange", paintVideoButton);
     function showSlide() {
       current.classList.remove("ad-reel-current");
       current = stage.children[slide];
       current.classList.add("ad-reel-current");
       buttons.forEach(function (button, i) { button.setAttribute("aria-pressed", String(i === slide)); });
+      paintVideoButton();
     }
     showSlide();
     var timer;
@@ -227,6 +239,8 @@
       clearTimeout(timer);
       video.pause();
       slide = i;
+      // Sound only ever starts from a tap: browsers block it otherwise, and an ad should not talk by itself.
+      video.muted = i !== videoSlide;
       showSlide();
       if (i === videoSlide) play().catch(function () {});
     }
@@ -239,7 +253,7 @@
       var attempt = ++playback;
       clearTimeout(timer);
       video.pause();
-      if (!visible || (DIRECT_ONLY && !window.__BST_AD_VISIBLE__)) return;
+      if (!visible || (DIRECT_ONLY && !window.__BST_AD_VISIBLE__)) { video.muted = true; return; }
       if (manual) {
         if (slide === videoSlide) play().catch(function () {});
         return;
@@ -256,7 +270,15 @@
         if (attempt === playback) next();
       });
     }
-    video.addEventListener("ended", function () { video.currentTime = 0; if (slide === videoSlide) next(); });
+    video.addEventListener("ended", function () { video.muted = true; video.currentTime = 0; if (slide === videoSlide) next(); });
+    // Tapping anything else (a listing, a window opening over the ad) or leaving the page silences it.
+    document.addEventListener("click", function (event) {
+      if (!video.muted && !stage.contains(event.target) && !nav.contains(event.target)) video.muted = true;
+    }, true);
+    document.addEventListener("visibilitychange", function () {
+      if (document.hidden) { video.muted = true; video.pause(); }
+      else schedule();
+    });
     video.addEventListener("error", function () { if (slide === videoSlide) next(); });
     if (DIRECT_ONLY) window.addEventListener("bst:native-ad-visibility", schedule);
     if (window.IntersectionObserver) {
