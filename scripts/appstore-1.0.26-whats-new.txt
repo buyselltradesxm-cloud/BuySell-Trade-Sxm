@@ -1,0 +1,13 @@
+FRANÇAIS
+Messages en direct : les nouveaux messages arrivent instantanément et s'affichent à l'écran.
+Nouvel en-tête animé Buy Sell Trade SXM.
+Annonces sponsorisées en diaporama, avec vidéo.
+Confidentialité renforcée pour la publicité.
+Corrections de bugs et amélioration de la stabilité.
+
+ENGLISH
+Live messages: new messages arrive instantly and pop up on screen.
+New animated Buy Sell Trade SXM header.
+Sponsored listings as slideshows, with video.
+Stronger privacy for advertising.
+Bug fixes and stability improvements.
