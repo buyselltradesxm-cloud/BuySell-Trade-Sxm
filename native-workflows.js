@@ -23,7 +23,8 @@
     return {
       categories:CATS.filter(c=>c.id !== "all" && !adminCategoryStatus[c.id]?.hidden).map(c=>({
         id:c.id, name:c[state.lang], fields:profile(c.id,""),
-        subs:(SUBCATS[c.id]?.groups || []).flatMap(g=>g.items).map(s=>({id:s.id,name:s[state.lang],fields:profile(c.id,s.id)}))
+        subs:(SUBCATS[c.id]?.groups || []).flatMap(g=>g.items)
+          .filter(s=>!(typeof NOT_POSTABLE_SUBCATS !== "undefined" && NOT_POSTABLE_SUBCATS.has(s.id)) && (s.id !== "dealer-inventory" || hasActiveProSubscription(state.user))).map(s=>({id:s.id,name:s[state.lang],fields:profile(c.id,s.id)}))
       })),
       areas:[...new Set([...AREAS.fr,...AREAS.nl])], conditions:CONDS.map(c=>({id:c.id,name:c[state.lang]}))
     };

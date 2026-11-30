@@ -48,7 +48,7 @@ final class SXMBrowseScreen extends ScrollView {
     private static final int SEA = Color.rgb(11, 110, 127), INK = Color.rgb(19, 42, 46);
     private static final int PAPER = Color.rgb(251, 247, 239);
     private static final String ENDPOINT = "https://szhaxlmronirhnntlwyb.supabase.co/rest/v1/listings" +
-        "?select=id,title,title_fr,title_en,details,description,category,subcategory,area,side,currency,price_eur,price_usd,photos,thumb_photos,created_at,search_keywords,is_boosted,is_pro" +
+        "?select=id,title,title_fr,title_en,details,description,category,subcategory,area,side,currency,price_eur,price_usd,photos,thumb_photos,created_at,search_keywords,is_boosted,is_pro,seller_name,seller_id,vehicle" +
         // Boosted (paid or Pro-included) first, then newest: same rule as the website and iPhone.
         "&seller_id=not.is.null&or=(status.is.null,status.in.(active,reserved))&order=is_boosted.desc.nullslast,created_at.desc&limit=300";
     // Public publishable key; protected writes continue through the signed-in WebView.
@@ -529,6 +529,7 @@ final class SXMBrowseScreen extends ScrollView {
             chip.setOnClickListener(v -> {
                 if (value.isEmpty() || value.equals("*")) { showCategories(); return; }
                 category = value;
+                resetShowroom();
                 visibleLimit = 40;
                 buildFilters();
                 render();
@@ -552,7 +553,7 @@ final class SXMBrowseScreen extends ScrollView {
         new android.app.AlertDialog.Builder(getContext())
             .setTitle(french ? "Catégorie" : "Category")
             .setItems(french ? fr : en, (dialog, which) -> {
-                category = ids[which]; visibleLimit = 40; buildFilters(); render();
+                category = ids[which]; resetShowroom(); visibleLimit = 40; buildFilters(); render();
             }).show();
     }
     void showSaved(boolean value) {
@@ -861,10 +862,17 @@ final class SXMBrowseScreen extends ScrollView {
             String id = l.optString("id");
             if (savedOnly && !saved.contains(id)) continue;
             if (!category.isEmpty() && !category.equals(l.optString("category"))) continue;
+            if (showroomMode().equals("dealer") && !"dealer-inventory".equals(l.optString("subcategory"))) continue;
             if (!side.isEmpty() && !side.equals(l.optString("side"))) continue;
             if (!area.isEmpty() && !area.equalsIgnoreCase(l.optString("area"))) continue;
             if (terms.length > 0 && !matchesSearch(l, terms)) continue;
             shown.add(l);
+        }
+        String showroom = showroomMode();
+        if (!showroom.isEmpty()) { renderShowroom(showroom, shown); return; }
+        if (category.equals("voit") && !savedOnly) {
+            LinearLayout.LayoutParams entryParams = new LinearLayout.LayoutParams(-1, -2); entryParams.bottomMargin = dp(14);
+            grid.addView(showroomEntry(), entryParams);
         }
         if (shown.isEmpty()) {
             TextView empty = label(french ? "Aucune annonce ici pour le moment. Essayez un autre quartier ou une autre catégorie." :
@@ -940,6 +948,309 @@ final class SXMBrowseScreen extends ScrollView {
         adParams.bottomMargin = dp(18);
         grid.addView(adContainer, adParams);
     }
+    // ---- Showrooms (Vehicles > Dealer inventory, Car rentals), same as the website's dealer-showroom.js ----
+    private static final int GOLD = Color.rgb(242, 183, 5);
+    private boolean dealerShowroom;
+    private String showroomSeller = "";
+
+    private String showroomMode() {
+        if (savedOnly) return "";
+        if (category.equals("locvoit")) return "rental";
+        if (category.equals("voit") && dealerShowroom) return "dealer";
+        return "";
+    }
+    private void resetShowroom() { dealerShowroom = false; showroomSeller = ""; }
+
+    private String showroomWord(String key) {
+        switch (key) {
+            case "inspection": return french ? "Contrôle OK" : "Inspected";
+            case "financing": return french ? "Financement" : "Financing";
+            case "trade-in": return french ? "Reprise" : "Trade-in";
+            case "delivery": return french ? "Livraison" : "Delivery";
+            case "ac": return french ? "Climatisation" : "Air conditioning";
+            case "4x4": return "4x4";
+            case "convertible": return french ? "Cabriolet" : "Convertible";
+            case "child-seat": return french ? "Siège enfant" : "Child seat";
+            case "carplay": return "CarPlay";
+            case "airport-sxm": return french ? "Aéroport Juliana" : "Juliana Airport";
+            case "airport-gce": return french ? "Aéroport Grand Case" : "Grand Case Airport";
+            case "port": return "Port";
+            case "hotel": return french ? "À l'hôtel" : "At your hotel";
+            default: return null;
+        }
+    }
+    private String rentalType(String sub) {
+        switch (sub) {
+            case "rental-economy": return french ? "Économique" : "Economy";
+            case "rental-compact": return french ? "Compacte" : "Compact";
+            case "rental-sedan": return french ? "Berline" : "Sedan";
+            case "rental-suv": return french ? "SUV et 4×4" : "SUV & 4×4";
+            case "rental-convertible": return french ? "Cabriolet" : "Convertible";
+            case "rental-minivan": return french ? "Monospace 7+" : "Minivan 7+";
+            case "rental-van": return french ? "Minibus" : "Passenger van";
+            case "rental-luxury": return french ? "Luxe" : "Luxury";
+            case "rental-pickup": return "Pick-up";
+            case "rental-scooter": return french ? "Scooter / moto" : "Scooter / motorbike";
+            default: return null;
+        }
+    }
+    private List<String> showroomPerks(JSONObject l, String mode) {
+        JSONObject details = l.optJSONObject("details");
+        JSONObject f = details == null ? new JSONObject() : details.optJSONObject("f");
+        if (f == null) f = new JSONObject();
+        List<String> out = new ArrayList<>();
+        String warranty = f.optString("warranty", "").trim();
+        if (mode.equals("dealer") && !warranty.isEmpty())
+            out.add((french ? "Garantie " : "Warranty ") + (warranty.length() > 24 ? warranty.substring(0, 24) : warranty));
+        String[] keys = mode.equals("rental") ? new String[]{"handover", "equipment"} : new String[]{"perks"};
+        for (String key : keys) {
+            JSONArray values = f.optJSONArray(key);
+            for (int i = 0; values != null && i < values.length(); i++) {
+                String word = showroomWord(values.optString(i));
+                if (word != null) out.add(word);
+            }
+        }
+        return out.size() > 4 ? out.subList(0, 4) : out;
+    }
+    private List<String> showroomSpecs(JSONObject l, String mode) {
+        JSONObject v = l.optJSONObject("vehicle");
+        if (v == null) v = new JSONObject();
+        JSONObject details = l.optJSONObject("details");
+        JSONObject f = details == null ? null : details.optJSONObject("f");
+        List<String> out = new ArrayList<>();
+        if (mode.equals("rental")) {
+            String type = rentalType(l.optString("subcategory"));
+            if (type != null) out.add(type);
+            int seats = f == null ? 0 : f.optInt("seats", 0);
+            if (seats > 0) out.add(seats + (french ? " places" : " seats"));
+        } else {
+            if (!v.optString("year").isEmpty()) out.add(v.optString("year"));
+            try {
+                double km = Double.parseDouble(v.optString("km").replace(" ", ""));
+                if (km > 0) out.add(java.text.NumberFormat.getIntegerInstance(french ? java.util.Locale.FRANCE : java.util.Locale.US).format(km) + " km");
+            } catch (NumberFormatException ignored) { }
+        }
+        String gear = v.optString("transmission");
+        if (gear.equals("automatic")) out.add("Auto"); else if (gear.equals("manual")) out.add(french ? "Manuelle" : "Manual");
+        switch (v.optString("fuel")) {
+            case "gas": out.add(french ? "Essence" : "Gas"); break;
+            case "diesel": out.add("Diesel"); break;
+            case "hybrid": out.add(french ? "Hybride" : "Hybrid"); break;
+            case "electric": out.add(french ? "Électrique" : "Electric"); break;
+            default: break;
+        }
+        return out;
+    }
+    private String showroomSellerName(JSONObject l, String mode) {
+        String name = l.optString("seller_name", "").trim();
+        if (!name.isEmpty() && !name.equals("null")) return name;
+        if (mode.equals("rental")) return french ? "Loueur" : "Rental";
+        return french ? "Concessionnaire" : "Dealer";
+    }
+    private String showroomKey(JSONObject l, String mode) {
+        String id = l.optString("seller_id", "");
+        return id.isEmpty() || id.equals("null") ? showroomSellerName(l, mode) : id;
+    }
+    private GradientDrawable showroomGradient(int radius) {
+        GradientDrawable d = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{INK, Color.rgb(11, 74, 85), SEA});
+        d.setCornerRadius(dp(radius)); return d;
+    }
+    private TextView pill(String text, int fill, int color, int size) {
+        TextView t = label(text, size, true); t.setTextColor(color); t.setSingleLine(true);
+        t.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        t.setPadding(dp(9), dp(4), dp(9), dp(4)); t.setBackground(shape(fill, 8)); return t;
+    }
+    // shortcut: two labels per line keeps each readable on a narrow phone; measure widths if longer rows matter.
+    private LinearLayout pillRows(List<String> items, int fill, int color) {
+        LinearLayout column = new LinearLayout(getContext()); column.setOrientation(LinearLayout.VERTICAL);
+        for (int i = 0; i < items.size(); i += 2) {
+            LinearLayout row = new LinearLayout(getContext());
+            for (int j = i; j < Math.min(i + 2, items.size()); j++) {
+                LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-2, -2);
+                if (j > i) p.leftMargin = dp(6);
+                row.addView(pill(items.get(j), fill, color, 12), p);
+            }
+            LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-1, -2); rp.topMargin = dp(6);
+            column.addView(row, rp);
+        }
+        return column;
+    }
+
+    /** Vehicles: the banner that opens the dealer showroom. */
+    private View showroomEntry() {
+        int count = 0;
+        for (JSONObject l : listings) if ("dealer-inventory".equals(l.optString("subcategory"))) count++;
+        LinearLayout box = new LinearLayout(getContext()); box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(18), dp(16), dp(18), dp(16)); box.setBackground(showroomGradient(18));
+        TextView kicker = label(french ? "SHOWROOM CONCESSIONNAIRES" : "DEALER SHOWROOM", 12, true); kicker.setTextColor(GOLD);
+        TextView title = label(french ? "Les voitures des concessionnaires Pro de l'île" : "Cars from the island's Pro dealers", 17, true);
+        title.setTextColor(Color.WHITE); title.setPadding(0, dp(4), 0, dp(10));
+        String go = count == 0 ? (french ? "Découvrir le showroom" : "Visit the showroom")
+            : french ? "Voir les " + count + " voitures" : "See " + count + (count == 1 ? " car" : " cars");
+        TextView action = pill(go + " ›", GOLD, INK, 14); action.setPadding(dp(14), dp(7), dp(14), dp(7));
+        action.setBackground(shape(GOLD, 20));
+        box.addView(kicker); box.addView(title);
+        box.addView(action, new LinearLayout.LayoutParams(-2, -2));
+        box.setOnClickListener(v -> { dealerShowroom = true; showroomSeller = ""; visibleLimit = 40; render(); });
+        box.setContentDescription(title.getText() + ". " + go);
+        return box;
+    }
+
+    /** The showroom: banner, row of dealers / agencies, big car cards. */
+    private void renderShowroom(String mode, List<JSONObject> shown) {
+        boolean rental = mode.equals("rental");
+        List<JSONObject> ordered = new ArrayList<>();
+        if (rental) {
+            for (JSONObject l : shown) if (l.optBoolean("is_pro")) ordered.add(l);
+            for (JSONObject l : shown) if (!l.optBoolean("is_pro")) ordered.add(l);
+        } else ordered.addAll(shown);
+        java.util.LinkedHashMap<String, int[]> counts = new java.util.LinkedHashMap<>();
+        java.util.Map<String, String> names = new java.util.HashMap<>();
+        java.util.Set<String> proSellers = new HashSet<>();
+        for (JSONObject l : ordered) {
+            String key = showroomKey(l, mode);
+            int[] c = counts.get(key);
+            if (c == null) { c = new int[1]; counts.put(key, c); names.put(key, showroomSellerName(l, mode)); }
+            c[0]++;
+            if (l.optBoolean("is_pro")) proSellers.add(key);
+        }
+        if (!showroomSeller.isEmpty() && !counts.containsKey(showroomSeller)) showroomSeller = "";
+
+        LinearLayout hero = new LinearLayout(getContext()); hero.setOrientation(LinearLayout.VERTICAL);
+        hero.setPadding(dp(20), dp(20), dp(20), dp(20)); hero.setBackground(showroomGradient(22));
+        TextView kicker = label(rental ? (french ? "LOCATION DE VOITURES" : "CAR RENTALS") : (french ? "SHOWROOM CONCESSIONNAIRES" : "DEALER SHOWROOM"), 12, true);
+        kicker.setTextColor(GOLD); hero.addView(kicker);
+        TextView title = label(rental ? (french ? "Louez votre voiture à Saint-Martin" : "Rent your car in St. Martin")
+            : (french ? "Les voitures des concessionnaires Pro de Saint-Martin" : "Cars from Pro dealers across St. Martin"), 22, true);
+        title.setTextColor(Color.WHITE); title.setPadding(0, dp(6), 0, dp(6)); hero.addView(title);
+        TextView text = label(rental ? (french ? "Agences de l'île, prix par jour et par semaine, remise à l'aéroport selon l'agence." : "Island agencies, daily and weekly rates, airport hand-over depending on the agency.")
+            : (french ? "Des professionnels vérifiés : garantie, financement et reprise selon le garage." : "Verified businesses: warranty, financing and trade-in, depending on the dealer."), 14, false);
+        text.setTextColor(Color.argb(220, 255, 255, 255)); hero.addView(text);
+        LinearLayout stats = new LinearLayout(getContext());
+        stats.addView(pill(ordered.size() + (french ? " voitures" : " cars"), Color.argb(31, 255, 255, 255), Color.WHITE, 14));
+        TextView sellers = pill(counts.size() + (rental ? (french ? " agences" : " agencies") : (french ? " concessionnaires" : " dealers")), Color.argb(31, 255, 255, 255), Color.WHITE, 14);
+        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-2, -2); sp.leftMargin = dp(8); stats.addView(sellers, sp);
+        LinearLayout.LayoutParams statsParams = new LinearLayout.LayoutParams(-2, -2); statsParams.topMargin = dp(14); statsParams.bottomMargin = dp(16);
+        hero.addView(stats, statsParams);
+        TextView action = label(rental ? (french ? "Loueur ? Publiez votre flotte" : "A rental agency? List your fleet")
+            : (french ? "Concessionnaire ? Publiez vos voitures" : "A dealer? List your cars"), 15, true);
+        action.setGravity(Gravity.CENTER); action.setPadding(dp(18), 0, dp(18), 0); action.setBackground(shape(GOLD, 14));
+        action.setOnClickListener(v -> post.run());
+        hero.addView(action, new LinearLayout.LayoutParams(-2, dp(46)));
+        LinearLayout.LayoutParams heroParams = new LinearLayout.LayoutParams(-1, -2); heroParams.bottomMargin = dp(14);
+        grid.addView(hero, heroParams);
+
+        if (counts.size() > 1) {
+            android.widget.HorizontalScrollView scroller = new android.widget.HorizontalScrollView(getContext());
+            scroller.setHorizontalScrollBarEnabled(false);
+            LinearLayout row = new LinearLayout(getContext());
+            for (java.util.Map.Entry<String, int[]> e : counts.entrySet()) {
+                String key = e.getKey(), name = names.get(key);
+                boolean picked = key.equals(showroomSeller);
+                LinearLayout chip = new LinearLayout(getContext()); chip.setGravity(Gravity.CENTER_VERTICAL);
+                chip.setPadding(dp(4), dp(4), dp(14), dp(4));
+                chip.setBackground(outlinedShape(picked ? SEA : Color.WHITE, 24, picked ? SEA : Color.rgb(219, 229, 226)));
+                TextView initial = label(name.isEmpty() ? "?" : name.substring(0, 1).toUpperCase(java.util.Locale.ROOT), 14, true);
+                initial.setTextColor(GOLD); initial.setGravity(Gravity.CENTER);
+                GradientDrawable circle = shape(INK, 17);
+                if (proSellers.contains(key)) circle.setStroke(dp(2), GOLD);
+                initial.setBackground(circle);
+                chip.addView(initial, new LinearLayout.LayoutParams(dp(34), dp(34)));
+                TextView label = label(name + "  " + e.getValue()[0], 14, true);
+                label.setTextColor(picked ? Color.WHITE : INK); label.setPadding(dp(8), 0, 0, 0);
+                chip.addView(label);
+                chip.setMinimumHeight(dp(44));
+                chip.setOnClickListener(v -> { showroomSeller = picked ? "" : key; render(); });
+                chip.setContentDescription(name + ", " + e.getValue()[0]);
+                LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-2, -2); cp.rightMargin = dp(8);
+                row.addView(chip, cp);
+            }
+            scroller.addView(row);
+            LinearLayout.LayoutParams rowParams = new LinearLayout.LayoutParams(-1, -2); rowParams.bottomMargin = dp(14);
+            grid.addView(scroller, rowParams);
+        }
+
+        int drawn = 0;
+        for (JSONObject l : ordered) {
+            if (!showroomSeller.isEmpty() && !showroomSeller.equals(showroomKey(l, mode))) continue;
+            if (drawn >= visibleLimit) break;
+            LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-1, -2); cp.bottomMargin = dp(16);
+            grid.addView(showroomCard(l, mode, generation), cp);
+            drawn++;
+        }
+        if (drawn == 0) {
+            TextView empty = label(rental ? (french ? "Aucune voiture à louer ici. Essayez une autre zone." : "No rental cars here. Try another area.")
+                : (french ? "Le showroom ouvre bientôt : les premiers concessionnaires Pro y présenteront leurs voitures." : "The showroom opens soon: the first Pro dealers will show their cars here."), 15, false);
+            empty.setPadding(dp(18), dp(22), dp(18), dp(22)); empty.setBackground(shape(Color.WHITE, 15));
+            grid.addView(empty);
+        } else if (ordered.size() > visibleLimit && showroomSeller.isEmpty()) {
+            TextView more = button(french ? "Afficher plus" : "Show more");
+            grid.addView(more, new LinearLayout.LayoutParams(-1, dp(50)));
+            more.setOnClickListener(v -> { visibleLimit += 40; render(); });
+        }
+    }
+
+    private View showroomCard(JSONObject l, String mode, int currentGeneration) {
+        boolean rental = mode.equals("rental");
+        String badge = !rental ? (french ? "Concessionnaire Pro" : "Pro dealer") : l.optBoolean("is_pro") ? (french ? "Agence Pro" : "Pro agency") : null;
+        LinearLayout box = new LinearLayout(getContext()); box.setOrientation(LinearLayout.VERTICAL);
+        box.setBackground(outlinedShape(Color.WHITE, 20, badge != null ? Color.argb(166, 242, 183, 5) : Color.rgb(219, 229, 226)));
+        box.setClipToOutline(true); box.setElevation(dp(3));
+        box.setOnClickListener(v -> showDetail(l));
+        android.widget.FrameLayout frame = new android.widget.FrameLayout(getContext());
+        frame.setBackgroundColor(Color.rgb(233, 238, 233));
+        ImageView photo = new ImageView(getContext()); photo.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        frame.addView(photo, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        int width = getResources().getDisplayMetrics().widthPixels - dp(40);
+        box.addView(frame, new LinearLayout.LayoutParams(-1, width * 10 / 16));
+        JSONArray pictures = l.optJSONArray("thumb_photos");
+        if (pictures == null || pictures.length() == 0) pictures = l.optJSONArray("photos");
+        loadPhoto(pictures == null ? "" : pictures.optString(0), photo, currentGeneration);
+        if (badge != null) {
+            TextView tag = pill("✓ " + badge, GOLD, INK, 12); tag.setBackground(shape(GOLD, 14));
+            tag.setPadding(dp(11), dp(6), dp(11), dp(6));
+            android.widget.FrameLayout.LayoutParams tp = new android.widget.FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.START);
+            tp.setMargins(dp(12), dp(12), dp(12), dp(12)); frame.addView(tag, tp);
+        }
+        String id = l.optString("id");
+        android.widget.ImageButton heart = new android.widget.ImageButton(getContext());
+        heart.setImageResource(R.drawable.tab_saved);
+        heart.setColorFilter(saved.contains(id) ? Color.rgb(208, 70, 54) : INK);
+        heart.setBackground(shape(Color.WHITE, 24)); heart.setPadding(dp(10), dp(10), dp(10), dp(10));
+        heart.setContentDescription(saved.contains(id) ? (french ? "Retirer des favoris" : "Remove from saved") : (french ? "Enregistrer" : "Save listing"));
+        heart.setOnClickListener(v -> toggleSaved(id));
+        android.widget.FrameLayout.LayoutParams hp = new android.widget.FrameLayout.LayoutParams(dp(44), dp(44), Gravity.TOP | Gravity.END);
+        hp.setMargins(dp(10), dp(10), dp(10), dp(10)); frame.addView(heart, hp);
+
+        LinearLayout body = new LinearLayout(getContext()); body.setOrientation(LinearLayout.VERTICAL);
+        body.setPadding(dp(16), dp(14), dp(16), dp(16));
+        TextView seller = label(showroomSellerName(l, mode).toUpperCase(french ? java.util.Locale.FRANCE : java.util.Locale.US), 12, true);
+        seller.setTextColor(SEA); body.addView(seller);
+        TextView title = label(displayTitle(l, french), 18, true); title.setMaxLines(2);
+        title.setEllipsize(android.text.TextUtils.TruncateAt.END); title.setPadding(0, dp(4), 0, 0); body.addView(title);
+        List<String> specs = showroomSpecs(l, mode);
+        if (!specs.isEmpty()) body.addView(pillRows(specs, Color.rgb(241, 237, 229), INK));
+        List<String> perks = new ArrayList<>();
+        for (String p : showroomPerks(l, mode)) perks.add("✓ " + p);
+        if (!perks.isEmpty()) body.addView(pillRows(perks, Color.argb(26, 11, 110, 127), Color.rgb(7, 86, 99)));
+        LinearLayout foot = new LinearLayout(getContext()); foot.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout prices = new LinearLayout(getContext()); prices.setOrientation(LinearLayout.VERTICAL);
+        String priceText = price(l);
+        if (!priceText.isEmpty()) prices.addView(label(priceText, 20, true));
+        String weekly = weeklyRate(l);
+        if (!weekly.isEmpty()) { TextView w = label(weekly, 12, false); w.setTextColor(SEA); prices.addView(w); }
+        foot.addView(prices, new LinearLayout.LayoutParams(0, -2, 1));
+        TextView cta = label((rental ? (french ? "Réserver" : "Book") : (french ? "Voir la voiture" : "View car")) + " ›", 14, true);
+        cta.setTextColor(Color.WHITE); cta.setBackground(shape(SEA, 12)); cta.setPadding(dp(14), dp(8), dp(14), dp(8));
+        foot.addView(cta);
+        LinearLayout.LayoutParams fp = new LinearLayout.LayoutParams(-1, -2); fp.topMargin = dp(10);
+        body.addView(foot, fp);
+        TextView location = locationLabel(l, 12); location.setPadding(0, dp(8), 0, 0); body.addView(location);
+        box.addView(body);
+        box.setContentDescription(showroomSellerName(l, mode) + ", " + displayTitle(l, french) + ", " + priceText);
+        return box;
+    }
+
     private View card(JSONObject l, int currentGeneration) {
         LinearLayout box = new LinearLayout(getContext()); box.setOrientation(LinearLayout.VERTICAL);
         box.setBackground(shape(Color.WHITE, 16)); box.setClipToOutline(true);

@@ -71,6 +71,7 @@ const STUDIO_TEMPLATES = [
       SF.chips("perks",["Services du garage","Dealer services"],[["inspection","Contrôle technique OK","Inspection passed"],["financing","Financement possible","Financing available"],["trade-in","Reprise possible","Trade-in accepted"],["delivery","Livraison possible","Delivery available"]]),
       SF.cur(), SF.phone()],
     item:[SF.choice("kind",["Type","Type"],[["car","Voiture","Car",{cat:"voit",sub:"car-sale"}],["van","Fourgon / fourgonnette","Van",{cat:"voit",sub:"van-sale"}],["truck","Camion","Truck",{cat:"voit",sub:"truck-sale"}],["moto","Moto","Motorbike",{cat:"scoot",sub:"motorbike-sale"}],["scooter","Scooter","Scooter",{cat:"scoot",sub:"scooter-sale"}],["boat","Bateau","Boat",{cat:"bat",sub:"boat-sale"}],["jetski","Jet-ski","Jet ski",{cat:"bat",sub:"jet-ski-sale"}]],{req:true}),
+      SF.choice("showroom",["Où publier","Where to publish"],[["yes","Showroom concessionnaires","Dealer showroom",{sub:"dealer-inventory"}],["no","Annonce classique","Regular listing"]],{req:true,when:(v)=>["car","van","truck"].includes(v.kind)}),
       SF.title(["Marque et modèle","Make and model"],["Ex. Kia Picanto","E.g. Kia Picanto"]),
       SF.num("year",["Année","Year"],{half:true}), SF.num("km",["Kilométrage (km)","Mileage (km)"],{half:true}),
       SF.choice("transmission",["Boîte de vitesses","Transmission"],STUDIO_TRANS),
@@ -673,7 +674,7 @@ async function studioRestoreDraft(){
 function studioCatSub(tpl, shared, v){
   let cat = tpl.cat, sub = "";
   [...tpl.shared.map(f=>[f, shared]), ...tpl.item.map(f=>[f, v])].forEach(([f, vals])=>{
-    const to = f.t === "choice" && studioOption(f, vals[f.k])?.[3];
+    const to = f.t === "choice" && studioVisible(f, vals, shared) && studioOption(f, vals[f.k])?.[3];
     if(to){ if(to.cat) cat = to.cat; if(to.sub) sub = to.sub; }
   });
   if(typeof tpl.sub === "function") sub = tpl.sub(v);

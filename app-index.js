@@ -3006,9 +3006,11 @@ function render(){
   }
   gridShown = Math.max(GRID_PAGE, Math.min(gridShown, gridList.length));
   const grid = document.getElementById("grid");
-  grid.className = "grid" + (state.view==="list" ? " list" : "");
-  grid.innerHTML = gridList.length
-    ? gridCardsHTML(0, Math.min(gridShown, gridList.length)) + gridMoreHTML()
+  const showroom = typeof showroomActive === "function" && showroomActive();
+  const showroomEntry = typeof showroomEntryHTML === "function" && state.cat === "voit" && !state.subcat ? showroomEntryHTML() : "";
+  grid.className = "grid" + (showroom ? " showroom" : state.view==="list" ? " list" : "");
+  grid.innerHTML = showroom ? showroomHTML(gridList) : gridList.length
+    ? showroomEntry + gridCardsHTML(0, Math.min(gridShown, gridList.length)) + gridMoreHTML()
     : `<div class="no-results"><b>${t().noneT}</b>${t().noneB}</div>${L.length ? "" : categoryGuideHTML()}`;
   watchGridMore();
 
@@ -7023,7 +7025,10 @@ function buildPostSubcats(){
   field.hidden = !data;
   select.required = !!data;
   select.innerHTML = data ? `<option value="">${state.lang==="fr" ? "Choisissez une sous-catégorie" : "Choose a subcategory"}</option>` + data.groups.map(group=>`<optgroup label="${group[state.lang]}">
-    ${group.items.filter(item=>!NOT_POSTABLE_SUBCATS.has(item.id) || item.id === keepSub).map(item=>`<option value="${item.id}">${item[state.lang]}</option>`).join("")}
+    ${group.items.filter(item=>!NOT_POSTABLE_SUBCATS.has(item.id) || item.id === keepSub).map(item=>{
+      const locked = item.id === "dealer-inventory" && item.id !== keepSub && !hasActiveProSubscription(state.user);
+      return `<option value="${item.id}"${locked ? " disabled" : ""}>${item[state.lang]}${locked ? " · Pro" : ""}</option>`;
+    }).join("")}
   </optgroup>`).join("").replace(/<optgroup label="[^"]*">\s*<\/optgroup>/g, "") : "";
   buildPostAreas();
   applyPostFieldProfile();
@@ -7289,6 +7294,10 @@ async function createListing(e){
   const sub = document.getElementById("newSubcatField").hidden ? "" : document.getElementById("newSubcat").value;
   const profile = postFieldProfile(cat, sub);
   if(!checkPostComplete()) return false;
+  if(sub === "dealer-inventory" && editing?.sub !== sub && !hasActiveProSubscription(state.user)){
+    showToast(state.lang === "fr" ? "Le showroom concessionnaires est réservé aux comptes Pro." : "The dealer showroom is for Pro accounts.");
+    return false;
+  }
   const cur = profile.price ? document.getElementById("newCur").value : (state.cur || "usd");
   const price = profile.price ? (parseFloat(document.getElementById("newPrice").value) || 0) : 0;
   const area = document.getElementById("newArea").value;

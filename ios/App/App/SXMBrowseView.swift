@@ -16,7 +16,13 @@ struct SXMListing: Codable, Identifiable, Equatable {
     let titleFr: String?
     let titleEn: String?
     let weeklyRate: Double?
-    enum RentalKeys: String, CodingKey { case f, week }
+    /// Showroom selling points from the Studio Pro forms (details.f): dealer perks and warranty, rental hand-over, equipment and seats.
+    let perks: [String]?
+    let warranty: String?
+    let handover: [String]?
+    let equipment: [String]?
+    let seats: Int?
+    enum RentalKeys: String, CodingKey { case f, week, perks, warranty, handover, equipment, seats }
     func weeklyRateLabel(french: Bool) -> String? {
         guard category == "locvoit", let rate = weeklyRate, rate > 0 else { return nil }
         let formatter = NumberFormatter()
@@ -77,7 +83,19 @@ struct SXMListing: Codable, Identifiable, Equatable {
         if let details = try? c.nestedContainer(keyedBy: RentalKeys.self, forKey: .details),
            let rates = try? details.nestedContainer(keyedBy: RentalKeys.self, forKey: .f) {
             weeklyRate = (try? rates.decode(Double.self, forKey: .week)) ?? (try? rates.decode(String.self, forKey: .week)).flatMap(Double.init)
-        } else { weeklyRate = nil }
+            perks = try? rates.decode([String].self, forKey: .perks)
+            warranty = try? rates.decode(String.self, forKey: .warranty)
+            handover = try? rates.decode([String].self, forKey: .handover)
+            equipment = try? rates.decode([String].self, forKey: .equipment)
+            seats = (try? rates.decode(Int.self, forKey: .seats)) ?? (try? rates.decode(String.self, forKey: .seats)).flatMap { Int($0) }
+        } else {
+            weeklyRate = nil
+            perks = nil
+            warranty = nil
+            handover = nil
+            equipment = nil
+            seats = nil
+        }
         description = try? c.decode(String.self, forKey: .description)
         category = try? c.decode(String.self, forKey: .category)
         subcategory = try? c.decode(String.self, forKey: .subcategory)
@@ -528,11 +546,17 @@ extension SXMListing {
         try c.encode(title, forKey: .title)
         try c.encodeIfPresent(titleFr, forKey: .titleFr)
         try c.encodeIfPresent(titleEn, forKey: .titleEn)
-        if let rate = weeklyRate {
+        if weeklyRate != nil || perks != nil || warranty != nil || handover != nil || equipment != nil || seats != nil {
             var details = c.nestedContainer(keyedBy: RentalKeys.self, forKey: .details)
             var rates = details.nestedContainer(keyedBy: RentalKeys.self, forKey: .f)
-            try rates.encode(rate, forKey: .week)
+            try rates.encodeIfPresent(weeklyRate, forKey: .week)
+            try rates.encodeIfPresent(perks, forKey: .perks)
+            try rates.encodeIfPresent(warranty, forKey: .warranty)
+            try rates.encodeIfPresent(handover, forKey: .handover)
+            try rates.encodeIfPresent(equipment, forKey: .equipment)
+            try rates.encodeIfPresent(seats, forKey: .seats)
         }
+        try c.encodeIfPresent(isPro, forKey: .isPro)
         try c.encodeIfPresent(description, forKey: .description)
         try c.encodeIfPresent(category, forKey: .category)
         try c.encodeIfPresent(area, forKey: .area)
@@ -635,12 +659,23 @@ struct SXMBrowseView: View {
     @State private var area: String?
     @State private var showFilters = false
     @State private var sponsoredRevision = 0
+    /// Vehicles > Dealer inventory is open (Car rentals is always a showroom).
+    @State private var dealerShowroom = false
+    @State private var showroomSeller: String?
     private var fr: Bool { model.french }
+    private var showroomMode: SXMShowroomMode? {
+        if model.showingSaved { return nil }
+        if category == "locvoit" { return .rental }
+        if category == "voit" && dealerShowroom { return .dealer }
+        return nil
+    }
+    private var dealerCount: Int { model.listings.filter { $0.subcategory == "dealer-inventory" }.count }
     private var shown: [SXMListing] {
         let terms = model.searchWords.terms(query)
         let source = model.showingSaved ? model.saved : model.listings
         return source.filter { l in
             (category == nil || l.category == category) &&
+            (showroomMode != .dealer || l.subcategory == "dealer-inventory") &&
             (side == nil || l.side == side) &&
             (area.map { l.area?.localizedCaseInsensitiveCompare($0) == .orderedSame } ?? true) &&
             (terms.isEmpty || l.matches(terms, model.searchWords))
@@ -667,11 +702,18 @@ struct SXMBrowseView: View {
                         Label(fr ? "Hors ligne : dernières annonces enregistrées" : "Offline: previously saved listings", systemImage: "wifi.slash")
                             .font(.footnote).foregroundColor(ink).padding(.horizontal, 20)
                     }
-                    Text(model.showingSaved ? (fr ? "Vos favoris" : "Your saved finds") : (fr ? "Annonces récentes" : "Fresh finds"))
-                        .font(.system(size: 25, weight: .bold, design: .rounded))
-                        .foregroundColor(ink).padding(.horizontal, 20)
-                        .accessibilityAddTraits(.isHeader)
-                    if shown.isEmpty {
+                    if category == "voit" && !dealerShowroom && !model.showingSaved {
+                        SXMShowroomEntry(count: dealerCount, french: fr) { dealerShowroom = true; showroomSeller = nil }
+                    }
+                    if showroomMode == nil {
+                        Text(model.showingSaved ? (fr ? "Vos favoris" : "Your saved finds") : (fr ? "Annonces récentes" : "Fresh finds"))
+                            .font(.system(size: 25, weight: .bold, design: .rounded))
+                            .foregroundColor(ink).padding(.horizontal, 20)
+                            .accessibilityAddTraits(.isHeader)
+                    }
+                    if let mode = showroomMode {
+                        SXMShowroom(mode: mode, listings: shown, model: model, seller: $showroomSeller)
+                    } else if shown.isEmpty {
                         VStack(spacing: 12) {
                             if model.loading { ProgressView() }
                             else {
@@ -704,6 +746,7 @@ struct SXMBrowseView: View {
         .navigationViewStyle(.stack).accentColor(sea)
         .task { await model.loadOnce() }
         .onChange(of: model.showingSaved) { _ in query = ""; category = nil; side = nil; area = nil }
+        .onChange(of: category) { _ in dealerShowroom = false; showroomSeller = nil }
     }
     private var header: some View {
         HStack(spacing: 12) {
@@ -1808,4 +1851,385 @@ struct SXMShareSheet: UIViewControllerRepresentable {
         UIActivityViewController(activityItems: items, applicationActivities: nil)
     }
     func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
+}
+
+// MARK: - Showrooms (Vehicles > Dealer inventory, Car rentals), same as the website's dealer-showroom.js.
+// Simple statements only: large mixed literals slow Xcode's type checker down to a build failure.
+
+enum SXMShowroomMode { case dealer, rental }
+
+private let showroomGold = Color(red: 242 / 255, green: 183 / 255, blue: 5 / 255)
+
+extension SXMListing {
+    static func showroomWord(_ key: String, french fr: Bool) -> String? {
+        var words: [String: String] = [:]
+        words["inspection"] = fr ? "Contrôle OK" : "Inspected"
+        words["financing"] = fr ? "Financement" : "Financing"
+        words["trade-in"] = fr ? "Reprise" : "Trade-in"
+        words["delivery"] = fr ? "Livraison" : "Delivery"
+        words["ac"] = fr ? "Climatisation" : "Air conditioning"
+        words["4x4"] = "4x4"
+        words["convertible"] = fr ? "Cabriolet" : "Convertible"
+        words["child-seat"] = fr ? "Siège enfant" : "Child seat"
+        words["carplay"] = "CarPlay"
+        words["airport-sxm"] = fr ? "Aéroport Juliana" : "Juliana Airport"
+        words["airport-gce"] = fr ? "Aéroport Grand Case" : "Grand Case Airport"
+        words["port"] = "Port"
+        words["hotel"] = fr ? "À l'hôtel" : "At your hotel"
+        return words[key]
+    }
+
+    func showroomPerks(_ mode: SXMShowroomMode, french fr: Bool) -> [String] {
+        var keys: [String] = []
+        if mode == .rental {
+            keys = (handover ?? []) + (equipment ?? [])
+        } else {
+            keys = perks ?? []
+        }
+        var out: [String] = []
+        if mode == .dealer, let w = warranty?.trimmingCharacters(in: .whitespacesAndNewlines), !w.isEmpty {
+            out.append((fr ? "Garantie " : "Warranty ") + String(w.prefix(24)))
+        }
+        for key in keys {
+            if let word = SXMListing.showroomWord(key, french: fr) { out.append(word) }
+        }
+        return Array(out.prefix(4))
+    }
+
+    func showroomSpecs(_ mode: SXMShowroomMode, french fr: Bool, typeName: String?) -> [String] {
+        var out: [String] = []
+        var fuels: [String: String] = [:]
+        fuels["gas"] = fr ? "Essence" : "Gas"
+        fuels["diesel"] = "Diesel"
+        fuels["hybrid"] = fr ? "Hybride" : "Hybrid"
+        fuels["electric"] = fr ? "Électrique" : "Electric"
+        var gears: [String: String] = [:]
+        gears["automatic"] = "Auto"
+        gears["manual"] = fr ? "Manuelle" : "Manual"
+        if mode == .rental {
+            if let name = typeName { out.append(name) }
+            if let n = seats, n > 0 { out.append("\(n) " + (fr ? "places" : "seats")) }
+        } else {
+            if let year = vehicle?.year { out.append(year) }
+            if let raw = vehicle?.km, let n = Double(raw.replacingOccurrences(of: " ", with: "")), n > 0 {
+                let f = NumberFormatter()
+                f.numberStyle = .decimal
+                f.maximumFractionDigits = 0
+                f.locale = Locale(identifier: fr ? "fr_FR" : "en_US")
+                let number: String = f.string(from: NSNumber(value: n)) ?? raw
+                out.append(number + " km")
+            }
+        }
+        if let code = vehicle?.transmission, let gear = gears[code] { out.append(gear) }
+        if let code = vehicle?.fuel, let fuel = fuels[code] { out.append(fuel) }
+        return out
+    }
+
+    func showroomSeller(_ mode: SXMShowroomMode, french fr: Bool) -> String {
+        if let name = sellerName { return name }
+        if mode == .rental { return fr ? "Loueur" : "Rental" }
+        return fr ? "Concessionnaire" : "Dealer"
+    }
+
+    func showroomKey(_ mode: SXMShowroomMode, french fr: Bool) -> String {
+        sellerId ?? showroomSeller(mode, french: fr)
+    }
+}
+
+/// Vehicles: the banner that opens the dealer showroom.
+struct SXMShowroomEntry: View {
+    let count: Int
+    let french: Bool
+    let open: () -> Void
+    var body: some View {
+        Button(action: open) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(french ? "SHOWROOM CONCESSIONNAIRES" : "DEALER SHOWROOM")
+                    .font(.system(size: 12, weight: .heavy)).tracking(1).foregroundColor(showroomGold)
+                Text(french ? "Les voitures des concessionnaires Pro de l'île" : "Cars from the island's Pro dealers")
+                    .font(.headline).foregroundColor(.white).multilineTextAlignment(.leading)
+                Text(label + " ›")
+                    .font(.subheadline.weight(.heavy)).foregroundColor(ink)
+                    .padding(.horizontal, 14).padding(.vertical, 7)
+                    .background(Capsule().fill(showroomGold))
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(18)
+            .background(RoundedRectangle(cornerRadius: 18).fill(LinearGradient(colors: [ink, sea], startPoint: .topLeading, endPoint: .bottomTrailing)))
+        }
+        .buttonStyle(.plain)
+        .padding(.horizontal, 20)
+    }
+    private var label: String {
+        if count == 0 { return french ? "Découvrir le showroom" : "Visit the showroom" }
+        if french { return "Voir les \(count) voitures" }
+        return "See \(count) car" + (count == 1 ? "" : "s")
+    }
+}
+
+struct SXMShowroomSeller: Identifiable {
+    let id: String
+    let name: String
+    var count: Int
+    var pro: Bool
+}
+
+/// The showroom itself: banner, row of dealers / agencies, big car cards.
+struct SXMShowroom: View {
+    let mode: SXMShowroomMode
+    let listings: [SXMListing]
+    @ObservedObject var model: SXMBrowseModel
+    @Binding var seller: String?
+    private var fr: Bool { model.french }
+
+    private var ordered: [SXMListing] {
+        if mode == .dealer { return listings }
+        let pro = listings.filter { $0.isPro == true }
+        let rest = listings.filter { $0.isPro != true }
+        return pro + rest
+    }
+    private var sellers: [SXMShowroomSeller] {
+        var list: [SXMShowroomSeller] = []
+        for l in ordered {
+            let key = l.showroomKey(mode, french: fr)
+            if let i = list.firstIndex(where: { $0.id == key }) {
+                list[i].count += 1
+                if l.isPro == true { list[i].pro = true }
+            } else {
+                list.append(SXMShowroomSeller(id: key, name: l.showroomSeller(mode, french: fr), count: 1, pro: l.isPro == true))
+            }
+        }
+        return list
+    }
+    private var shown: [SXMListing] {
+        guard let seller = seller else { return ordered }
+        return ordered.filter { $0.showroomKey(mode, french: fr) == seller }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            hero
+            if sellers.count > 1 { sellerRow }
+            if shown.isEmpty {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(emptyTitle).font(.headline).foregroundColor(ink)
+                    Text(emptyText).font(.subheadline).foregroundColor(ink.opacity(0.7))
+                }
+                .frame(maxWidth: .infinity, alignment: .leading).padding(20)
+                .background(RoundedRectangle(cornerRadius: 18).fill(Color.white))
+                .padding(.horizontal, 20)
+            } else {
+                LazyVStack(spacing: 18) {
+                    ForEach(shown) { l in
+                        NavigationLink(destination: SXMListingDetail(listing: l, model: model)) {
+                            SXMShowroomCard(listing: l, mode: mode, model: model)
+                        }.buttonStyle(.plain)
+                    }
+                }.padding(.horizontal, 20)
+            }
+        }
+    }
+
+    private var hero: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(kicker).font(.system(size: 12, weight: .heavy)).tracking(1).foregroundColor(showroomGold)
+            Text(title).font(.system(size: 24, weight: .bold, design: .rounded)).foregroundColor(.white)
+            Text(subtitle).font(.subheadline).foregroundColor(.white.opacity(0.86))
+            HStack(spacing: 8) {
+                stat(ordered.count, fr ? "voitures" : "cars")
+                stat(sellers.count, sellerWord)
+            }
+            Button { model.post() } label: {
+                Text(action).font(.subheadline.weight(.heavy)).foregroundColor(ink)
+                    .padding(.horizontal, 18).frame(minHeight: 44)
+                    .background(RoundedRectangle(cornerRadius: 14).fill(showroomGold))
+            }.buttonStyle(.plain)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(20)
+        .background(RoundedRectangle(cornerRadius: 22).fill(LinearGradient(colors: [ink, sea], startPoint: .topLeading, endPoint: .bottomTrailing)))
+        .padding(.horizontal, 20)
+    }
+    private func stat(_ n: Int, _ word: String) -> some View {
+        HStack(spacing: 4) {
+            Text("\(n)").font(.subheadline.weight(.heavy)).foregroundColor(showroomGold)
+            Text(word).font(.subheadline).foregroundColor(.white)
+        }
+        .padding(.horizontal, 12).padding(.vertical, 7)
+        .background(Capsule().fill(Color.white.opacity(0.12)))
+    }
+    private var sellerRow: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(sellers) { s in
+                    sellerButton(s)
+                }
+            }.padding(.horizontal, 20)
+        }
+    }
+    private func sellerButton(_ s: SXMShowroomSeller) -> some View {
+        let picked = seller == s.id
+        return Button { seller = picked ? nil : s.id } label: {
+            HStack(spacing: 8) {
+                Text(String(s.name.prefix(1)).uppercased())
+                    .font(.subheadline.weight(.heavy)).foregroundColor(showroomGold)
+                    .frame(width: 34, height: 34).background(Circle().fill(ink))
+                    .overlay(Circle().stroke(s.pro ? showroomGold : Color.clear, lineWidth: 2))
+                Text(s.name).font(.subheadline.weight(.bold))
+                Text("\(s.count)").font(.caption)
+            }
+            .foregroundColor(picked ? .white : ink)
+            .padding(.leading, 4).padding(.trailing, 14).frame(minHeight: 44)
+            .background(Capsule().fill(picked ? sea : Color.white))
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(picked ? .isSelected : [])
+    }
+    private var kicker: String {
+        if mode == .rental { return fr ? "LOCATION DE VOITURES" : "CAR RENTALS" }
+        return fr ? "SHOWROOM CONCESSIONNAIRES" : "DEALER SHOWROOM"
+    }
+    private var title: String {
+        if mode == .rental { return fr ? "Louez votre voiture à Saint-Martin" : "Rent your car in St. Martin" }
+        return fr ? "Les voitures des concessionnaires Pro de Saint-Martin" : "Cars from Pro dealers across St. Martin"
+    }
+    private var subtitle: String {
+        if mode == .rental {
+            return fr ? "Agences de l'île, prix par jour et par semaine, remise à l'aéroport selon l'agence." : "Island agencies, daily and weekly rates, airport hand-over depending on the agency."
+        }
+        return fr ? "Des professionnels vérifiés : garantie, financement et reprise selon le garage." : "Verified businesses: warranty, financing and trade-in, depending on the dealer."
+    }
+    private var sellerWord: String {
+        if mode == .rental { return fr ? "agences" : "agencies" }
+        return fr ? "concessionnaires" : "dealers"
+    }
+    private var action: String {
+        if mode == .rental { return fr ? "Loueur ? Publiez votre flotte" : "A rental agency? List your fleet" }
+        return fr ? "Concessionnaire ? Publiez vos voitures" : "A dealer? List your cars"
+    }
+    private var emptyTitle: String {
+        if mode == .rental { return fr ? "Aucune voiture à louer ici" : "No rental cars here" }
+        return fr ? "Le showroom ouvre bientôt" : "The showroom opens soon"
+    }
+    private var emptyText: String {
+        if mode == .rental { return fr ? "Essayez une autre zone." : "Try another area." }
+        return fr ? "Les premiers concessionnaires Pro y présenteront leurs voitures." : "The first Pro dealers will show their cars here."
+    }
+}
+
+struct SXMShowroomCard: View {
+    let listing: SXMListing
+    let mode: SXMShowroomMode
+    @ObservedObject var model: SXMBrowseModel
+    private var fr: Bool { model.french }
+    private var badge: String? {
+        if mode == .dealer { return fr ? "Concessionnaire Pro" : "Pro dealer" }
+        if listing.isPro == true { return fr ? "Agence Pro" : "Pro agency" }
+        return nil
+    }
+    private var cta: String {
+        if mode == .rental { return fr ? "Réserver ›" : "Book ›" }
+        return fr ? "Voir la voiture ›" : "View car ›"
+    }
+    private var priceText: String? {
+        guard let price = listing.priceLabel else { return nil }
+        if mode == .rental { return price + (fr ? " / jour" : " / day") }
+        return price
+    }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            photo
+            details
+        }
+        .background(Color.white)
+        .clipShape(RoundedRectangle(cornerRadius: 20))
+        .overlay(RoundedRectangle(cornerRadius: 20).stroke(badge == nil ? ink.opacity(0.12) : showroomGold.opacity(0.65), lineWidth: 1))
+        .shadow(color: ink.opacity(0.1), radius: 10, x: 0, y: 6)
+    }
+    private var photo: some View {
+        Color.clear.aspectRatio(16.0 / 10.0, contentMode: .fit)
+            .overlay(SXMRemoteImage(url: listing.thumbURL, fill: true))
+            .clipped()
+            .overlay(alignment: .bottomLeading) {
+                if let badge = badge {
+                    Text("✓ " + badge).font(.caption.weight(.heavy)).foregroundColor(ink)
+                        .padding(.horizontal, 11).padding(.vertical, 6)
+                        .background(Capsule().fill(showroomGold)).padding(12)
+                }
+            }
+            .overlay(alignment: .topTrailing) {
+                Button { model.toggleSaved(listing) } label: {
+                    Image(systemName: model.isSaved(listing) ? "heart.fill" : "heart")
+                        .font(.system(size: 19, weight: .medium)).foregroundColor(sea)
+                        .frame(width: 44, height: 44).background(Circle().fill(Color.white))
+                }
+                .buttonStyle(.plain).padding(10)
+                .accessibilityLabel(saveLabel)
+            }
+    }
+    private var saveLabel: String {
+        let saved = model.isSaved(listing)
+        if fr { return saved ? "Retirer des favoris" : "Enregistrer" }
+        return saved ? "Remove from saved" : "Save listing"
+    }
+    private var details: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(listing.showroomSeller(mode, french: fr).uppercased())
+                .font(.caption.weight(.heavy)).foregroundColor(sea)
+            Text(listing.displayTitle(french: fr)).font(.headline).foregroundColor(ink).lineLimit(2)
+            let specs = listing.showroomSpecs(mode, french: fr, typeName: model.subcategoryName(listing.category, listing.subcategory))
+            if !specs.isEmpty {
+                SXMChipFlow(items: specs, fill: Color(red: 241 / 255, green: 237 / 255, blue: 229 / 255), text: ink)
+            }
+            let perks = listing.showroomPerks(mode, french: fr).map { "✓ " + $0 }
+            if !perks.isEmpty {
+                SXMChipFlow(items: perks, fill: sea.opacity(0.1), text: sea)
+            }
+            HStack(alignment: .center) {
+                VStack(alignment: .leading, spacing: 2) {
+                    if let priceText = priceText { Text(priceText).font(.title3.weight(.heavy)).foregroundColor(ink) }
+                    if let weekly = listing.weeklyRateLabel(french: fr) { Text(weekly).font(.caption).foregroundColor(sea) }
+                }
+                Spacer(minLength: 8)
+                Text(cta).font(.subheadline.weight(.heavy)).foregroundColor(.white)
+                    .padding(.horizontal, 14).padding(.vertical, 8)
+                    .background(RoundedRectangle(cornerRadius: 12).fill(sea))
+            }
+            Label(listing.area ?? listing.place, systemImage: "mappin.and.ellipse")
+                .font(.caption).foregroundColor(ink.opacity(0.7)).lineLimit(1)
+        }
+        .padding(16)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Small labels, two per line, so each stays readable on a narrow phone.
+struct SXMChipFlow: View {
+    let items: [String]
+    let fill: Color
+    let text: Color
+    // shortcut: fixed two per line; measure text widths if longer rows are wanted on wide screens.
+    private var rows: [[String]] {
+        var out: [[String]] = []
+        var i = 0
+        while i < items.count {
+            let end = min(i + 2, items.count)
+            out.append(Array(items[i..<end]))
+            i = end
+        }
+        return out
+    }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            ForEach(rows.indices, id: \.self) { r in
+                HStack(spacing: 6) {
+                    ForEach(rows[r], id: \.self) { item in
+                        Text(item).font(.caption.weight(.semibold)).foregroundColor(text).lineLimit(1)
+                            .padding(.horizontal, 9).padding(.vertical, 4)
+                            .background(RoundedRectangle(cornerRadius: 8).fill(fill))
+                    }
+                }
+            }
+        }
+    }
 }
