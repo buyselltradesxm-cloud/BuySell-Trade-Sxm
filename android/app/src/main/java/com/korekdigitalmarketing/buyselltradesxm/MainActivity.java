@@ -44,6 +44,12 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(SXMSharePlugin.class);
         registerPlugin(SXMLayoutPlugin.class);
         super.onCreate(savedInstanceState);
+        // Disk cache for the feed photos (storage sends max-age 1 year): without it every launch downloaded
+        // every card picture again, which is what made Android slow to open compared with the iPhone app.
+        try {
+            if (android.net.http.HttpResponseCache.getInstalled() == null)
+                android.net.http.HttpResponseCache.install(new java.io.File(getCacheDir(), "photos"), 50L * 1024 * 1024);
+        } catch (java.io.IOException ignored) {}
         createMessageChannel();
         french = getSharedPreferences("sxm.browse", 0).getBoolean("french", false);
         web = getBridge().getWebView();

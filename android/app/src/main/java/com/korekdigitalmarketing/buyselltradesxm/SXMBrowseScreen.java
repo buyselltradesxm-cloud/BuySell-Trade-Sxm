@@ -1459,7 +1459,8 @@ final class SXMBrowseScreen extends ScrollView {
         render();
     }
     private void loadPhoto(String photoURL, ImageView photo, int currentGeneration) {
-        loadPhoto(photoURL, photo, currentGeneration, 4);
+        // Thumbnails are already ~480 px: shrinking them 4x made blurry 120 px cards. Full photos (1600 px) still /4.
+        loadPhoto(photoURL, photo, currentGeneration, photoURL.contains("-thumb.") ? 1 : 4);
     }
     /** Card picture: the small thumbnail when there is one, else the photo itself (same rule as the iPhone app and the website). */
     static String cardPhoto(JSONObject l) {

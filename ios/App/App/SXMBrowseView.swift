@@ -1583,6 +1583,7 @@ struct SXMListingDetail: View {
     @ViewBuilder private var contactSection: some View {
         if ownListing {
             ownerPanel
+            whatsappButtons(seller: false)
         } else if ownershipKnown {
             Button { model.contact(listing) } label: {
                 Label(fr ? "Contacter le vendeur" : "Contact the seller", systemImage: "bubble.left.and.bubble.right.fill")
@@ -1593,19 +1594,19 @@ struct SXMListingDetail: View {
                     .background(RoundedRectangle(cornerRadius: 14).fill(sea))
             }
             .padding(.horizontal)
-            whatsappButtons
+            whatsappButtons(seller: true)
         }
     }
 
     /// WhatsApp the seller (when they showed a number) and share the listing into a WhatsApp chat or group.
-    @ViewBuilder private var whatsappButtons: some View {
+    @ViewBuilder private func whatsappButtons(seller: Bool) -> some View {
         let link = model.shareURL(listing).absoluteString
         let title = listing.displayTitle(french: fr)
         let hello = fr ? "Bonjour, votre annonce « \(title) » est-elle toujours disponible ? \(link)"
                        : "Hi, is your listing \"\(title)\" still available? \(link)"
         let green = Color(red: 37 / 255, green: 211 / 255, blue: 102 / 255)
         VStack(spacing: 10) {
-            if let number = SXMListing.whatsappNumber(listing.sellerPhone),
+            if seller, let number = SXMListing.whatsappNumber(listing.sellerPhone),
                let url = URL(string: "https://wa.me/\(number)?text=" + (hello.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? "")) {
                 Link(destination: url) {
                     Label(fr ? "WhatsApp le vendeur" : "WhatsApp the seller", systemImage: "phone.bubble.left.fill")
@@ -1619,6 +1620,12 @@ struct SXMListingDetail: View {
                         .font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity).padding(.vertical, 11)
                         .foregroundColor(green).background(RoundedRectangle(cornerRadius: 14).stroke(green, lineWidth: 1.5))
                 }
+            }
+            // Visible "Share" (the toolbar icon was easy to miss): Apple's sheet with Facebook, Instagram, Messages, Mail…
+            Button { sharing = true } label: {
+                Label(fr ? "Partager (Facebook, Instagram, Messages…)" : "Share (Facebook, Instagram, Messages…)", systemImage: "square.and.arrow.up")
+                    .font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity).padding(.vertical, 11)
+                    .foregroundColor(sea).background(RoundedRectangle(cornerRadius: 14).stroke(sea, lineWidth: 1.5))
             }
         }.padding(.horizontal)
     }
