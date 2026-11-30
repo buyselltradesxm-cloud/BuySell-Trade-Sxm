@@ -7346,6 +7346,13 @@ async function handlePhotoUpload(e){
   } catch(err){ console.warn("[post] compression KO, envoi des originaux:", err); }
   if(!current()) return;
   if(results){
+    // A photo the phone cannot read (still in Google Photos' cloud, or another format named .jpg)
+    // came back empty: it showed as a broken "Photo 1" and later blocked publishing. Refuse it now.
+    const unreadable = results.filter(r=>!r.dataUrl).length;
+    results = results.filter(r=>r.dataUrl);
+    if(unreadable) showToast(state.lang==="fr"
+      ? `${unreadable} photo(s) illisible(s) n'ont pas été ajoutées. Choisissez une autre photo (si elle est dans Google Photos, téléchargez-la d'abord sur le téléphone).`
+      : `${unreadable} photo(s) could not be read and were not added. Pick another photo (if it is in Google Photos, download it to the phone first).`);
     selectedPostThumbnails.push(...results.map(r=>r.dataUrl));
     selectedPostFiles.push(...results.map(r=>r.file));
     selectedPostThumbFiles.push(...results.map(r=>r.thumbFile));
@@ -7501,6 +7508,7 @@ async function createListing(e){
   // A real account must receive a confirmed backend write. On failure,
   // preserve the form and draft rather than pretending a local copy is live.
   let published = null;
+  let photoUploadFailed = false;
   if(state.user?.provider === "supabase"){
     const submitBtn = e.target.querySelector("button[type=submit]");
     if(submitBtn){ submitBtn.disabled = true; }
@@ -7512,6 +7520,7 @@ async function createListing(e){
         : { full: [], thumbs: [] };
       if(!current()) return false;
       if(profile.photos && photoFiles.length && uploaded.full.length !== photoFiles.length){
+        photoUploadFailed = true;
         throw new Error("Not all listing photos were uploaded");
       }
       uploadIndexes.forEach((photoIndex, uploadIndex)=>{
@@ -7526,7 +7535,11 @@ async function createListing(e){
     }
     if(!current()) return false;
     if(!published){
-      showToast(state.lang==="fr" ? "Enregistrement non confirmé. Réessayez ; votre formulaire est conservé." : "Save not confirmed. Please try again; your form has been kept.");
+      showToast(photoUploadFailed
+        ? (state.lang==="fr" ? "Une photo n'a pas pu être envoyée. Retirez-la (X) ou remplacez-la, puis publiez à nouveau ; votre formulaire est conservé."
+                             : "A photo could not be sent. Remove it (X) or replace it, then publish again; your form has been kept.")
+        : (state.lang==="fr" ? "Enregistrement non confirmé. Vérifiez votre connexion et réessayez ; votre formulaire est conservé."
+                             : "Save not confirmed. Check your connection and try again; your form has been kept."));
       return false;
     }
   }

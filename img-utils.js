@@ -184,6 +184,12 @@
           function (res) { acc.push(res); return acc; },
           function (err) {
             console.warn('[img-utils] compress failed, using original:', err);
+            // Not decodable at all (cloud-only Google Photos file, HEIC named .jpg...): the original would
+            // only show as a broken image and fail to publish, so report it as unreadable (empty dataUrl).
+            if (err && /decode failed|not an image/.test(err.message || '')) {
+              acc.push({ file: f, dataUrl: '', unreadable: true, width: 0, height: 0, bytes: 0, optimized: false, thumbFile: null, thumbDataUrl: null, thumbWidth: 0, thumbHeight: 0, thumbBytes: 0 });
+              return acc;
+            }
             return blobToDataUrl(f).catch(function () { return ''; }).then(function (dataUrl) {
               acc.push({ file: f, dataUrl: dataUrl, width: 0, height: 0, bytes: f.size || 0, optimized: false, thumbFile: null, thumbDataUrl: null, thumbWidth: 0, thumbHeight: 0, thumbBytes: 0 });
               return acc;
