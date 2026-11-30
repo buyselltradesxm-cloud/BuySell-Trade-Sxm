@@ -51,6 +51,9 @@ struct SXMListing: Codable, Identifiable, Equatable {
     let delivery: String?
     let negotiable: Bool?
     let vehicle: SXMVehicle?
+    /// Paid or Pro-included boost: listed first with "Sponsored" (same rule as the website and Android).
+    let isBoosted: Bool?
+    let isPro: Bool?
 
     enum CodingKeys: String, CodingKey {
         case id, title, description, category, subcategory, area, side, currency, photos
@@ -61,6 +64,7 @@ struct SXMListing: Codable, Identifiable, Equatable {
         case sellerName = "seller_name", vehicle
         case sellerId = "seller_id"
         case condition, delivery, negotiable
+        case isBoosted = "is_boosted", isPro = "is_pro"
     }
 
     init(from decoder: Decoder) throws {
@@ -92,6 +96,8 @@ struct SXMListing: Codable, Identifiable, Equatable {
         condition = try? c.decode(String.self, forKey: .condition)
         delivery = try? c.decode(String.self, forKey: .delivery)
         negotiable = try? c.decode(Bool.self, forKey: .negotiable)
+        isBoosted = try? c.decode(Bool.self, forKey: .isBoosted)
+        isPro = try? c.decode(Bool.self, forKey: .isPro)
     }
 
     /// Same words as the website's searchAliases(), so "bike" finds a scooter filed under Vehicles.
@@ -468,10 +474,10 @@ final class SXMBrowseModel: ObservableObject {
         defer { loading = false }
         var parts = URLComponents(string: "\(Self.supabaseURL)/rest/v1/listings")!
         parts.queryItems = [
-            URLQueryItem(name: "select", value: "id,title,title_fr,title_en,details,description,category,subcategory,area,side,currency,price_eur,price_usd,photos,thumb_photos,created_at,search_keywords,seller_name,seller_id,condition,delivery,negotiable,vehicle"),
+            URLQueryItem(name: "select", value: "id,title,title_fr,title_en,details,description,category,subcategory,area,side,currency,price_eur,price_usd,photos,thumb_photos,created_at,search_keywords,seller_name,seller_id,condition,delivery,negotiable,vehicle,is_boosted,is_pro"),
             URLQueryItem(name: "seller_id", value: "not.is.null"),
             URLQueryItem(name: "or", value: "(status.is.null,status.in.(active,reserved))"),
-            URLQueryItem(name: "order", value: "created_at.desc"),
+            URLQueryItem(name: "order", value: "is_boosted.desc.nullslast,created_at.desc"),
             URLQueryItem(name: "limit", value: "300")
         ]
         var request = URLRequest(url: parts.url!, timeoutInterval: 15)
@@ -1231,6 +1237,7 @@ struct SXMListingCard: View {
         VStack(alignment: .leading, spacing: 7) {
             Color.clear.aspectRatio(1, contentMode: .fit)
                 .overlay(SXMRemoteImage(url: listing.thumbURL, fill: true))
+                .overlay(alignment: .topLeading) { badges }
                 .clipShape(RoundedRectangle(cornerRadius: 18))
             Text(listing.displayTitle(french: french)).font(.subheadline.weight(.semibold)).foregroundColor(ink).lineLimit(2)
             if let price = listing.priceLabel {
@@ -1241,6 +1248,17 @@ struct SXMListingCard: View {
                 .font(.caption).foregroundColor(Color(red: 185.0/255, green: 28.0/255, blue: 28.0/255)).lineLimit(1)
             if let weekly = listing.weeklyRateLabel(french: french) { Text(weekly).font(.caption).foregroundColor(sea) }
         }.accessibilityElement(children: .combine)
+    }
+    private var badges: some View {
+        HStack(spacing: 4) {
+            if listing.isBoosted == true { badge(french ? "Sponsorisé" : "Sponsored", Color(red: 0.85, green: 0.47, blue: 0.02)) }
+            if listing.isPro == true { badge("Pro", sea) }
+        }.padding(8)
+    }
+    private func badge(_ text: String, _ color: Color) -> some View {
+        Text(text).font(.caption2.weight(.bold)).foregroundColor(.white)
+            .padding(.horizontal, 7).padding(.vertical, 3)
+            .background(Capsule().fill(color))
     }
 }
 

@@ -48,8 +48,9 @@ final class SXMBrowseScreen extends ScrollView {
     private static final int SEA = Color.rgb(11, 110, 127), INK = Color.rgb(19, 42, 46);
     private static final int PAPER = Color.rgb(251, 247, 239);
     private static final String ENDPOINT = "https://szhaxlmronirhnntlwyb.supabase.co/rest/v1/listings" +
-        "?select=id,title,title_fr,title_en,details,description,category,subcategory,area,side,currency,price_eur,price_usd,photos,thumb_photos,created_at,search_keywords" +
-        "&seller_id=not.is.null&or=(status.is.null,status.in.(active,reserved))&order=created_at.desc&limit=300";
+        "?select=id,title,title_fr,title_en,details,description,category,subcategory,area,side,currency,price_eur,price_usd,photos,thumb_photos,created_at,search_keywords,is_boosted,is_pro" +
+        // Boosted (paid or Pro-included) first, then newest: same rule as the website and iPhone.
+        "&seller_id=not.is.null&or=(status.is.null,status.in.(active,reserved))&order=is_boosted.desc.nullslast,created_at.desc&limit=300";
     // Public publishable key; protected writes continue through the signed-in WebView.
     private static final String PUBLIC_KEY = "sb_publishable_2EgfSBNrfE-5rIC2qS__tg_dCoEFyac";
     // Same words as the website's searchAliases(), so "bike" finds a scooter filed under Vehicles.
@@ -967,6 +968,14 @@ final class SXMBrowseScreen extends ScrollView {
         android.widget.FrameLayout.LayoutParams hp = new android.widget.FrameLayout.LayoutParams(dp(44), dp(44), Gravity.TOP | Gravity.END);
         hp.setMargins(dp(6), dp(6), dp(6), dp(6));
         imageFrame.addView(heart, hp);
+        LinearLayout badges = new LinearLayout(getContext());
+        if (l.optBoolean("is_boosted")) badges.addView(badge(french ? "Sponsorisé" : "Sponsored", Color.rgb(217, 119, 6)));
+        if (l.optBoolean("is_pro")) badges.addView(badge("Pro", SEA));
+        if (badges.getChildCount() > 0) {
+            android.widget.FrameLayout.LayoutParams bp = new android.widget.FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.START);
+            bp.setMargins(dp(8), dp(8), dp(8), dp(8));
+            imageFrame.addView(badges, bp);
+        }
         TextView title = label(displayTitle(l, french), 14, true);
         title.setMaxLines(2); title.setMinLines(2);
         title.setEllipsize(android.text.TextUtils.TruncateAt.END);
@@ -982,6 +991,16 @@ final class SXMBrowseScreen extends ScrollView {
         location.setMaxLines(2); location.setPadding(dp(10), dp(6), dp(10), 0);
         box.addView(location);
         return box;
+    }
+    private TextView badge(String text, int color) {
+        TextView view = label(text, 11, true);
+        view.setTextColor(Color.WHITE);
+        view.setPadding(dp(7), dp(3), dp(7), dp(3));
+        view.setBackground(shape(color, 12));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+        lp.setMarginEnd(dp(4));
+        view.setLayoutParams(lp);
+        return view;
     }
     private TextView locationLabel(JSONObject listing, int size) {
         TextView row = label(place(listing), size, false);

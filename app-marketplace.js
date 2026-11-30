@@ -2823,7 +2823,8 @@ function sortList(arr){
   const key = state.cur==="eur" ? "eur" : "usd";
   const a = [...arr];
   const sortablePrice = (listing, fallback)=>postFieldProfile(listing.cat, listing.sub || "").price && !hasNoStatedPrice(listing) ? listing[key] : fallback;
-  if(state.sort==="recent") a.sort((x,y)=>x.ph-y.ph);
+  // Same rule as the apps: boosted (paid or included with Pro) first, then everything by date.
+  if(state.sort==="recent") a.sort((x,y)=>(!!y.boosted - !!x.boosted) || x.ph-y.ph);
   else if(state.sort==="pxup") a.sort((x,y)=>sortablePrice(x,1e12)-sortablePrice(y,1e12));
   else if(state.sort==="pxdn") a.sort((x,y)=>sortablePrice(y,-1)-sortablePrice(x,-1));
   else if(state.sort==="near") a.sort((x,y)=>x.area.localeCompare(y.area));
@@ -2985,7 +2986,9 @@ function render(){
   document.querySelectorAll("[data-market-category]").forEach(b=>b.setAttribute("aria-pressed", String(b.dataset.marketCategory === state.cat)));
   restoreListingsIfNeeded();
   // featured board
-  const feat = L.filter(l => l.feat && passesFilters(l));
+  // "Featured" = boosted listings; when none match, the newest listings keep the strip alive.
+  let feat = L.filter(l => l.boosted && passesFilters(l));
+  if(!feat.length) feat = L.filter(l => l.feat && passesFilters(l));
   const board = document.getElementById("board");
   board.innerHTML = feat.map((l,i)=>cardHTML(l,true,i)).join("") ||
     `<p style="padding:24px;color:var(--mute)">${t().noneB}</p>`;
