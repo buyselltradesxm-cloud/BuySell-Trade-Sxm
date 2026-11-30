@@ -48,7 +48,8 @@ const SUBCATS = {
       {id:"beach-clubs",fr:"Beach bars & clubs de plage",en:"Beach bars & beach clubs"},
       {id:"cafes",fr:"Cafés & salons de thé",en:"Cafés & tea rooms"},
       {id:"snack-food-trucks",fr:"Snacks & food trucks",en:"Snack bars & food trucks"},
-      {id:"nightclubs",fr:"Clubs & vie nocturne",en:"Clubs & nightlife"}
+      {id:"nightclubs",fr:"Clubs & vie nocturne",en:"Clubs & nightlife"},
+        {id:"dining-other", fr:"Autre sortie", en:"Other venue"}
     ]}]},
   tourism:{fr:"Excursions & activités",en:"Tours & activities",groups:[
     {fr:"Découvrir l'île",en:"Explore the island",items:[
@@ -57,14 +58,17 @@ const SUBCATS = {
       {id:"watersports",fr:"Sports nautiques & jet-ski",en:"Water sports & jet skis"},
       {id:"guided-tours",fr:"Visites guidées & excursions",en:"Guided tours & excursions"},
       {id:"outdoor-adventures",fr:"Randonnées & aventures",en:"Hiking & adventures"},
-      {id:"wellness-spa",fr:"Spa & bien-être",en:"Spa & wellness"}
+      {id:"wellness-spa",fr:"Spa & bien-être",en:"Spa & wellness"},
+        {id:"tourism-other", fr:"Autre activité", en:"Other activity"}
     ]}]},
   transport:{fr:"Taxis & transferts",en:"Taxis & transfers",groups:[
     {fr:"Se déplacer",en:"Getting around",items:[
       {id:"taxi-driver",fr:"Taxis & chauffeurs privés",en:"Taxis & private drivers"},
       {id:"airport-transfer",fr:"Transferts aéroport",en:"Airport transfers"},
       {id:"port-transfer",fr:"Transferts port & croisières",en:"Port & cruise transfers"},
-      {id:"group-shuttle",fr:"Navettes & transport de groupes",en:"Shuttles & group transport"}
+      {id:"group-shuttle",fr:"Navettes & transport de groupes",en:"Shuttles & group transport"},
+        {id:"delivery-courier", fr:"Livraison & coursier", en:"Delivery & courier"},
+        {id:"transport-other", fr:"Autre transport", en:"Other transport"}
     ]}]},
 
   immo:{
@@ -80,7 +84,9 @@ const SUBCATS = {
         {id:"sale", fr:"À vendre", en:"For sale"},
         {id:"sale-apartment", fr:"Appartement", en:"Apartment"},
         {id:"sale-house", fr:"Maison", en:"House"},
-        {id:"sale-land", fr:"Terrain", en:"Land"}
+        {id:"sale-land", fr:"Terrain", en:"Land"},
+        {id:"sale-commercial", fr:"Local commercial à vendre", en:"Commercial property for sale"},
+        {id:"immo-other", fr:"Autre bien immobilier", en:"Other property"}
       ]},
       {fr:"Locations", en:"Rentals", items:[
         {id:"rent", fr:"À louer", en:"For rent"},
@@ -92,6 +98,7 @@ const SUBCATS = {
         {id:"short-term-room", fr:"Chambre courte durée", en:"Short-term room"},
         {id:"hotel-guesthouse", fr:"Hôtels & maisons d’hôtes", en:"Hotels & guesthouses"},
         {id:"rent-apartment", fr:"Appartement", en:"Apartment"},
+        {id:"rent-studio", fr:"Studio", en:"Studio"},
         {id:"rent-house", fr:"Maison", en:"House"},
         {id:"rent-parking", fr:"Parking", en:"Parking"},
         {id:"roommates", fr:"Colocations", en:"Roommates"},
@@ -117,7 +124,10 @@ const SUBCATS = {
       {id:"rental-convertible", fr:"Cabriolets", en:"Convertibles"},
       {id:"rental-minivan", fr:"Monospaces (7 places et plus)", en:"Minivans (7+ seats)"},
       {id:"rental-van", fr:"Minibus et vans passagers", en:"Passenger vans"},
-      {id:"rental-luxury", fr:"Voitures de luxe", en:"Luxury cars"}
+      {id:"rental-luxury", fr:"Voitures de luxe", en:"Luxury cars"},
+        {id:"rental-pickup", fr:"Pick-up", en:"Pickup trucks"},
+        {id:"rental-scooter", fr:"Scooters & motos", en:"Scooters & motorbikes"},
+        {id:"rental-other", fr:"Autre location", en:"Other rental"}
     ]}]
   },
   voit:{
@@ -129,16 +139,22 @@ const SUBCATS = {
         {id:"van-sale", fr:"Fourgons et fourgonnettes", en:"Vans"},
         {id:"motorbike-sale", fr:"Motos", en:"Motorcycles"},
         {id:"scooter-sale", fr:"Scooters", en:"Scooters"},
+        {id:"bicycle-sale", fr:"Vélos & vélos électriques", en:"Bicycles & e-bikes"},
+        {id:"atv-sale", fr:"Quads & buggys", en:"ATVs & buggies"},
+        {id:"vehicle-trailers", fr:"Remorques", en:"Trailers"},
+        {id:"vehicle-other", fr:"Autre véhicule", en:"Other vehicle"},
         {id:"truck-sale", fr:"Trucks / utilitaires", en:"Trucks"},
         {id:"dealer-inventory", fr:"Inventaire concessionnaire", en:"Dealer inventory"}
       ]},
       {fr:"Pièces", en:"Parts", items:[
         {id:"auto-parts", fr:"Pièces auto", en:"Car parts"},
         {id:"motorbike-parts", fr:"Pièces moto", en:"Motorcycle parts"},
-        {id:"truck-parts", fr:"Pièces utilitaires", en:"Truck parts"}
+        {id:"truck-parts", fr:"Pièces utilitaires", en:"Truck parts"},
+        {id:"car-accessories", fr:"Pneus, jantes & accessoires auto", en:"Tyres, rims & car accessories"}
       ]},
       {fr:"Services", en:"Services", items:[
         {id:"mechanic", fr:"Réparation mécanique", en:"Mechanical repair"},
+        {id:"car-wash", fr:"Lavage & detailing", en:"Car wash & detailing"},
         {id:"dealer-account", fr:"Compte concessionnaire", en:"Dealer account"}
       ]}
     ]
@@ -149,7 +165,9 @@ const SUBCATS = {
     groups:[
       {fr:"Acheter & vendre", en:"Buy & sell", items:[
         {id:"scooter-sale", fr:"Scooters à vendre", en:"Scooters for sale"},
-        {id:"motorbike-sale", fr:"Motos à vendre", en:"Motorcycles for sale"}
+        {id:"motorbike-sale", fr:"Motos à vendre", en:"Motorcycles for sale"},
+        {id:"bicycle-sale", fr:"Vélos & vélos électriques", en:"Bicycles & e-bikes"},
+        {id:"twowheel-other", fr:"Autre deux-roues", en:"Other two-wheelers"}
       ]},
       {fr:"Pièces & équipements", en:"Parts & equipment", items:[
         {id:"motorbike-parts", fr:"Pièces moto", en:"Motorbike parts"},
@@ -158,6 +176,104 @@ const SUBCATS = {
       ]},
       {fr:"Services", en:"Services", items:[
         {id:"scooter-mechanic", fr:"Réparation scooters & motos", en:"Scooter and motorbike repairs"}
+      ]}
+    ]
+  },
+  mode:{
+    fr:"Mode",
+    en:"Fashion",
+    groups:[
+      {fr:"Vêtements", en:"Clothing", items:[
+        {id:"womens-clothing", fr:"Vêtements femme", en:"Women's clothing"},
+        {id:"mens-clothing", fr:"Vêtements homme", en:"Men's clothing"},
+        {id:"kids-clothing", fr:"Vêtements enfants & bébé", en:"Kids & baby clothing"}
+      ]},
+      {fr:"Chaussures & accessoires", en:"Shoes & accessories", items:[
+        {id:"shoes", fr:"Chaussures", en:"Shoes"},
+        {id:"bags-accessories", fr:"Sacs & accessoires", en:"Bags & accessories"},
+        {id:"jewelry-watches", fr:"Bijoux & montres", en:"Jewelry & watches"},
+        {id:"fashion-other", fr:"Autre mode", en:"Other fashion"}
+      ]}
+    ]
+  },
+  meub:{
+    fr:"Maison & meubles",
+    en:"Home & Furniture",
+    groups:[
+      {fr:"Meubles", en:"Furniture", items:[
+        {id:"sofas-armchairs", fr:"Canapés & fauteuils", en:"Sofas & armchairs"},
+        {id:"beds-mattresses", fr:"Lits & matelas", en:"Beds & mattresses"},
+        {id:"tables-chairs", fr:"Tables & chaises", en:"Tables & chairs"},
+        {id:"storage-wardrobes", fr:"Rangements & armoires", en:"Storage & wardrobes"}
+      ]},
+      {fr:"Maison", en:"Home", items:[
+        {id:"decor-lighting", fr:"Déco & luminaires", en:"Decor & lighting"},
+        {id:"kitchen-tableware", fr:"Cuisine & vaisselle", en:"Kitchen & tableware"},
+        {id:"garden-outdoor", fr:"Jardin & extérieur", en:"Garden & outdoor"},
+        {id:"baby-kids-gear", fr:"Puériculture & chambre d'enfant", en:"Baby & kids gear"},
+        {id:"home-other", fr:"Autre maison", en:"Other home items"}
+      ]}
+    ]
+  },
+  menag:{
+    fr:"Électroménager",
+    en:"Appliances",
+    groups:[
+      {fr:"Gros électroménager", en:"Large appliances", items:[
+        {id:"fridges-freezers", fr:"Frigos & congélateurs", en:"Fridges & freezers"},
+        {id:"washers-dryers", fr:"Lave-linge & sèche-linge", en:"Washers & dryers"},
+        {id:"cookers-ovens", fr:"Cuisinières & fours", en:"Cookers & ovens"},
+        {id:"air-conditioning", fr:"Climatiseurs & ventilateurs", en:"Air conditioners & fans"}
+      ]},
+      {fr:"Petit électroménager", en:"Small appliances", items:[
+        {id:"small-kitchen-appliances", fr:"Petit électroménager cuisine", en:"Small kitchen appliances"},
+        {id:"appliances-other", fr:"Autre électroménager", en:"Other appliances"}
+      ]}
+    ]
+  },
+  lois:{
+    fr:"Loisirs",
+    en:"Leisure",
+    groups:[
+      {fr:"Sport & plein air", en:"Sports & outdoors", items:[
+        {id:"sports-fitness", fr:"Sport & fitness", en:"Sports & fitness"},
+        {id:"water-beach", fr:"Surf, paddle & plage", en:"Surf, paddle & beach gear"},
+        {id:"fishing", fr:"Pêche", en:"Fishing"},
+        {id:"camping-outdoor", fr:"Camping & randonnée", en:"Camping & hiking"}
+      ]},
+      {fr:"Culture & jeux", en:"Culture & games", items:[
+        {id:"musical-instruments", fr:"Instruments de musique", en:"Musical instruments"},
+        {id:"books-films", fr:"Livres, films & musique", en:"Books, films & music"},
+        {id:"toys-games", fr:"Jouets & jeux", en:"Toys & games"},
+        {id:"collectibles", fr:"Objets de collection", en:"Collectibles"},
+        {id:"leisure-other", fr:"Autres loisirs", en:"Other leisure"}
+      ]}
+    ]
+  },
+  billet:{
+    fr:"Billetterie",
+    en:"Tickets",
+    groups:[
+      {fr:"Billets", en:"Tickets", items:[
+        {id:"concerts-shows", fr:"Concerts & spectacles", en:"Concerts & shows"},
+        {id:"parties-events", fr:"Soirées & événements", en:"Parties & events"},
+        {id:"sports-tickets", fr:"Billets sport", en:"Sports tickets"},
+        {id:"ferry-travel-tickets", fr:"Ferry & voyages", en:"Ferry & travel"},
+        {id:"tickets-other", fr:"Autres billets", en:"Other tickets"}
+      ]}
+    ]
+  },
+  pro:{
+    fr:"Matériel pro",
+    en:"Business gear",
+    groups:[
+      {fr:"Équipement", en:"Equipment", items:[
+        {id:"restaurant-equipment", fr:"Équipement restaurant & snack", en:"Restaurant & catering equipment"},
+        {id:"office-equipment", fr:"Mobilier & matériel de bureau", en:"Office furniture & equipment"},
+        {id:"tools-machinery", fr:"Outils & machines", en:"Tools & machinery"},
+        {id:"building-materials", fr:"Matériaux de construction", en:"Building materials"},
+        {id:"shop-fixtures", fr:"Agencement de boutique", en:"Shop fixtures"},
+        {id:"pro-other", fr:"Autre matériel pro", en:"Other business gear"}
       ]}
     ]
   },
@@ -172,7 +288,9 @@ const SUBCATS = {
       ]},
       {fr:"Pièces & services", en:"Parts & services", items:[
         {id:"marine-parts", fr:"Pièces nautiques", en:"Marine parts"},
-        {id:"marine-service", fr:"Entretien nautique", en:"Marine service"}
+        {id:"boat-other", fr:"Kayaks, annexes & autres", en:"Kayaks, dinghies & other"},
+        {id:"marine-service", fr:"Entretien nautique", en:"Marine service"},
+        {id:"boat-rental", fr:"Location de bateau", en:"Boat rental"}
       ]}
     ]
   },
@@ -184,15 +302,18 @@ const SUBCATS = {
         {id:"phones", fr:"Téléphones", en:"Phones"},
         {id:"laptops", fr:"Ordinateurs portables", en:"Laptops"},
         {id:"tablets", fr:"Tablettes", en:"Tablets"},
-        {id:"desktop-computers", fr:"Ordinateurs fixes", en:"Desktop computers"}
+        {id:"desktop-computers", fr:"Ordinateurs fixes", en:"Desktop computers"},
+        {id:"printers-network", fr:"Imprimantes & réseau", en:"Printers & networking"}
       ]},
       {fr:"Maison & image", en:"Home & video", items:[
         {id:"tv-audio", fr:"TV, audio & vidéo", en:"TV, audio and video"},
         {id:"gaming", fr:"Consoles & jeux vidéo", en:"Gaming"},
-        {id:"cameras", fr:"Photo & caméras", en:"Cameras"}
+        {id:"cameras", fr:"Photo & caméras", en:"Cameras"},
+        {id:"smartwatches", fr:"Montres connectées", en:"Smartwatches"}
       ]},
       {fr:"Accessoires & services", en:"Accessories & services", items:[
         {id:"electronics-accessories", fr:"Accessoires électroniques", en:"Electronics accessories"},
+        {id:"electronics-other", fr:"Autre électronique", en:"Other electronics"},
         {id:"repairs", fr:"Réparation électronique", en:"Electronics repair"}
       ]}
     ]
@@ -214,7 +335,12 @@ const SUBCATS = {
         {id:"hospitality", fr:"Hôtellerie & restauration", en:"Hospitality and restaurants"},
         {id:"sales", fr:"Vente & commerce", en:"Sales and retail"},
         {id:"construction", fr:"BTP & maintenance", en:"Construction and maintenance"},
-        {id:"office-admin", fr:"Bureau & administration", en:"Office and admin"}
+        {id:"office-admin", fr:"Bureau & administration", en:"Office and admin"},
+        {id:"health-care-jobs", fr:"Santé & aide à la personne", en:"Health & care"},
+        {id:"driver-delivery-jobs", fr:"Chauffeur & livraison", en:"Driving & delivery"},
+        {id:"security-jobs", fr:"Emploi sécurité", en:"Security jobs"},
+        {id:"education-jobs", fr:"Emploi enseignement", en:"Education jobs"},
+        {id:"job-other", fr:"Autre secteur", en:"Other industry"}
       ]},
       {fr:"Services emploi", en:"Job services", items:[
         {id:"paid-job-post", fr:"Offre d'emploi entreprise", en:"Paid job post"},
@@ -234,7 +360,8 @@ const SUBCATS = {
       ]},
       {fr:"Boissons & épicerie", en:"Drinks & groceries", items:[
         {id:"drinks", fr:"Boissons", en:"Drinks"},
-        {id:"groceries", fr:"Épicerie", en:"Groceries"}
+        {id:"groceries", fr:"Épicerie", en:"Groceries"},
+        {id:"food-other", fr:"Autre alimentation", en:"Other food & drinks"}
       ]},
       {fr:"Services", en:"Services", items:[
         {id:"catering", fr:"Traiteur & événements", en:"Catering & events"}
@@ -253,7 +380,9 @@ const SUBCATS = {
       ]},
       {fr:"Accessoires", en:"Accessories", items:[
         {id:"controllers", fr:"Manettes", en:"Controllers"},
-        {id:"gaming-headsets", fr:"Casques gaming", en:"Gaming headsets"}
+        {id:"gaming-headsets", fr:"Casques gaming", en:"Gaming headsets"},
+        {id:"video-games", fr:"Jeux vidéo", en:"Video games"},
+        {id:"gaming-other", fr:"Autre gaming", en:"Other gaming"}
       ]}
     ]
   },
@@ -264,6 +393,8 @@ const SUBCATS = {
       {fr:"Animaux & accessoires", en:"Pets & supplies", items:[
         {id:"dogs", fr:"Chiens", en:"Dogs"},
         {id:"cats", fr:"Chats", en:"Cats"},
+        {id:"birds-fish", fr:"Oiseaux & poissons", en:"Birds & fish"},
+        {id:"other-animals", fr:"Autres animaux", en:"Other animals"},
         {id:"pet-supplies", fr:"Accessoires animaux", en:"Pet supplies"},
         {id:"pet-services", fr:"Garde & services animaux", en:"Pet sitting and services"}
       ]}
@@ -277,7 +408,10 @@ const SUBCATS = {
         {id:"hairdresser", fr:"Coiffure", en:"Hairdresser"},
         {id:"nails", fr:"Ongles", en:"Nails"},
         {id:"makeup", fr:"Maquillage", en:"Makeup"},
-        {id:"barber", fr:"Barbier", en:"Barber"}
+        {id:"barber", fr:"Barbier", en:"Barber"},
+        {id:"massage", fr:"Massage", en:"Massage"},
+        {id:"lashes-brows", fr:"Cils & sourcils", en:"Lashes & brows"},
+        {id:"beauty-other", fr:"Autre service beauté", en:"Other beauty service"}
       ]},
       {fr:"Produits", en:"Products", items:[
         {id:"beauty-products", fr:"Produits beauté", en:"Beauty products"}
@@ -302,7 +436,18 @@ const SUBCATS = {
       ]},
       {fr:"Créatif & digital", en:"Creative and digital", items:[
         {id:"photographer", fr:"Photographe", en:"Photographer"},
-        {id:"web-it", fr:"Web / IT", en:"Web / IT"}
+        {id:"web-it", fr:"Web / IT", en:"Web / IT"},
+        {id:"painter", fr:"Peinture", en:"Painting"},
+        {id:"carpenter", fr:"Menuiserie", en:"Carpentry"},
+        {id:"ac-repair", fr:"Climatisation & frigoriste", en:"AC & refrigeration repair"},
+        {id:"childcare", fr:"Garde d'enfants", en:"Childcare"},
+        {id:"tutoring", fr:"Cours & soutien scolaire", en:"Lessons & tutoring"},
+        {id:"events-dj", fr:"Événements & DJ", en:"Events & DJ"},
+        {id:"pool-service", fr:"Entretien de piscine", en:"Pool maintenance"},
+        {id:"pest-control", fr:"Désinsectisation & dératisation", en:"Pest control"},
+        {id:"security-service", fr:"Sécurité & gardiennage", en:"Security & guarding"},
+        {id:"laundry-tailoring", fr:"Pressing & couture", en:"Laundry & tailoring"},
+        {id:"service-other", fr:"Autre service", en:"Other service"}
       ]},
       {fr:"Visibilité Pro", en:"Pro visibility", items:[
         {id:"verified-pro", fr:"Verified Pro", en:"Verified Pro"},
@@ -315,7 +460,8 @@ const SUBCATS = {
 const SERVICE_SUBCATS = new Set([
   "mechanic","dealer-account","scooter-mechanic","marine-service","repairs",
   "catering","pet-services","hairdresser","nails","makeup","barber",
-  "loan","news","developers"
+  "loan","news","developers",
+  "massage","lashes-brows","beauty-other","car-wash","boat-rental"
 ]);
 
 function postFieldProfile(cat, sub){
@@ -343,7 +489,7 @@ function basePostFieldProfile(cat, sub){
     return {photos:true, photosRequired:true, price:true, condition:false, delivery:false,
       meetup:false, negotiable:true, urgent:false, safeMeet:true, vehicle:false};
   }
-  const condition = !["food","billet"].includes(cat) && !(cat === "pets" && ["dogs","cats"].includes(sub));
+  const condition = !["food","billet"].includes(cat) && !(cat === "pets" && ["dogs","cats","birds-fish","other-animals"].includes(sub));
   return {photos:true, photosRequired:true, price:true, condition, delivery:true,
     meetup:true, negotiable:true, urgent:true, safeMeet:cat !== "food", vehicle:usesVehicleFields(cat, sub)};
 }
@@ -2604,7 +2750,8 @@ function searchAliases(l){
   };
   const twoWheels = "scooter scooters moto motos motorcycle motorcycles motorbike motorbikes bike bikes";
   const subAliases = {"scooter-sale":twoWheels, "motorbike-sale":twoWheels, "motorbike-parts":twoWheels,
-    "scooter-mechanic":twoWheels, "bike-equipment":"velo velos bicycle bicycles bike bikes"};
+    "scooter-mechanic":twoWheels, "bike-equipment":"velo velos bicycle bicycles bike bikes",
+    "bicycle-sale":"velo velos vélo vélos bicycle bicycles bike bikes ebike e-bike vtt"};
   return `${aliases[l.cat] || ""} ${subAliases[l.sub] || ""}`;
 }
 

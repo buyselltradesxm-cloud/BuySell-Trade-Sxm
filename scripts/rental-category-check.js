@@ -22,7 +22,7 @@ const assert=require('node:assert/strict');
       },lang);
       assert.equal(result.van,lang==='en'?'Vans':'Fourgons et fourgonnettes');
       assert.equal(result.body,lang==='en'?'Auto body repair':'Carrosserie automobile');
-      assert.equal(result.rentals,8);assert.equal(result.week,280.5);assert.equal(result.restored,'280.5');
+      assert.equal(result.rentals,11);assert.equal(result.week,280.5);assert.equal(result.restored,'280.5');
       assert.match(result.label,/7/);assert.equal(result.studioSub,'rental-suv');assert.equal(result.nativeTypes,true);
       console.log('PASS',route,lang,'vehicle/service categories, rental types, weekly rate save and edit');
     }
