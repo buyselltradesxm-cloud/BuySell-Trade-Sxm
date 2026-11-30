@@ -1,5 +1,6 @@
 google.com, pub-7816106453580174, DIRECT, f08c47fec0942fa0
 vungle.com, 6b0c3d0e773d8c98a71130eb, DIRECT, c107d686becd2d77
+pangleglobal.com, 5047423, DIRECT
 
 # Bigo Ads
 bigo.sg,xn10ldq32e,DIRECT

@@ -647,7 +647,7 @@ struct SXMBrowseView: View {
                     header
                     search
                     if !model.showingSaved && model.discoverVisible && model.adsAllowed {
-                        SXMInlineAdSection(french: fr, maxHeight: 60).padding(.horizontal, 20)
+                        SXMInlineAdSection(french: fr, maxHeight: 60, unit: SXMAdUnit.homeTop).padding(.horizontal, 20)
                     }
                     if !model.showingSaved { spotlight }
                     if !model.showingSaved && model.discoverVisible {
@@ -685,7 +685,7 @@ struct SXMBrowseView: View {
                     }.padding(.horizontal, 20)
                     // Last block of Discover: inside the scroll view, so it never covers a listing or the tab bar.
                     if !model.showingSaved && model.discoverVisible && model.adsAllowed {
-                        SXMInlineAdSection(french: fr, maxHeight: 250).padding(.horizontal, 20)
+                        SXMInlineAdSection(french: fr, maxHeight: 250, unit: SXMAdUnit.homeBottom).padding(.horizontal, 20)
                     }
                 }.padding(.vertical, 20)
             }
@@ -867,7 +867,7 @@ struct SXMListingGrid: View {
         if sponsoredRevision != nil && after > 0 && after % 2 == 0 && part.count > after {
             listingRows(Array(part.prefix(after)))
             if model.adsAllowed && !model.showingSaved && model.discoverVisible {
-                SXMInlineAdSection(french: model.french, maxHeight: 60)
+                SXMInlineAdSection(french: model.french, maxHeight: 60, unit: SXMAdUnit.homeFeedSmall)
             }
             listingRows(Array(part.dropFirst(after)))
         } else {
@@ -883,7 +883,7 @@ struct SXMListingGrid: View {
             }
             // Saved already has the pinned bottom banner (bottomAd): one Google ad per screen.
             if listings.count > adAfter && model.adsAllowed && !model.showingSaved {
-                SXMInlineAdSection(french: model.french)
+                SXMInlineAdSection(french: model.french, unit: SXMAdUnit.homeFeedRect)
             }
             if listings.count > 16 && sponsoredRevision != nil && !model.showingSaved {
                 rowsWithSmallBanner(Array(listings[adAfter..<16]), after: 4)
@@ -1059,6 +1059,7 @@ enum SXMAdSlot {
 struct SXMInlineAdSection: View {
     let french: Bool
     var maxHeight: Int = 300
+    var unit: String? = nil
     var heightChanged: ((CGFloat) -> Void)? = nil
     @State private var loaded = false
     @State private var failed = false
@@ -1078,7 +1079,7 @@ struct SXMInlineAdSection: View {
                         .font(.system(size: 10, weight: .bold)).tracking(1.2)
                         .foregroundColor(sea)
                         .opacity(loaded ? 1 : 0)
-                    SXMInlineAdBanner(size: size, onLoad: { loaded = true }, onFailure: { failed = true })
+                    SXMInlineAdBanner(size: size, unit: unit, onLoad: { loaded = true }, onFailure: { failed = true })
                         .frame(width: size.size.width, height: slot)
                 }
                 .padding(12)
@@ -1103,7 +1104,7 @@ struct SXMBottomAd: View {
         let size = currentOrientationAnchoredAdaptiveBanner(width: UIScreen.main.bounds.width)
         Group {
             if !failed {
-                SXMInlineAdBanner(size: size, onLoad: { loaded = true }, onFailure: { failed = true })
+                SXMInlineAdBanner(size: size, unit: SXMAdUnit.bottomBar, onLoad: { loaded = true }, onFailure: { failed = true })
                     .frame(width: size.size.width, height: size.size.height)
                     .background(loaded ? Color.white : Color.clear)
                     .frame(height: keyboardUp ? 0 : size.size.height)
@@ -1124,6 +1125,7 @@ extension View {
 
 private struct SXMInlineAdBanner: UIViewRepresentable {
     let size: AdSize
+    var unit: String? = nil
     let onLoad: () -> Void
     let onFailure: () -> Void
 
@@ -1132,7 +1134,7 @@ private struct SXMInlineAdBanner: UIViewRepresentable {
         #if DEBUG
         banner.adUnitID = "ca-app-pub-3940256099942544/2435281174"
         #else
-        banner.adUnitID = SXMAdReport.bannerUnitID
+        banner.adUnitID = unit ?? SXMAdReport.bannerUnitID
         #endif
         banner.rootViewController = UIApplication.shared.connectedScenes
             .compactMap { ($0 as? UIWindowScene)?.keyWindow?.rootViewController }.first
@@ -1166,6 +1168,17 @@ private struct SXMInlineAdBanner: UIViewRepresentable {
 
 /// Sends Google's reason for an empty native banner to the admin error log (same RPC as telemetry.js),
 /// once per distinct reason per app launch, so a low match rate in AdMob can be explained.
+/// One AdMob banner unit per section, so AdMob reports show what each part of the app earns.
+enum SXMAdUnit {
+    static let homeTop = "ca-app-pub-7816106453580174/2780957331"
+    static let homeFeedSmall = "ca-app-pub-7816106453580174/6707372861"
+    static let homeFeedRect = "ca-app-pub-7816106453580174/3978809737"
+    static let homeBottom = "ca-app-pub-7816106453580174/1352646393"
+    static let photoViewer = "ca-app-pub-7816106453580174/4081209526"
+    static let profile = "ca-app-pub-7816106453580174/6472790337"
+    static let bottomBar = "ca-app-pub-7816106453580174/1455046181"
+}
+
 enum SXMAdReport {
     /// Narrower banners are not requested: Google fills almost none of them.
     static let minimumWidth: CGFloat = 200
@@ -1730,7 +1743,7 @@ struct SXMZoomView: View {
             .padding(.vertical, 12)
 
             if adsAllowed {
-                SXMInlineAdSection(french: french, maxHeight: 60)
+                SXMInlineAdSection(french: french, maxHeight: 60, unit: SXMAdUnit.photoViewer)
                     .padding(.horizontal)
                     .padding(.bottom, 8)
             }

@@ -9,4 +9,11 @@
          AdMob account (see ads-config.js → AdsConfig.admob for its ad unit). -->
     <string name="admob_app_id">ca-app-pub-7816106453580174~7194862604</string>
     <string name="admob_browse_banner_id">ca-app-pub-7816106453580174/5881780931</string>
+    <!-- One banner unit per section, so AdMob reports show what each part of the app earns. -->
+    <string name="admob_home_top_id">ca-app-pub-7816106453580174/9964091594</string>
+    <string name="admob_home_feed_small_id">ca-app-pub-7816106453580174/5407120670</string>
+    <string name="admob_home_feed_rect_id">ca-app-pub-7816106453580174/4094039002</string>
+    <string name="admob_home_bottom_id">ca-app-pub-7816106453580174/1990619840</string>
+    <string name="admob_photo_viewer_id">ca-app-pub-7816106453580174/2959699544</string>
+    <string name="admob_profile_id">ca-app-pub-7816106453580174/1646617878</string>
 </resources>

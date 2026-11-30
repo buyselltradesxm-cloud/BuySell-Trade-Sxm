@@ -606,7 +606,7 @@ final class SXMBrowseScreen extends ScrollView {
         AdView banner = new AdView(getContext());
         searchAd = banner;
         banner.setAdUnitId(debug ? "ca-app-pub-3940256099942544/6300978111" :
-            getResources().getString(R.string.admob_browse_banner_id));
+            getResources().getString(R.string.admob_home_top_id));
         banner.setAdSize(AdSize.getInlineAdaptiveBannerAdSize(width, 60));
         searchAdDisclosure = label(french ? "PUBLICITÉ" : "ADVERTISEMENT", 10, true);
         searchAdDisclosure.setTextColor(SEA);
@@ -644,7 +644,7 @@ final class SXMBrowseScreen extends ScrollView {
         box.addView(disclosure, new LinearLayout.LayoutParams(-1, -2));
         AdView banner = new AdView(getContext());
         banner.setAdUnitId(debug ? "ca-app-pub-3940256099942544/6300978111" :
-            getResources().getString(R.string.admob_browse_banner_id));
+            getResources().getString(R.string.admob_home_feed_small_id));
         banner.setAdSize(AdSize.getInlineAdaptiveBannerAdSize(width, 60));
         banner.setAdListener(new AdListener() {
             @Override public void onAdLoaded() {
@@ -693,7 +693,7 @@ final class SXMBrowseScreen extends ScrollView {
         AdView banner = new AdView(getContext());
         bottomAd = banner;
         banner.setAdUnitId(debug ? "ca-app-pub-3940256099942544/6300978111" :
-            getResources().getString(R.string.admob_browse_banner_id));
+            getResources().getString(R.string.admob_home_bottom_id));
         banner.setAdSize(AdSize.getInlineAdaptiveBannerAdSize(width, 250));
         TextView disclosure = label(french ? "PUBLICITÉ" : "ADVERTISEMENT", 10, true);
         disclosure.setTextColor(SEA);
@@ -720,7 +720,7 @@ final class SXMBrowseScreen extends ScrollView {
         AdView view = new AdView(getContext());
         inlineAd = view;
         view.setAdUnitId(debug ? "ca-app-pub-3940256099942544/6300978111" :
-            getResources().getString(R.string.admob_browse_banner_id));
+            getResources().getString(R.string.admob_home_feed_rect_id));
         int width = Math.max(250, (int) ((getResources().getDisplayMetrics().widthPixels - dp(36)) /
             getResources().getDisplayMetrics().density));
         view.setAdSize(AdSize.getInlineAdaptiveBannerAdSize(width, 300));
@@ -1204,7 +1204,7 @@ final class SXMBrowseScreen extends ScrollView {
         box.addView(disclosure);
         AdView banner = new AdView(getContext());
         banner.setAdUnitId(debug ? "ca-app-pub-3940256099942544/6300978111" :
-            getResources().getString(R.string.admob_browse_banner_id));
+            getResources().getString(R.string.admob_photo_viewer_id));
         banner.setAdSize(AdSize.getInlineAdaptiveBannerAdSize(width, 60));
         box.addView(banner, new LinearLayout.LayoutParams(-1, -2));
         parent.addView(box, new LinearLayout.LayoutParams(-1, -2));
