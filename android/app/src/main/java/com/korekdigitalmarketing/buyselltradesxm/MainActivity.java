@@ -241,14 +241,14 @@ public class MainActivity extends BridgeActivity {
         });
     }
 
-    /** "Messages" channel at high importance: new-message notifications pop up on screen with sound, also on the lock screen. */
+    /** "Messages" channel at high importance: new-message notifications pop up on screen with sound; the text stays private on a locked screen. */
     private void createMessageChannel() {
         if (android.os.Build.VERSION.SDK_INT < 26) return;
         android.app.NotificationChannel channel = new android.app.NotificationChannel("messages",
             "Messages", android.app.NotificationManager.IMPORTANCE_HIGH);
         channel.setDescription("New messages from buyers and sellers");
         channel.enableVibration(true);
-        channel.setLockscreenVisibility(android.app.Notification.VISIBILITY_PUBLIC);
+        channel.setLockscreenVisibility(android.app.Notification.VISIBILITY_PRIVATE);
         getSystemService(android.app.NotificationManager.class).createNotificationChannel(channel);
     }
 

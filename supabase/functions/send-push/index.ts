@@ -266,9 +266,9 @@ async function sendFcm(account: FcmAccount, token: string, message: ApnsMessage)
         token,
         notification: { title: message.title, body: message.body },
         data: { url: message.url },
-        // "messages" = high-importance channel made by the app: pops up on screen, sound, lock screen.
+        // "messages" = high-importance channel made by the app: pops up on screen with sound; PRIVATE keeps the text off a locked screen when the phone hides contents.
         android: { priority: "HIGH", ttl: "86400s", notification: { tag: message.tag, sound: "default", channel_id: "messages",
-          notification_priority: "PRIORITY_MAX", visibility: "PUBLIC", default_vibrate_timings: true } },
+          notification_priority: "PRIORITY_MAX", visibility: "PRIVATE", default_vibrate_timings: true } },
       },
     }),
   });
