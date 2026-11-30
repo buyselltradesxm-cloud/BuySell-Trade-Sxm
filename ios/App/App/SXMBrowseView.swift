@@ -369,25 +369,25 @@ struct SXMVehicle: Codable, Equatable {
 enum SXMCategories {
     static let all: [(id: String, fr: String, en: String, symbol: String)] = [
         ("voit", "Véhicules", "Vehicles", "car"),
+        ("scoot", "Motos, scooters & vélos", "Motorbikes, scooters & bikes", "bicycle"),
+        ("locvoit", "Location de voitures", "Car rentals", "key"),
         ("immo", "Immobilier", "Property", "house"),
         ("elec", "Électronique", "Electronics", "iphone"),
-        ("meub", "Maison & meubles", "Home & Furniture", "sofa"),
+        ("meub", "Maison & meubles", "Home & furniture", "sofa"),
+        ("menag", "Électroménager", "Household equipment", "washer"),
         ("mode", "Mode", "Fashion", "tshirt"),
         ("job", "Emploi", "Jobs", "briefcase"),
         ("serv", "Services", "Services", "wrench.and.screwdriver"),
+        ("beauty", "Beauté", "Beauty", "sparkles"),
         ("pets", "Animaux", "Pets", "pawprint"),
         ("bat", "Bateaux", "Boats", "sailboat"),
-        ("gaming", "Gaming", "Gaming", "gamecontroller"),
-        ("beauty", "Beauté", "Beauty", "sparkles"),
-        ("scoot", "Motos & scooters", "Motorcycles & scooters", "bicycle"),
-        ("locvoit", "Locations de voitures", "Car rentals", "key"),
-        ("menag", "Électroménager", "Household equipment", "washer"),
-        ("dining", "Restaurants, bars & sorties", "Restaurants, bars & nightlife", "fork.knife"),
+        ("gaming", "Jeux vidéo", "Gaming", "gamecontroller"),
+        ("lois", "Loisirs & sport", "Leisure & sport", "figure.walk"),
+        ("billet", "Billetterie", "Tickets", "ticket"),
+        ("food", "Alimentation", "Food & drinks", "cart"),
+        ("dining", "Restaurants & bars", "Restaurants & bars", "fork.knife"),
         ("tourism", "Excursions & activités", "Tours & activities", "binoculars"),
         ("transport", "Taxis & transferts", "Taxis & transfers", "bus"),
-        ("food", "Alimentation & Boissons", "Food & Drinks", "cart"),
-        ("lois", "Loisirs", "Leisure", "figure.walk"),
-        ("billet", "Billetterie", "Tickets", "ticket"),
         ("pro", "Matériel pro", "Business gear", "hammer"),
         ("bonplan", "Bons plans", "Deals", "tag"),
         ("autres", "Plus", "More", "ellipsis.circle")
@@ -486,6 +486,10 @@ final class SXMBrowseModel: ObservableObject {
     var follow: (_ sellerId: String, _ change: Bool) async throws -> Bool? = { _, _ in false }
     /// Subcategory display name ("Scooters à vendre"), nil until the website schema is loaded.
     var subcategoryName: (_ category: String?, _ subcategory: String?) -> String? = { _, _ in nil }
+    /// Subcategories of a category, in the website's order and language (empty until the site's list is loaded).
+    var subcategories: (_ category: String) -> [SXMSubcategoryChoice] = { _ in [] }
+    /// Bumped when the website's category list arrives or changes language, so the home screen redraws.
+    @Published var catalogRevision = 0
     var post: () -> Void = {}
     /// Owner tools for your own listing: the website listing page (edit, sold, delete) and the Messages tab.
     var manage: (SXMListing) -> Void = { _ in }
@@ -691,6 +695,8 @@ struct SXMBrowseView: View {
     /// Vehicles > Dealer inventory is open (Car rentals is always a showroom).
     @State private var dealerShowroom = false
     @State private var showroomSeller: String?
+    /// Subcategory picked in the chip row under the categories (nil = the whole category).
+    @State private var subcategory: String?
     private var fr: Bool { model.french }
     private var showroomMode: SXMShowroomMode? {
         if model.showingSaved { return nil }
@@ -705,6 +711,7 @@ struct SXMBrowseView: View {
         return source.filter { l in
             (category == nil || l.category == category) &&
             (showroomMode != .dealer || l.subcategory == "dealer-inventory") &&
+            (subcategory == nil || l.subcategory == subcategory) &&
             (side == nil || l.side == side) &&
             (area.map { l.area?.localizedCaseInsensitiveCompare($0) == .orderedSame } ?? true) &&
             (terms.isEmpty || l.matches(terms, model.searchWords))
@@ -726,6 +733,9 @@ struct SXMBrowseView: View {
                             .padding(.horizontal, 20)
                     }
                     shortcuts
+                    if !model.showingSaved, let picked = category, showroomMode != .dealer {
+                        subcategoryChips(picked)
+                    }
                     locationPicker
                     if model.offline {
                         Label(fr ? "Hors ligne : dernières annonces enregistrées" : "Offline: previously saved listings", systemImage: "wifi.slash")
@@ -775,7 +785,7 @@ struct SXMBrowseView: View {
         .navigationViewStyle(.stack).accentColor(sea)
         .task { await model.loadOnce() }
         .onChange(of: model.showingSaved) { _ in query = ""; category = nil; side = nil; area = nil }
-        .onChange(of: category) { _ in dealerShowroom = false; showroomSeller = nil }
+        .onChange(of: category) { _ in dealerShowroom = false; showroomSeller = nil; subcategory = nil }
     }
     private var header: some View {
         HStack(spacing: 12) {
@@ -888,6 +898,51 @@ struct SXMBrowseView: View {
                 Button(district) { side = sideCode; area = district }
             }
         } label: { Label(label, systemImage: sideCode == "fr" ? "f.circle" : "n.circle") }
+    }
+    /// Chips for the subcategories that have listings in the picked category, with their count.
+    @ViewBuilder private func subcategoryChips(_ picked: String) -> some View {
+        let options = subcategoryOptions(picked)
+        if !options.isEmpty {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    subcategoryChip(fr ? "Tout" : "All", selected: subcategory == nil) { subcategory = nil }
+                    ForEach(options) { option in
+                        subcategoryChip(option.name + " · " + String(option.count), selected: subcategory == option.id) {
+                            subcategory = subcategory == option.id ? nil : option.id
+                        }
+                    }
+                }.padding(.horizontal, 20)
+            }
+            .accessibilityLabel(fr ? "Sous-catégories" : "Subcategories")
+        }
+    }
+    private func subcategoryOptions(_ picked: String) -> [SXMSubcategoryChoice] {
+        _ = model.catalogRevision
+        var counts: [String: Int] = [:]
+        for l in model.listings where l.category == picked {
+            if let sub = l.subcategory { counts[sub, default: 0] += 1 }
+        }
+        var out: [SXMSubcategoryChoice] = []
+        for choice in model.subcategories(picked) {
+            if let n = counts[choice.id], n > 0 {
+                out.append(SXMSubcategoryChoice(id: choice.id, name: choice.name, count: n))
+            }
+        }
+        return out
+    }
+    private func subcategoryChip(_ title: String, selected: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(.subheadline.weight(.semibold))
+                .lineLimit(1)
+                .foregroundColor(selected ? Color.white : ink)
+                .padding(.horizontal, 14)
+                .frame(minHeight: 40)
+                .background(Capsule().fill(selected ? sea : Color.white))
+                .overlay(Capsule().stroke(selected ? sea : ink.opacity(0.15), lineWidth: 1))
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
     private func shortcut(_ id: String, _ title: String, _ symbol: String) -> some View {
         Button { category = category == id ? nil : id } label: {
@@ -2295,4 +2350,11 @@ struct SXMChipFlow: View {
             }
         }
     }
+}
+
+/// One subcategory in the home screen's chip row; count = listings shown in it.
+struct SXMSubcategoryChoice: Identifiable {
+    let id: String
+    let name: String
+    var count: Int = 0
 }

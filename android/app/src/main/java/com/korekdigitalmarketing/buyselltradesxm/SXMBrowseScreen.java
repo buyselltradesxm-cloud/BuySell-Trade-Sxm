@@ -188,6 +188,10 @@ final class SXMBrowseScreen extends ScrollView {
     private final TextView frButton, enButton, refreshButton, bellButton, locationCaption;
     private final EditText search;
     private String category = "", side = "", area = "";
+    /** Subcategory picked in the chip row (empty = the whole category). */
+    private String subcategory = "";
+    /** The website's categories and subcategories in its order and language: {"cats":[[id,name]],"subs":{cat:[[id,name]]}}. */
+    private JSONObject catalog;
     private TextView locationPicker, locationEyebrow, locationAction;
     private LinearLayout locationCard;
     private ImageView globe;
@@ -498,11 +502,29 @@ final class SXMBrowseScreen extends ScrollView {
         TextView b = label(text, 14, true); b.setTextColor(Color.WHITE); b.setGravity(Gravity.CENTER);
         b.setBackground(shape(SEA, 15)); return b;
     }
+    /** From the website (SXMLayout.categoryCatalog): categories and subcategories in its order and language. */
+    void setCatalog(String json) {
+        try { catalog = new JSONObject(json); } catch (Exception e) { return; }
+        buildFilters();
+        render();
+    }
+    private String categoryName(String id) {
+        JSONArray cats = catalog == null ? null : catalog.optJSONArray("cats");
+        for (int i = 0; cats != null && i < cats.length(); i++) {
+            JSONArray c = cats.optJSONArray(i);
+            if (c != null && id.equals(c.optString(0))) return c.optString(1);
+        }
+        return id;
+    }
     private void buildFilters() {
         filters.removeAllViews();
-        addFilterRow(french ? new String[]{"Tout ▾", "Véhicules", "Immobilier", "Électronique", "Plus ▾"} :
-            new String[]{"All ▾", "Vehicles", "Property", "Electronics", "More ▾"},
-            new String[]{"", "voit", "immo", "elec", "*"});
+        // A category picked from the full list shows its name on the first chip.
+        boolean quick = category.isEmpty() || category.equals("voit") || category.equals("immo") || category.equals("elec");
+        String first = quick ? (french ? "Tout ▾" : "All ▾") : categoryName(category) + " ▾";
+        addFilterRow(french ? new String[]{first, "Véhicules", "Immobilier", "Électronique", "Plus ▾"} :
+            new String[]{first, "Vehicles", "Property", "Electronics", "More ▾"},
+            new String[]{quick ? "" : category, "voit", "immo", "elec", "*"});
+        addSubcategoryRow();
         LinearLayout.LayoutParams pickerParams = new LinearLayout.LayoutParams(-1, -2);
         pickerParams.setMargins(dp(2), dp(10), dp(2), dp(4)); // room for the card shadow
         filters.addView(locationCard, pickerParams);
@@ -515,7 +537,8 @@ final class SXMBrowseScreen extends ScrollView {
         LinearLayout row = new LinearLayout(getContext());
         row.setOrientation(LinearLayout.HORIZONTAL);
         horizontal.addView(row);
-        for (int i = 0; i < names.length; i++) {
+        for (int index = 0; index < names.length; index++) {
+            final int i = index;
             final String value = values[i];
             boolean active = !value.equals("*") && category.equals(value);
             TextView chip = label(names[i], 13, active);
@@ -527,8 +550,9 @@ final class SXMBrowseScreen extends ScrollView {
             LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-2, -1);
             cp.rightMargin = dp(8); row.addView(chip, cp);
             chip.setOnClickListener(v -> {
-                if (value.isEmpty() || value.equals("*")) { showCategories(); return; }
+                if (value.isEmpty() || value.equals("*") || i == 0) { showCategories(); return; }
                 category = value;
+                subcategory = "";
                 resetShowroom();
                 visibleLimit = 40;
                 buildFilters();
@@ -536,24 +560,77 @@ final class SXMBrowseScreen extends ScrollView {
             });
         }
     }
+    /** Chips for the subcategories that have listings in the picked category, with their count. */
+    private void addSubcategoryRow() {
+        if (category.isEmpty() || savedOnly || showroomMode().equals("dealer") || catalog == null) return;
+        JSONObject subs = catalog.optJSONObject("subs");
+        JSONArray list = subs == null ? null : subs.optJSONArray(category);
+        if (list == null) return;
+        java.util.Map<String, Integer> counts = new java.util.HashMap<>();
+        for (JSONObject l : listings) {
+            if (category.equals(l.optString("category"))) counts.merge(l.optString("subcategory"), 1, Integer::sum);
+        }
+        List<String> names = new ArrayList<>(), values = new ArrayList<>();
+        names.add(french ? "Tout" : "All"); values.add("");
+        for (int i = 0; i < list.length(); i++) {
+            JSONArray s = list.optJSONArray(i);
+            Integer n = s == null ? null : counts.get(s.optString(0));
+            if (n == null || n == 0) continue;
+            names.add(s.optString(1) + " · " + n); values.add(s.optString(0));
+        }
+        if (values.size() < 2) return;
+        HorizontalScrollView horizontal = new HorizontalScrollView(getContext());
+        horizontal.setHorizontalScrollBarEnabled(false);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, dp(40));
+        params.topMargin = dp(8); filters.addView(horizontal, params);
+        LinearLayout row = new LinearLayout(getContext());
+        horizontal.addView(row);
+        for (int i = 0; i < names.size(); i++) {
+            final String value = values.get(i);
+            boolean active = subcategory.equals(value);
+            TextView chip = label(names.get(i), 13, active);
+            chip.setGravity(Gravity.CENTER); chip.setSingleLine(true);
+            chip.setTextColor(active ? Color.WHITE : INK);
+            chip.setPadding(dp(15), 0, dp(15), 0);
+            chip.setBackground(outlinedShape(active ? SEA : Color.WHITE, 13, active ? SEA : Color.rgb(219, 229, 226)));
+            LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-2, -1);
+            cp.rightMargin = dp(8); row.addView(chip, cp);
+            chip.setOnClickListener(v -> {
+                subcategory = subcategory.equals(value) ? "" : value;
+                visibleLimit = 40;
+                buildFilters();
+                render();
+            });
+        }
+    }
     private void showCategories() {
-        String[] ids = {"", "voit", "immo", "elec", "meub", "mode", "job", "serv", "pets",
-            "bat", "gaming", "beauty", "scoot", "locvoit", "menag", "dining", "tourism",
-            "transport", "food", "lois", "billet", "pro", "bonplan", "autres"};
-        String[] fr = {"Toutes", "Véhicules", "Immobilier", "Électronique", "Maison & meubles",
-            "Mode", "Emploi", "Services", "Animaux", "Bateaux", "Gaming", "Beauté",
-            "Motos & scooters", "Location de voitures", "Électroménager", "Restaurants",
-            "Excursions", "Taxis & transferts", "Alimentation & boissons", "Loisirs",
-            "Billetterie", "Matériel pro", "Bons plans", "Autres"};
-        String[] en = {"All", "Vehicles", "Property", "Electronics", "Home & furniture",
-            "Fashion", "Jobs", "Services", "Pets", "Boats", "Gaming", "Beauty",
-            "Motorcycles", "Car rentals", "Household equipment", "Restaurants", "Tours",
-            "Taxis & transfers", "Food & drinks", "Leisure", "Tickets", "Business gear",
-            "Deals", "Other"};
+        // The website's list (order and names) when it has arrived; otherwise the same list built in.
+        List<String> idList = new ArrayList<>(), nameList = new ArrayList<>();
+        idList.add(""); nameList.add(french ? "Toutes" : "All");
+        JSONArray cats = catalog == null ? null : catalog.optJSONArray("cats");
+        if (cats != null && cats.length() > 0) {
+            for (int i = 0; i < cats.length(); i++) {
+                JSONArray c = cats.optJSONArray(i);
+                if (c != null) { idList.add(c.optString(0)); nameList.add(c.optString(1)); }
+            }
+        } else {
+            String[] ids = {"voit", "scoot", "locvoit", "immo", "elec", "meub", "menag", "mode", "job", "serv",
+                "beauty", "pets", "bat", "gaming", "lois", "billet", "food", "dining", "tourism", "transport",
+                "pro", "bonplan", "autres"};
+            String[] fr = {"Véhicules", "Motos, scooters & vélos", "Location de voitures", "Immobilier", "Électronique",
+                "Maison & meubles", "Électroménager", "Mode", "Emploi", "Services", "Beauté", "Animaux", "Bateaux",
+                "Jeux vidéo", "Loisirs & sport", "Billetterie", "Alimentation", "Restaurants & bars",
+                "Excursions & activités", "Taxis & transferts", "Matériel pro", "Bons plans", "Plus"};
+            String[] en = {"Vehicles", "Motorbikes, scooters & bikes", "Car rentals", "Property", "Electronics",
+                "Home & furniture", "Household equipment", "Fashion", "Jobs", "Services", "Beauty", "Pets", "Boats",
+                "Gaming", "Leisure & sport", "Tickets", "Food & drinks", "Restaurants & bars", "Tours & activities",
+                "Taxis & transfers", "Business gear", "Deals", "More"};
+            for (int i = 0; i < ids.length; i++) { idList.add(ids[i]); nameList.add(french ? fr[i] : en[i]); }
+        }
         new android.app.AlertDialog.Builder(getContext())
             .setTitle(french ? "Catégorie" : "Category")
-            .setItems(french ? fr : en, (dialog, which) -> {
-                category = ids[which]; resetShowroom(); visibleLimit = 40; buildFilters(); render();
+            .setItems(nameList.toArray(new String[0]), (dialog, which) -> {
+                category = idList.get(which); subcategory = ""; resetShowroom(); visibleLimit = 40; buildFilters(); render();
             }).show();
     }
     void showSaved(boolean value) {
@@ -865,6 +942,7 @@ final class SXMBrowseScreen extends ScrollView {
             if (savedOnly && !saved.contains(id)) continue;
             if (!category.isEmpty() && !category.equals(l.optString("category"))) continue;
             if (showroomMode().equals("dealer") && !"dealer-inventory".equals(l.optString("subcategory"))) continue;
+            if (!subcategory.isEmpty() && !subcategory.equals(l.optString("subcategory"))) continue;
             if (!side.isEmpty() && !side.equals(l.optString("side"))) continue;
             if (!area.isEmpty() && !area.equalsIgnoreCase(l.optString("area"))) continue;
             if (terms.length > 0 && !matchesSearch(l, terms)) continue;

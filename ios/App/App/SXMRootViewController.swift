@@ -42,6 +42,11 @@ final class SXMRootViewController: UIViewController, UITabBarDelegate {
         model.subcategoryName = { [weak self] category, subcategory in
             self?.subcategoryName(category, subcategory)
         }
+        model.subcategories = { [weak self] category in
+            guard let schema = self?.workflowModel.session?.schema,
+                  let group = schema.categories.first(where: { $0.id == category }) else { return [] }
+            return group.subs.map { SXMSubcategoryChoice(id: $0.id, name: $0.name) }
+        }
         model.post = { [weak self] in self?.open(.post) }
         model.manage = { [weak self] listing in self?.showInWeb(listing: listing.id) }
         model.messages = { [weak self] in self?.open(.messages) }
@@ -247,7 +252,21 @@ final class SXMRootViewController: UIViewController, UITabBarDelegate {
         UserDefaults.standard.set(useFrench, forKey: "sxm.language.french")
         buildItems(selected: browseModel.showingSaved ? .saved : .browse)
         let language = useFrench ? "fr" : "en"
-        web.webView?.evaluateJavaScript("if(typeof setLang==='function')setLang('\(language)')")
+        web.webView?.evaluateJavaScript("if(typeof setLang==='function')setLang('\(language)')") { [weak self] _, _ in
+            self?.loadCatalog()
+        }
+    }
+
+    /// The website's categories and subcategories (names in the page's language) for the home screen's
+    /// subcategory chips. Called when the page is ready and after a language change.
+    func loadCatalog() {
+        workflowModel.webView = web.webView
+        workflowModel.allowedOrigin = web.bridge?.config.serverURL
+        Task { [weak self] in
+            guard let self = self else { return }
+            await self.workflowModel.start()
+            self.browseModel.catalogRevision += 1
+        }
     }
 
     private func hideWorkflow() {

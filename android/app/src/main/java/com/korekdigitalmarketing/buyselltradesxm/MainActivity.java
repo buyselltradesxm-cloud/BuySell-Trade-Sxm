@@ -224,6 +224,10 @@ public class MainActivity extends BridgeActivity {
         syncWebLanguage(0);
     }
 
+    public void setCategoryCatalog(String json) {
+        if (browse != null && json != null && json.length() < 200000) browse.setCatalog(json);
+    }
+
     public void showFeedAfterPost() {
         browse.refreshNow(); // first: then select() sees a fresh feed and does not load it twice
         select("browse");

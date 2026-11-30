@@ -441,13 +441,34 @@
     new MutationObserver(send).observe(el, { attributes: true, attributeFilter: ["hidden"], childList: true, characterData: true, subtree: true });
     send();
   }
+  // Android home screen: the site's categories and subcategories (its order and language) for the filter chips.
+  // Builds without categoryCatalog ignore it.
+  function startAndroidCatalog() {
+    if (!isAndroid() || !(window.Capacitor.isPluginAvailable && Capacitor.isPluginAvailable("SXMLayout"))) return;
+    const layout = Capacitor.Plugins.SXMLayout;
+    let last = "";
+    const send = () => {
+      if (typeof CATS === "undefined" || typeof SUBCATS === "undefined" || typeof state === "undefined") return setTimeout(send, 500);
+      const lang = state.lang === "fr" ? "fr" : "en";
+      const hidden = typeof adminCategoryStatus === "object" && adminCategoryStatus ? adminCategoryStatus : {};
+      const cats = CATS.filter(c => c.id !== "all" && !hidden[c.id]?.hidden);
+      const subs = {};
+      cats.forEach(c => { subs[c.id] = (SUBCATS[c.id]?.groups || []).flatMap(g => g.items).map(i => [i.id, i[lang]]); });
+      const json = JSON.stringify({ cats: cats.map(c => [c.id, c[lang]]), subs });
+      if (json === last) return;
+      last = json;
+      Promise.resolve().then(() => layout.categoryCatalog({ json })).catch(() => {});
+    };
+    send();
+    new MutationObserver(send).observe(document.documentElement, { attributes: true, attributeFilter: ["lang"] });
+  }
   function startPush() {
     if (shell().push) window.Push = nativePush();
     else if (isAndroid() && window.Capacitor.isPluginAvailable && Capacitor.isPluginAvailable("PushNotifications")) window.Push = androidPush();
   }
 
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => { startShell(); startPush(); startAndroidBadge(); });
-  else { startShell(); startPush(); startAndroidBadge(); }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => { startShell(); startPush(); startAndroidBadge(); startAndroidCatalog(); });
+  else { startShell(); startPush(); startAndroidBadge(); startAndroidCatalog(); }
 
   window.SXM = { isIOS, isAndroid, isStore, shell, plugin, ids, buy, refreshPrices, sync, message, openWorkflow,
     restore: () => sync(true),

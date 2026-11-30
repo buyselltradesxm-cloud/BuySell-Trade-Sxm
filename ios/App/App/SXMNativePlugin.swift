@@ -295,6 +295,7 @@ public class SXMNativePlugin: CAPPlugin, CAPBridgedPlugin, ASWebAuthenticationPr
             if let tab = self?.root?.takePendingTab() { result["tab"] = tab }
             if let id = self?.root?.takePendingContact() { result["listingId"] = id }
             call.resolve(result)
+            self?.root?.loadCatalog()
         }
     }
 

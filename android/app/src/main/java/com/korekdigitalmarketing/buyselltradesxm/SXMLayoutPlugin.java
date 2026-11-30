@@ -61,6 +61,14 @@ public class SXMLayoutPlugin extends Plugin {
             call.resolve();
         });
     }
+    /** The website's categories and subcategories (order + names in its language) for the home screen filters. */
+    @PluginMethod public void categoryCatalog(PluginCall call) {
+        String json = call.getString("json", "");
+        getActivity().runOnUiThread(() -> {
+            ((MainActivity)getActivity()).setCategoryCatalog(json);
+            call.resolve();
+        });
+    }
     /** This build draws notifications with the logo (SXMMessagingService): the page registers it as "fcm2:". */
     @PluginMethod public void pushStyle(PluginCall call) {
         JSObject result = new JSObject();
