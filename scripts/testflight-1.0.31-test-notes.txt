@@ -1,0 +1,8 @@
+Please check:
+
+1. Home: pick Vehicles; subcategory chips appear (All, Cars...). Tap one to filter.
+2. Categories in the new order; Motorbikes, scooters & bikes is second.
+3. Vehicles > Dealer showroom banner, and Car rentals: the new showroom look.
+4. A chat: your messages teal on the right, the other person's white on the left.
+5. Free account: the gold +5 messages button plays a video and adds 5 messages.
+6. Notifications: Buy Sell Trade SXM, New message from <name>, and a number on the app icon.
