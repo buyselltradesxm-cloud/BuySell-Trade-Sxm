@@ -61,6 +61,19 @@ public class SXMLayoutPlugin extends Plugin {
             call.resolve();
         });
     }
+    /** This build draws notifications with the logo (SXMMessagingService): the page registers it as "fcm2:". */
+    @PluginMethod public void pushStyle(PluginCall call) {
+        JSObject result = new JSObject();
+        result.put("logo", true);
+        call.resolve(result);
+    }
+    /** A post was just published on the website form: show the native feed, refreshed, like the iPhone app. */
+    @PluginMethod public void showFeed(PluginCall call) {
+        getActivity().runOnUiThread(() -> {
+            ((MainActivity)getActivity()).showFeedAfterPost();
+            call.resolve();
+        });
+    }
     @PluginMethod public void nativeLanguageState(PluginCall call) {
         boolean french = call.getBoolean("french", true);
         getActivity().runOnUiThread(() -> {

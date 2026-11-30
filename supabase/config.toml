@@ -83,3 +83,7 @@ verify_jwt = false
 # Called only by the database (pg_net); authenticates with the shared x-push-secret header.
 [functions.listing-keywords]
 verify_jwt = false
+
+# Called only by the database (pg_net); authenticates with the shared x-push-secret header.
+[functions.moderate-listing]
+verify_jwt = false

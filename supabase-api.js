@@ -1359,6 +1359,17 @@
       return (res.data || []).map(rowToListing);
     },
 
+    // Automatic AI check results (moderate-listing); admins only (RLS).
+    fetchAiChecks: async function (ids) {
+      if (!window.db || !ids || !ids.length) return [];
+      var res = await window.db
+        .from("listing_ai_checks")
+        .select("listing_id,checked_at,flagged,reason")
+        .in("listing_id", ids);
+      if (res.error) { console.warn("[SB] fetchAiChecks:", res.error.message); return []; }
+      return res.data || [];
+    },
+
     // approuve / rejette une annonce ; admin uniquement (RLS), le trigger
     // laisse passer la valeur car appelée par un admin (is_admin() = true).
     setListingModerationStatus: async function (listingId, status) {

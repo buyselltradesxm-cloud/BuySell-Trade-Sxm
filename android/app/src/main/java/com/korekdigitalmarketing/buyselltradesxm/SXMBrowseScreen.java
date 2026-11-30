@@ -791,6 +791,8 @@ final class SXMBrowseScreen extends ScrollView {
     }
     private long lastRefreshAt = 0;
     /** Reload the feed when coming back to Home or to the app, at most every 20 s, so new posts show without the ↻ button. */
+    /** After posting: load the feed now, so the new post is at the top. */
+    void refreshNow() { refresh(); }
     void refreshIfStale() {
         if (android.os.SystemClock.elapsedRealtime() - lastRefreshAt > 20000) refresh();
     }
@@ -1203,9 +1205,7 @@ final class SXMBrowseScreen extends ScrollView {
         frame.addView(photo, new android.widget.FrameLayout.LayoutParams(-1, -1));
         int width = getResources().getDisplayMetrics().widthPixels - dp(40);
         box.addView(frame, new LinearLayout.LayoutParams(-1, width * 10 / 16));
-        JSONArray pictures = l.optJSONArray("thumb_photos");
-        if (pictures == null || pictures.length() == 0) pictures = l.optJSONArray("photos");
-        loadPhoto(pictures == null ? "" : pictures.optString(0), photo, currentGeneration);
+        loadPhoto(cardPhoto(l), photo, currentGeneration);
         if (badge != null) {
             TextView tag = pill("✓ " + badge, GOLD, INK, 12); tag.setBackground(shape(GOLD, 14));
             tag.setPadding(dp(11), dp(6), dp(11), dp(6));
@@ -1265,9 +1265,7 @@ final class SXMBrowseScreen extends ScrollView {
         imageFrame.setClipToOutline(true);
         imageFrame.addView(photo, new android.widget.FrameLayout.LayoutParams(-1, -1));
         box.addView(imageFrame, new LinearLayout.LayoutParams(-1, imageHeight));
-        JSONArray pictures = l.optJSONArray("thumb_photos");
-        if (pictures == null || pictures.length() == 0) pictures = l.optJSONArray("photos");
-        String photoURL = pictures == null ? "" : pictures.optString(0);
+        String photoURL = cardPhoto(l);
         loadPhoto(photoURL, photo, currentGeneration);
         android.widget.ImageButton heart = new android.widget.ImageButton(getContext());
         heart.setImageResource(R.drawable.tab_saved);
@@ -1358,22 +1356,44 @@ final class SXMBrowseScreen extends ScrollView {
     private void loadPhoto(String photoURL, ImageView photo, int currentGeneration) {
         loadPhoto(photoURL, photo, currentGeneration, 4);
     }
+    /** Card picture: the small thumbnail when there is one, else the photo itself (same rule as the iPhone app and the website). */
+    static String cardPhoto(JSONObject l) {
+        JSONArray thumbs = l.optJSONArray("thumb_photos");
+        String thumb = thumbs == null ? "" : thumbs.optString(0, "");
+        if (thumb.startsWith("https://")) return thumb;
+        JSONArray photos = l.optJSONArray("photos");
+        return photos == null ? "" : photos.optString(0, "");
+    }
+    /** Photos already downloaded this session: a screen refresh (heart, banner, filter) shows them at once instead of downloading again. */
+    private static final android.util.LruCache<String, Bitmap> PHOTOS =
+        new android.util.LruCache<String, Bitmap>((int) Math.min(Runtime.getRuntime().maxMemory() / 8, 48L * 1024 * 1024)) {
+            @Override protected int sizeOf(String key, Bitmap value) { return value.getByteCount(); }
+        };
     /** sampleSize 4 for grid cards, 2 for the detail sheet, 1 for the full-screen viewer. */
     private void loadPhoto(String photoURL, ImageView photo, int currentGeneration, int sampleSize) {
         photo.setTag(photoURL);
+        String key = sampleSize + "|" + photoURL;
+        Bitmap cached = PHOTOS.get(key);
+        if (cached != null) { photo.setImageBitmap(cached); return; }
         if (photoURL.startsWith("https://")) io.execute(() -> {
-            try {
-                HttpURLConnection conn = (HttpURLConnection) new URL(photoURL).openConnection();
-                conn.setConnectTimeout(6000); conn.setReadTimeout(6000);
+            Bitmap bitmap = PHOTOS.get(key); // another card may have fetched it meanwhile
+            // One retry: a slow phone network often fails once, then works.
+            for (int attempt = 0; bitmap == null && attempt < 2; attempt++) {
                 try {
-                    BitmapFactory.Options options = new BitmapFactory.Options();
-                    options.inSampleSize = sampleSize;
-                    Bitmap bitmap = BitmapFactory.decodeStream(conn.getInputStream(), null, options);
-                    if (bitmap != null) post(() -> {
-                        if (generation == currentGeneration && photoURL.equals(photo.getTag())) photo.setImageBitmap(bitmap);
-                    });
-                } finally { conn.disconnect(); }
-            } catch (Exception | OutOfMemoryError ignored) {} // a huge full-size photo must not crash the app
+                    HttpURLConnection conn = (HttpURLConnection) new URL(photoURL).openConnection();
+                    conn.setConnectTimeout(8000); conn.setReadTimeout(15000);
+                    try {
+                        BitmapFactory.Options options = new BitmapFactory.Options();
+                        options.inSampleSize = sampleSize;
+                        bitmap = BitmapFactory.decodeStream(conn.getInputStream(), null, options);
+                    } finally { conn.disconnect(); }
+                } catch (Exception | OutOfMemoryError ignored) {} // a huge full-size photo must not crash the app
+            }
+            if (bitmap == null) return;
+            // Kept even if the screen was redrawn meanwhile: the new card finds it in the cache.
+            PHOTOS.put(key, bitmap);
+            Bitmap ready = bitmap;
+            post(() -> { if (photoURL.equals(photo.getTag())) photo.setImageBitmap(ready); });
         });
     }
     private void showDetail(JSONObject l) {

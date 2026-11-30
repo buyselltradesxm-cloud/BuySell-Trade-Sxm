@@ -41,6 +41,13 @@ const draft=()=>({title:'Good phone',description:'A real phone in good condition
   }
   f=fixture();f.c.state.user.accountType='business';assert.equal((await f.request('publish',{draft:draft()})).ok,false);assert.equal(f.calls.length,0);
   f=fixture();f.c.publicationUsageCountFor=()=>5;assert.equal((await f.request('publish',{draft:draft()})).ok,false);assert.equal(f.calls.length,0);
+  // App posts get the same small card picture as website posts; a failed thumbnail never blocks the post.
+  f=fixture();let sentThumbs;f.c.ImgUtils={compressMany:async files=>files.map(()=>({thumbFile:'THUMB'}))};
+  f.c.SB.uploadPhotos=async(files,thumbs)=>{sentThumbs=thumbs;return {full:files.map((_,i)=>'https://example.com/'+i),thumbs:['https://example.com/t']};};
+  assert.equal((await f.request('publish',{draft:draft()})).ok,true);assert.deepEqual(sentThumbs,['THUMB']);
+  f=fixture();f.c.ImgUtils={compressMany:async()=>{throw new Error('no canvas');}};
+  f.c.SB.uploadPhotos=async(files,thumbs)=>{sentThumbs=thumbs;return {full:files.map((_,i)=>'https://example.com/'+i),thumbs:[]};};
+  assert.equal((await f.request('publish',{draft:draft()})).ok,true);assert.equal(sentThumbs,null);
   f=fixture();f.c.SB.uploadPhotos=async()=>({full:[],thumbs:[]});assert.equal((await f.request('publish',{draft:draft()})).ok,false);assert.equal(f.c.L.length,0);
   f=fixture();f.c.SB.insertListing=async()=>null;assert.equal((await f.request('publish',{draft:draft()})).code,'UNCERTAIN_WRITE');assert.equal(f.c.L.length,0);
   f=fixture();f.c.SB.insertListing=async()=>{throw new Error('Connection lost');};assert.equal((await f.request('publish',{draft:draft()})).code,'UNCERTAIN_WRITE');

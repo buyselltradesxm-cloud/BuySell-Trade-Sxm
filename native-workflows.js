@@ -105,7 +105,14 @@
           return new File([bytes],`native-${i}.jpg`,{type:"image/jpeg"});
         });
         check();
-        const uploaded = files.length ? await SB.uploadPhotos(files, null, user.id) : {full:[],thumbs:[]};
+        // Small card pictures, like the website's post form: without them the feeds load the full photo.
+        let thumbFiles = null;
+        if(files.length && window.ImgUtils) {
+          try { thumbFiles = (await ImgUtils.compressMany(files, {maxEdge:1600, quality:0.82})).map(r=>r.thumbFile || null); }
+          catch(e) { thumbFiles = null; } // the listing still posts, with the full photos only
+        }
+        check();
+        const uploaded = files.length ? await SB.uploadPhotos(files, thumbFiles, user.id) : {full:[],thumbs:[]};
         check();
         if(uploaded.full.length !== files.length) fail("Les photos n’ont pas toutes été transférées. Le brouillon est conservé.", "Some photos could not be uploaded. Your draft is kept.");
         const price = fields.price ? amount : 0;

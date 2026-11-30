@@ -353,8 +353,20 @@
   function androidPush() {
     const P = window.Capacitor.Plugins.PushNotifications;
     const KEY = "sxm.push.android";
-    const endpoint = token => "fcm:" + token;
-    const save = token => SB.savePushSubscription({ endpoint: endpoint(token), p256dh: "-", auth: "-", user_agent: "android-app" });
+    // Builds with SXMLayout.pushStyle draw notifications with the logo: they register as "fcm2:" (data-only).
+    let logo = null;
+    const logoStyle = () => logo || (logo = Promise.resolve()
+      .then(() => window.Capacitor.Plugins.SXMLayout.pushStyle())
+      .then(r => !!(r && r.logo)).catch(() => false));
+    let prefix = "fcm:";
+    const endpoint = token => prefix + token;
+    const save = async token => {
+      prefix = (await logoStyle()) ? "fcm2:" : "fcm:";
+      const saved = await SB.savePushSubscription({ endpoint: endpoint(token), p256dh: "-", auth: "-", user_agent: "android-app" });
+      // The same phone registered before as "fcm:": remove that row so it is not notified twice.
+      if (saved !== false && prefix === "fcm2:" && SB.deletePushSubscription) await SB.deletePushSubscription("fcm:" + token).catch(() => {});
+      return saved;
+    };
     const isOn = () => { try { return localStorage.getItem(KEY) === "on"; } catch (_) { return false; } };
     const setOn = on => { try { on ? localStorage.setItem(KEY, "on") : localStorage.removeItem(KEY); } catch (_) {} };
     let lastToken = null;
@@ -399,7 +411,10 @@
         setOn(false);
         try {
           const token = lastToken || await register();
-          if (window.SB && SB.deletePushSubscription) await SB.deletePushSubscription(endpoint(token));
+          if (window.SB && SB.deletePushSubscription) {
+            await SB.deletePushSubscription("fcm:" + token).catch(() => {});
+            await SB.deletePushSubscription("fcm2:" + token).catch(() => {});
+          }
           await P.unregister().catch(() => {});
           return { ok: true };
         } catch (_) { return { ok: false }; }

@@ -39,6 +39,9 @@ const APNS_READY = !!(APNS_KEY_ID && APNS_TEAM_ID && APNS_PRIVATE_KEY);
 // through Firebase Cloud Messaging (HTTP v1). Optional; without it those are skipped:
 //   FCM_SERVICE_ACCOUNT_JSON  service account key (JSON) of the Firebase project
 const FCM_PREFIX = "fcm:";
+// Android builds that draw the notification themselves with the full-colour logo (SXMMessagingService)
+// register as "fcm2:<token>" and get data-only messages; older builds keep "fcm:" and Firebase's own drawing.
+const FCM_LOGO_PREFIX = "fcm2:";
 type FcmAccount = { client_email: string; private_key: string; project_id: string };
 let FCM_ACCOUNT: FcmAccount | null = null;
 try {
@@ -257,18 +260,24 @@ async function fcmAccessToken(account: FcmAccount): Promise<string> {
   return fcmAccess.token;
 }
 
-async function sendFcm(account: FcmAccount, token: string, message: ApnsMessage): Promise<"sent" | "gone" | "failed"> {
+async function sendFcm(account: FcmAccount, token: string, message: ApnsMessage, drawnByApp = false): Promise<"sent" | "gone" | "failed"> {
   const res = await fetch(`https://fcm.googleapis.com/v1/projects/${encodeURIComponent(account.project_id)}/messages:send`, {
     method: "POST",
     headers: { authorization: "Bearer " + await fcmAccessToken(account), "content-type": "application/json" },
     body: JSON.stringify({
-      message: {
+      message: drawnByApp ? {
+        token,
+        // Data only: the app draws it with the logo. HIGH priority wakes the app to do so.
+        data: { sxm: "1", title: message.title, body: message.body, url: message.url, tag: message.tag || "sxm" },
+        android: { priority: "HIGH", ttl: "86400s" },
+      } : {
         token,
         notification: { title: message.title, body: message.body },
         data: { url: message.url },
-        // "messages" = high-importance channel made by the app: pops up on screen with sound; PRIVATE keeps the text off a locked screen when the phone hides contents.
+        // "messages" = high-importance channel made by the app: pops up on screen with sound. The text is only
+        // "new message from ...", never the message itself, so it may show on a locked screen.
         android: { priority: "HIGH", ttl: "86400s", notification: { tag: message.tag, sound: "default", channel_id: "messages",
-          notification_priority: "PRIORITY_MAX", visibility: "PRIVATE", default_vibrate_timings: true } },
+          notification_priority: "PRIORITY_MAX", visibility: "PUBLIC", default_vibrate_timings: true } },
       },
     }),
   });
@@ -339,7 +348,7 @@ Deno.serve(async (req) => {
   // One line per call (counts by phone type, no ids) so a missing notification can be traced in the logs.
   const kinds: Record<string, number> = {};
   for (const s of subs) {
-    const kind = s.endpoint.startsWith(APNS_PREFIX) ? "ios" : s.endpoint.startsWith(FCM_PREFIX) ? "android" : "web";
+    const kind = s.endpoint.startsWith(APNS_PREFIX) ? "ios" : s.endpoint.startsWith(FCM_PREFIX) || s.endpoint.startsWith(FCM_LOGO_PREFIX) ? "android" : "web";
     kinds[kind] = (kinds[kind] || 0) + 1;
   }
   await Promise.all(subs.map(async (s) => {
@@ -352,9 +361,10 @@ Deno.serve(async (req) => {
         else failed++;
         return;
       }
-      if (s.endpoint.startsWith(FCM_PREFIX)) {
+      const fcmPrefix = s.endpoint.startsWith(FCM_LOGO_PREFIX) ? FCM_LOGO_PREFIX : s.endpoint.startsWith(FCM_PREFIX) ? FCM_PREFIX : "";
+      if (fcmPrefix) {
         if (!FCM_ACCOUNT) { skipped++; console.warn("[send-push] android skipped: FCM_SERVICE_ACCOUNT_JSON missing or invalid"); return; }
-        const outcome = await sendFcm(FCM_ACCOUNT, s.endpoint.slice(FCM_PREFIX.length), content);
+        const outcome = await sendFcm(FCM_ACCOUNT, s.endpoint.slice(fcmPrefix.length), content, fcmPrefix === FCM_LOGO_PREFIX);
         if (outcome === "sent") sent++;
         else if (outcome === "gone") { await deleteSubscription(s.endpoint); pruned++; }
         else failed++;

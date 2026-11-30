@@ -1198,6 +1198,7 @@ let editingListingId = null;
 
 const chatThreads = {};
 let unreadMessageCount = 0;
+let inboxConversationCount = 0; // real conversations on the server, known from sign-in (not only chats opened here)
 
 /* ================= NOTIFICATIONS (cloche + panneau) ================= */
 // Keep the browser fallback aligned with confirm_listing_available in SQL.
@@ -1423,6 +1424,15 @@ function setUnreadMessageCount(count){
   if(!badge) return;
   badge.textContent = String(unreadMessageCount);
   badge.hidden = unreadMessageCount === 0;
+  // The profile's Messages count shows the same red number, live.
+  document.querySelectorAll(".pf-msg-dot").forEach(dot=>{
+    dot.textContent = unreadMessageCount > 99 ? "99+" : String(unreadMessageCount);
+    dot.hidden = unreadMessageCount === 0;
+  });
+  document.querySelectorAll(".pf-msg-count").forEach(n=>{ n.textContent = String(profileConversationCount()); });
+}
+function profileConversationCount(){
+  return Math.max(inboxConversationCount, inboxConvs.filter(c=>c.real !== false).length, Object.keys(chatThreads).length);
 }
 
 async function refreshMessageBadge(inbox){
@@ -1434,6 +1444,7 @@ async function refreshMessageBadge(inbox){
   let conversations = inbox;
   try{ if(!conversations) conversations = await SB.fetchInbox(); }catch(e){}
   if(!conversations || state.user?.id !== userId) return;
+  inboxConversationCount = conversations.length;
   setUnreadMessageCount(conversations.reduce((total, conversation)=>total + (Number(conversation.unread) || 0), 0));
   seedMessageNotifications(conversations);
 }
@@ -4721,7 +4732,7 @@ function renderProfile(){
     <div class="pf-stats">
       <button type="button" data-click="openProfileStat" data-click-args='${dataArgs(['listings'])}'><b>${own.length}</b><span>${t().activeListings}</span></button>
       <button type="button" data-click="openProfileStat" data-click-args='${dataArgs(['saved'])}'><b>${state.favs.size}</b><span>${t().savedItems}</span></button>
-      <button type="button" data-click="openProfileStat" data-click-args='${dataArgs(['messages'])}'><b>${Object.keys(chatThreads).length}</b><span>${t().conversations}</span></button>
+      <button type="button" class="pf-msg-stat" data-click="openProfileStat" data-click-args='${dataArgs(['messages'])}' aria-label="${t().conversations}${unreadMessageCount ? ` · ${unreadMessageCount} ${state.lang==="fr" ? "non lu(s)" : "unread"}` : ""}"><b class="pf-msg-count">${profileConversationCount()}</b><span>${t().conversations}</span><i class="pf-msg-dot" aria-hidden="true"${unreadMessageCount ? "" : " hidden"}>${unreadMessageCount > 99 ? "99+" : unreadMessageCount}</i></button>
     </div>
     ${pushCardHTML()}
     ${proTrialOfferHTML(user)}
@@ -5226,6 +5237,7 @@ function adminReportsHTML(){
 
 function adminModerationHTML(){
   const pending = adminListingItems().filter(l=>l.moderationStatus === "pending");
+  setTimeout(()=>fillAdminAiChecks(pending.map(l=>l.id)), 0); // the panel HTML is in the page by then
   const catOptions = CATS.filter(c=>c.id!=="all");
   return `<section class="admin-panel">
     <h3>${state.lang==="fr" ? "Annonces à valider" : "Listings to review"}</h3>
@@ -5243,7 +5255,6 @@ function adminModerationHTML(){
           </div>
           <div class="admin-actions">
             <button type="button" data-click="openListingFromAdmin" data-click-args='${dataArgs([l.id])}'>${state.lang==="fr" ? "Voir" : "View"}</button>
-            <button type="button" data-click="scanListingPhotosAdmin" data-click-args='${dataArgs([l.id, "__THIS__"])}'>${state.lang==="fr" ? "Scanner les photos (IA)" : "Scan photos (AI)"}</button>
             <button type="button" class="primary" data-click="setModerationStatusAdmin" data-click-args='${dataArgs([l.id, 'approved'])}'>${state.lang==="fr" ? "Approuver" : "Approve"}</button>
             <button type="button" class="danger" data-click="setModerationStatusAdmin" data-click-args='${dataArgs([l.id, 'rejected'])}'>${state.lang==="fr" ? "Rejeter" : "Reject"}</button>
           </div>
@@ -5284,6 +5295,19 @@ async function saveModerationRulesAdmin(){
     adminModerationRules = { categories:boxes, keywords:kws };
     showToast(state.lang==="fr" ? "Règles enregistrées" : "Rules saved");
   } else showToast(state.lang==="fr" ? "Échec de l'enregistrement" : "Save failed");
+}
+
+// Why the automatic AI check (moderate-listing) hid a listing, under each one in the review queue.
+async function fillAdminAiChecks(ids){
+  if(!ids.length || !window.SB?.fetchAiChecks) return;
+  const checks = await SB.fetchAiChecks(ids);
+  (checks || []).forEach(c=>{
+    const box = document.getElementById("aiScan-" + c.listing_id);
+    if(!box || !c.checked_at) return;
+    box.textContent = c.flagged
+      ? (state.lang==="fr" ? "⚠ IA : " : "⚠ AI: ") + (c.reason || "")
+      : (state.lang==="fr" ? "✓ L'IA n'a rien vu de suspect." : "✓ The AI saw nothing suspicious.");
+  });
 }
 
 async function scanListingPhotosAdmin(id, btn){
@@ -7421,6 +7445,14 @@ async function createListing(e){
   // enforces cooldown, session cap, first-delay). No-op on the web.
   if(!editing && typeof window.__BST_ADMOB_INTERSTITIAL__ === "function"){
     try { window.__BST_ADMOB_INTERSTITIAL__(); } catch(e) {}
+  }
+  // Android app: back to the native Discover feed with the new post, like the iPhone app (no listing pop-up).
+  if(!editing && window.Capacitor?.getPlatform?.() === "android"){
+    try {
+      const layout = window.Capacitor.Plugins?.SXMLayout || window.Capacitor.registerPlugin("SXMLayout");
+      Promise.resolve(layout.showFeed()).catch(()=>{}); // builds before 1.0.23 lack it: the post form simply closes
+    } catch(e) {}
+    return false;
   }
   setTimeout(()=>{ if(current()) openListing(finalListing.id); }, 250);
   return false;
