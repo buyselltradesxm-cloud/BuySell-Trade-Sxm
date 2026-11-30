@@ -55,7 +55,8 @@
     try {
       if(action === "session") {
         const user = window.SB && SB.enabled() ? await SB.currentUser() : null;
-        return {ok:true,data:{userId:user && state.user?.id === user.id ? user.id : null, french:state.lang === "fr", schema:schema()}};
+        return {ok:true,data:{userId:user && state.user?.id === user.id ? user.id : null, french:state.lang === "fr", schema:schema(),
+          freeMessages:!hasActiveProSubscription(state.user), videoReward:!!window.__BST_REWARD_MESSAGES_READY__?.()}};
       }
       // Profile/token refreshes keep the same account and must not cancel chat loading.
       const {user,check} = await identity(payload.userId, ["contact","inbox","thread"].includes(action) || (action === "follow" && !payload.change));
@@ -184,8 +185,8 @@
         writeStarted = true;
         const sent=await SB.sendMessage({listingId:payload.listingId,recipientId:payload.otherId,body,senderName:state.user.name,expectedUserId:user.id});check();
         if(sent?.error_code) {
-          // The native thread offers "watch a video for 3 more messages" on this code when the store app can show one.
-          if(window.__BST_REWARD_MESSAGES_READY__?.() && payload.listingId != null) fail("Vos 5 messages gratuits pour cette annonce sont utilisés. Regardez une courte vidéo pour en envoyer 3 de plus.","Your 5 free messages for this listing are used. Watch a short video to send 3 more.","MESSAGE_LIMIT");
+          // The native thread offers "watch a video for 5 more messages" on this code when the store app can show one.
+          if(window.__BST_REWARD_MESSAGES_READY__?.() && payload.listingId != null) fail("Vos 5 messages gratuits pour cette annonce sont utilisés. Regardez une courte vidéo pour en envoyer 5 de plus.","Your 5 free messages for this listing are used. Watch a short video to send 5 more.","MESSAGE_LIMIT");
           fail("Limite de messages gratuits atteinte. Consultez votre profil.","Free message limit reached. Check your profile.");
         }
         if(!sent?.id) fail("Envoi non confirmé. Actualisez la conversation avant de réessayer.","Send not confirmed. Refresh the conversation before retrying.","UNCERTAIN_WRITE");

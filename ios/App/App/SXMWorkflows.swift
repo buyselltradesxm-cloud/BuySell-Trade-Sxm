@@ -13,7 +13,8 @@ struct SXMChoice: Decodable, Identifiable { let id, name: String }
 struct SXMSubcategory: Decodable, Identifiable { let id, name: String; let fields: SXMFields }
 struct SXMCategory: Decodable, Identifiable { let id, name: String; let fields: SXMFields; let subs: [SXMSubcategory] }
 struct SXMPostSchema: Decodable { let categories: [SXMCategory]; let areas: [String]; let conditions: [SXMChoice] }
-struct SXMWorkflowSession: Decodable { let userId: String?; let french: Bool; let schema: SXMPostSchema }
+/// freeMessages: the account has the 5-messages-per-listing limit (not Pro). videoReward: a rewarded video can play now.
+struct SXMWorkflowSession: Decodable { let userId: String?; let french: Bool; let schema: SXMPostSchema; let freeMessages: Bool?; let videoReward: Bool? }
 struct SXMThread: Decodable, Identifiable, Hashable {
     let key: String
     let listingId: String?
@@ -515,6 +516,9 @@ struct SXMThreadView: View {
     @State private var blocked = false
     @State private var canWatchVideo = false
     @State private var watching = false
+    @State private var rewardNote = ""
+    private var freeAccount: Bool { model.session?.freeMessages != false }
+    private var videoOffered: Bool { thread.listingId != nil && (canWatchVideo || model.session?.videoReward == true) }
     private var draft: Binding<String> { Binding(get: { model.messageDrafts[thread.key] ?? "" }, set: { model.messageDrafts[thread.key] = $0 }) }
     /// First-message suggestions (same list as the website chat): a tap fills the box, the buyer sends.
     private var suggestions: some View {
@@ -542,33 +546,27 @@ struct SXMThreadView: View {
     var body: some View {
         VStack(spacing: 0) {
             if !error.isEmpty { Text(error).foregroundColor(.red).padding() }
-            if canWatchVideo {
-                Button { Task { await watchVideo() } } label: {
-                    if watching { ProgressView() } else { Label(model.text("Regarder une vidéo : +3 messages", "Watch a video: +3 messages"), systemImage: "play.rectangle.fill") }
-                }
-                .buttonStyle(.borderedProminent)
-                .disabled(watching || sending)
-                .padding(.bottom, 8)
-            }
             ScrollViewReader { reader in
                 List {
                     if hasMore { Button(model.text("Messages plus anciens", "Older messages")) { Task { await load(older: true) } }.disabled(loading) }
                     ForEach(messages) { message in
-                        VStack(alignment: message.senderId == model.session?.userId ? .trailing : .leading, spacing: 4) {
-                            Text(message.senderId == model.session?.userId ? model.text("Vous", "You") : thread.otherName).font(.caption).foregroundColor(.secondary)
-                            Text(message.body).textSelection(.enabled)
-                            Text(message.createdAt.replacingOccurrences(of: "T", with: " ").prefix(16)).font(.caption2).foregroundColor(.secondary)
-                        }.frame(maxWidth: .infinity, alignment: message.senderId == model.session?.userId ? .trailing : .leading).id(message.id)
+                        SXMChatBubble(text: message.body, time: SXMChatBubble.time(message.createdAt),
+                                      mine: message.senderId == model.session?.userId)
+                            .id(message.id)
+                            .listRowSeparator(.hidden)
+                            .listRowBackground(Color.clear)
                     }
                     if !pendingBody.isEmpty {
-                        VStack(alignment: .trailing, spacing: 4) {
-                            Text(model.text("Envoi…", "Sending…")).font(.caption).foregroundColor(.secondary)
-                            Text(pendingBody)
-                        }.frame(maxWidth: .infinity, alignment: .trailing).opacity(0.6).id("pending")
+                        SXMChatBubble(text: pendingBody, time: model.text("Envoi…", "Sending…"), mine: true)
+                            .opacity(0.6).id("pending")
+                            .listRowSeparator(.hidden)
+                            .listRowBackground(Color.clear)
                     }
                     // Only the first load shows a spinner; the background checks stay silent.
                     if loading && messages.isEmpty { ProgressView() }
                 }
+                .listStyle(.plain)
+                .background(SXMChatBubble.paper)
                 .onChange(of: pendingBody) { text in if !text.isEmpty { reader.scrollTo("pending", anchor: .bottom) } }
                 .onChange(of: messages.last?.id) { id in if let id = id { reader.scrollTo(id, anchor: .bottom) } }
                 .refreshable { await load(manual: true) }
@@ -586,7 +584,7 @@ struct SXMThreadView: View {
                             if sending { ProgressView() } else { Text(model.text("Envoyer", "Send")) }
                         }.disabled(sending || uncertain || draft.wrappedValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     }
-                    Text(model.text("Compte gratuit : 5 messages par annonce.", "Free account: 5 messages per listing.")).font(.caption).foregroundColor(.secondary)
+                    if freeAccount { limitBar }
                 }.padding()
             }
         }
@@ -659,8 +657,36 @@ struct SXMThreadView: View {
             canWatchVideo = code == "MESSAGE_LIMIT"
         }
     }
+    /// "Free account: 5 messages per listing" with, beside it, the rewarded video button (+5 messages).
+    private var limitBar: some View {
+        HStack(spacing: 10) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(model.text("Compte gratuit : 5 messages par annonce", "Free account: 5 messages per listing"))
+                    .font(.caption).foregroundColor(.secondary)
+                if !rewardNote.isEmpty { Text(rewardNote).font(.caption.weight(.semibold)).foregroundColor(SXMChatBubble.sea) }
+            }
+            Spacer(minLength: 6)
+            if videoOffered { videoButton }
+        }
+        .padding(10)
+        .background(RoundedRectangle(cornerRadius: 14).fill(SXMChatBubble.paper))
+    }
+    private var videoButton: some View {
+        Button { Task { await watchVideo() } } label: {
+            HStack(spacing: 6) {
+                if watching { ProgressView().tint(.white) } else { Image(systemName: "play.circle.fill") }
+                Text("+5 messages").font(.subheadline.weight(.bold))
+            }
+            .foregroundColor(SXMChatBubble.ink)
+            .padding(.horizontal, 14).frame(minHeight: 40)
+            .background(Capsule().fill(SXMChatBubble.gold))
+        }
+        .buttonStyle(.plain)
+        .disabled(watching || sending)
+        .accessibilityLabel(model.text("Regarder une vidéo pour gagner 5 messages", "Watch a video to earn 5 messages"))
+    }
     /// Only on the user's tap: the web layer shows Google's rewarded video and waits for the server
-    /// to confirm it (+3 messages for this listing), then the waiting message is sent.
+    /// to confirm it (+5 messages for this listing); a message waiting in the box is then sent.
     private func watchVideo() async {
         guard !watching, let listingId = thread.listingId else { return }
         watching = true
@@ -669,11 +695,13 @@ struct SXMThreadView: View {
             let _: SXMDone = try await model.request("reward", ["listingId": listingId])
             canWatchVideo = false
             error = ""
+            rewardNote = model.text("+5 messages ajoutés pour cette annonce", "+5 messages added for this listing")
         } catch {
             self.error = error.localizedDescription
             return
         }
-        await send()
+        let waiting = draft.wrappedValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !waiting.isEmpty { await send() }
     }
     private func moderate(_ action: String) async {
         guard !model.busy else { return }
@@ -685,5 +713,58 @@ struct SXMThreadView: View {
             if action == "block" { blocked = true; messages = []; model.messageDrafts.removeValue(forKey: thread.key); model.threads.removeAll { $0.otherId == thread.otherId }; dismiss() }
             else { error = model.text("Signalement envoyé.", "Report sent.") }
         } catch { self.error = error.localizedDescription }
+    }
+}
+
+/// One chat message: yours on the right in the brand teal, the other person's on the left in white.
+/// Simple statements only: long mixed expressions time out in the Swift compiler.
+struct SXMChatBubble: View {
+    static let sea = Color(red: 11 / 255, green: 110 / 255, blue: 127 / 255)
+    static let ink = Color(red: 19 / 255, green: 42 / 255, blue: 46 / 255)
+    static let gold = Color(red: 242 / 255, green: 183 / 255, blue: 5 / 255)
+    static let paper = Color(red: 246 / 255, green: 243 / 255, blue: 236 / 255)
+    let text: String
+    let time: String
+    let mine: Bool
+    /// "2026-11-30T10:03:00Z" -> "10:03" today, "30/11 10:03" otherwise.
+    static func time(_ raw: String) -> String {
+        let stamp = raw.replacingOccurrences(of: "T", with: " ")
+        let day = String(stamp.prefix(10))
+        let clock = String(stamp.dropFirst(11).prefix(5))
+        let formatter = DateFormatter()
+        formatter.dateFormat = "yyyy-MM-dd"
+        let today = formatter.string(from: Date())
+        if day == today { return clock }
+        let parts = day.split(separator: "-")
+        if parts.count == 3 { return String(parts[2]) + "/" + String(parts[1]) + " " + clock }
+        return String(stamp.prefix(16))
+    }
+    var body: some View {
+        HStack {
+            if mine { Spacer(minLength: 48) }
+            VStack(alignment: mine ? .trailing : .leading, spacing: 4) {
+                Text(text)
+                    .font(.body)
+                    .foregroundColor(mine ? Color.white : SXMChatBubble.ink)
+                    .textSelection(.enabled)
+                Text(time)
+                    .font(.caption2)
+                    .foregroundColor(mine ? Color.white.opacity(0.75) : Color.secondary)
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+            .background(bubble)
+            if !mine { Spacer(minLength: 48) }
+        }
+        .padding(.vertical, 2)
+        .accessibilityElement(children: .combine)
+    }
+    @ViewBuilder private var bubble: some View {
+        if mine {
+            RoundedRectangle(cornerRadius: 18).fill(SXMChatBubble.sea)
+        } else {
+            RoundedRectangle(cornerRadius: 18).fill(Color.white)
+                .overlay(RoundedRectangle(cornerRadius: 18).stroke(SXMChatBubble.ink.opacity(0.1), lineWidth: 1))
+        }
     }
 }

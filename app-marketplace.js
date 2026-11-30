@@ -2621,7 +2621,7 @@ function chatHTML(id){
         ${!state.user && state.lang === "fr" ? `<textarea id="chatInput-${id}" disabled rows="2" placeholder="${t().loginToChat}"></textarea>` : `<input id="chatInput-${id}" ${state.user ? "" : "disabled"} placeholder="${state.user ? t().chatPlaceholder : t().loginToChat}" value="${state.user ? esc(t().defaultMessage) : ""}">`}
         <button type="submit" ${state.user ? "" : "disabled"}>${t().chatSend}</button>
       </form>
-      ${state.user && !hasActiveProSubscription(state.user) ? `<p class="chat-limit-note">${t().chatLimitNotice}</p>` : ""}
+      ${state.user && !hasActiveProSubscription(state.user) ? chatLimitHTML(id) : ""}
       <div class="chat-actions">
         <button type="button" class="chat-action" data-click="quickChatAction" data-click-args='${dataArgs([idParam, 'location'])}'>${t().chatLocation}</button>
         <button type="button" class="chat-action" data-click="quickChatAction" data-click-args='${dataArgs([idParam, 'offer'])}'>${t().chatOffer}</button>
@@ -3978,13 +3978,43 @@ function showPendingBubble(log, text){
   return log.lastElementChild;
 }
 
-// Store apps only: once the 5 free messages for a listing are used, offer a rewarded video (+3 messages).
+// Store apps only: once the 5 free messages for a listing are used, offer a rewarded video (+5 messages).
 // Returns true when the server confirmed the reward; otherwise it has already told the user why.
+// "Free account: 5 messages per listing" and, in the store apps, the rewarded video button (+5 messages).
+function chatLimitHTML(listingId){
+  const fr = state.lang === "fr";
+  const video = listingId != null && String(listingId) !== "0" && !!window.__BST_REWARD_MESSAGES_READY__?.();
+  return `<div class="chat-limit">
+    <span class="chat-limit-note">${t().chatLimitNotice}</span>
+    ${video ? `<button type="button" class="chat-reward" data-click="watchVideoForMessages" data-click-args='${dataArgs([listingId, "__THIS__"])}'
+      aria-label="${fr ? "Regarder une vidéo pour gagner 5 messages" : "Watch a video to earn 5 messages"}"><span aria-hidden="true">&#9654;</span> +5 messages</button>` : ""}
+  </div>`;
+}
+function renderMessengerLimit(conv){
+  const box = document.getElementById("msgrLimit");
+  if(!box) return;
+  const show = !!(conv && state.user && !hasActiveProSubscription(state.user));
+  box.hidden = !show;
+  box.innerHTML = show ? chatLimitHTML(conv.listingId) : "";
+}
+// Only on the user's own tap: Google's rewarded video, then the server confirms +5 messages for this listing.
+async function watchVideoForMessages(listingId, btn){
+  const fr = state.lang === "fr";
+  if(!state.user || !window.__BST_REWARD_MESSAGES__) return;
+  if(btn) btn.disabled = true;
+  try {
+    const result = await window.__BST_REWARD_MESSAGES__(listingId, state.user.id);
+    showToast(result === "granted" ? (fr ? "+5 messages ajoutés pour cette annonce" : "+5 messages added for this listing")
+      : result === "skipped" ? (fr ? "Vidéo fermée avant la fin : aucun message ajouté." : "Video closed before the end: no messages added.")
+      : (fr ? "Aucune vidéo disponible pour le moment. Réessayez plus tard." : "No video available right now. Please try again later."));
+  } finally { if(btn) btn.disabled = false; }
+}
+
 async function earnMessagesWithVideo(listingId){
   const fr = state.lang === "fr";
   if(!listingId || !window.__BST_REWARD_MESSAGES_READY__?.()){ showToast(t().freeMessageLimit); return false; }
-  if(!confirm(fr ? "Vous avez utilisé vos 5 messages gratuits pour cette annonce. Regarder une courte vidéo pour envoyer 3 messages de plus ?"
-                 : "You've used your 5 free messages for this listing. Watch a short video to send 3 more?")){ showToast(t().freeMessageLimit); return false; }
+  if(!confirm(fr ? "Vous avez utilisé vos 5 messages gratuits pour cette annonce. Regarder une courte vidéo pour envoyer 5 messages de plus ?"
+                 : "You've used your 5 free messages for this listing. Watch a short video to send 5 more?")){ showToast(t().freeMessageLimit); return false; }
   const result = await window.__BST_REWARD_MESSAGES__(listingId, state.user?.id);
   if(result === "granted") return true;
   showToast(result === "skipped"
@@ -4358,6 +4388,7 @@ async function openInboxThread(key){
   document.getElementById("messengerBody")?.classList.add("show-thread");
   document.getElementById("msgrOther").textContent = conv.who;
   document.getElementById("msgrListing").textContent = conv.title;
+  renderMessengerLimit(conv);
   const openBtn = document.getElementById("msgrOpenListing");
   if(openBtn){
     const hasListing = conv.listingId && String(conv.listingId) !== "0";

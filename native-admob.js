@@ -332,7 +332,7 @@
       });
     }
 
-    /* ---- Rewarded video: +3 messages for a listing -------------------------
+    /* ---- Rewarded video: +5 messages for a listing -------------------------
        Only on the user's own tap. Google calls the admob-reward edge function
        (server-side verification); this only waits until the database shows the
        new reward. Resolves "granted", "skipped", "unavailable" or "failed". */
