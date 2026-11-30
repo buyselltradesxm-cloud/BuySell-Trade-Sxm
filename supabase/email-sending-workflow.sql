@@ -42,7 +42,7 @@ revoke execute on function public.claim_email_queue(integer) from public;
 grant execute on function public.claim_email_queue(integer) to service_role;
 
 create or replace function public.mark_email_sent(
-  email_id uuid,
+  email_id bigint,
   provider_name text,
   provider_id text
 )
@@ -68,11 +68,11 @@ begin
 end;
 $$;
 
-revoke execute on function public.mark_email_sent(uuid, text, text) from public;
-grant execute on function public.mark_email_sent(uuid, text, text) to service_role;
+revoke execute on function public.mark_email_sent(bigint, text, text) from public;
+grant execute on function public.mark_email_sent(bigint, text, text) to service_role;
 
 create or replace function public.mark_email_failed(
-  email_id uuid,
+  email_id bigint,
   error_message text
 )
 returns public.email_queue
@@ -94,5 +94,5 @@ begin
 end;
 $$;
 
-revoke execute on function public.mark_email_failed(uuid, text) from public;
-grant execute on function public.mark_email_failed(uuid, text) to service_role;
+revoke execute on function public.mark_email_failed(bigint, text) from public;
+grant execute on function public.mark_email_failed(bigint, text) to service_role;
