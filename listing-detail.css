@@ -39,3 +39,7 @@ button.ld-seller-main{cursor:pointer}
 .chat-suggest::-webkit-scrollbar{display:none}
 .chat-suggest button{flex:none;min-height:40px;padding:8px 14px;border:1.5px solid var(--sea);border-radius:999px;background:var(--white);color:var(--sea);font:inherit;font-size:14px;font-weight:700;white-space:nowrap;cursor:pointer}
 .chat-suggest button:focus-visible{outline:3px solid var(--sea);outline-offset:2px}
+/* WhatsApp buttons: WhatsApp green so buyers recognise them at once. */
+.whatsapp-share{color:#0e7a3e;border-color:#25d366;font-weight:700}
+.whatsapp-share:hover{background:#e9fbf0}
+.seller-phone-link.whatsapp-link{display:inline-block;margin-top:8px;padding:8px 14px;border-radius:999px;background:#25d366;color:#fff;font-weight:700;text-decoration:none}

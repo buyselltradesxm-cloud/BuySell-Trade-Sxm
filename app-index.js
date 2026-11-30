@@ -2516,10 +2516,28 @@ function sellerName(l){
   const names = ["Maya","Jules","Nadia","Chris","Ana","Kevin","Sarah","Jean"];
   return names[Math.abs(Number(l.id) || 0) % names.length];
 }
+// WhatsApp needs the full international number. SXM sellers often type it locally:
+// French side 0690/0691 xx xx xx -> +590, Dutch side 7 digits or 721 xxx xxxx -> +1 721.
+function whatsappNumber(phone){
+  const raw = String(phone || "").trim();
+  let d = raw.replace(/\D/g, "");
+  if(!d) return "";
+  if(raw.startsWith("+")) return d.length >= 8 ? d : "";
+  if(d.startsWith("00")) return d.slice(2);
+  if(/^0(69[01]|590)\d{6}$/.test(d)) return "590" + d.slice(1);
+  if(/^\d{7}$/.test(d)) return "1721" + d;
+  if(/^721\d{7}$/.test(d)) return "1" + d;
+  return d.length >= 10 ? d : "";
+}
 function sellerPhoneHTML(l){
   const phone = String(l?.sellerPhone || "").trim();
   const dial = phone.replace(/[^\d+*#]/g, "");
-  return dial ? `<br><a class="seller-phone-link" href="tel:${esc(dial)}">${esc(t().sellerPhoneContact)} : ${esc(phone)}</a>` : "";
+  if(!dial) return "";
+  const wa = whatsappNumber(phone);
+  const hello = state.lang==="fr" ? `Bonjour, votre annonce « ${titleFor(l)} » est-elle toujours disponible ? ${shareUrlFor(l)}`
+                                  : `Hi, is your listing "${titleFor(l)}" still available? ${shareUrlFor(l)}`;
+  return `<br><a class="seller-phone-link" href="tel:${esc(dial)}">${esc(t().sellerPhoneContact)} : ${esc(phone)}</a>` +
+    (wa ? `<br><a class="seller-phone-link whatsapp-link" href="https://wa.me/${wa}?text=${encodeURIComponent(hello)}" target="_blank" rel="noopener">WhatsApp ${state.lang==="fr" ? "le vendeur" : "the seller"}</a>` : "");
 }
 function listingUrl(id){
   const url = new URL(window.location.href);
@@ -3791,6 +3809,7 @@ function openListing(id, syncUrl = true){
           ${state.user || listingIsSold(l) ? "" : `<button type="button" class="primary-btn" data-click="requestListingLogin" data-click-args='${dataArgs([l.id])}'>${state.lang==="fr"?"Se connecter pour discuter":"Log in to chat"}</button>`}
           ${isOwnListing(l) && !listingIsSold(l) && !hasActiveProSubscription(state.user) ? `<button type="button" class="primary-btn" data-click="openBoostCheckout" data-click-args='${dataArgs([l.id, "__EVENT__"])}'>${t().boostCta}</button>` : ""}
           <button type="button" class="primary-btn" data-click="shareListing" data-click-args='${dataArgs([l.id, "__EVENT__"])}'>${DETAIL_ICONS.share}${t().shareLabel}</button>
+          <a class="secondary-btn whatsapp-share" href="https://wa.me/?text=${encodeURIComponent(`${titleFor(l)} - ${shareUrlFor(l)}`)}" target="_blank" rel="noopener">${state.lang==="fr" ? "Partager sur WhatsApp" : "Share on WhatsApp"}</a>
           ${isOwnListing(l) ? "" : `<button type="button" class="secondary-btn" data-click="toggleFavFromDetail" data-click-args='${dataArgs([l.id])}'>${state.favs.has(idKey(id))?DETAIL_ICONS.heartOn+t().savedLabel:DETAIL_ICONS.heart+t().saveLabel}</button>`}
           ${l.area ? `<a class="secondary-btn map-btn" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${l.area}, ${l.side === "nl" ? "Sint Maarten" : "Saint-Martin"}`)}" target="_blank" rel="noopener">${DETAIL_ICONS.pin}${state.lang==="fr"?"Voir le secteur sur la carte":"View area on map"}</a>` : ""}
           ${isOwnListing(l) ? "" : `<button type="button" class="secondary-btn report-btn" data-click="openReportModal" data-click-args='${dataArgs([l.id])}'>${t().reportLabel}</button>`}

@@ -32,6 +32,32 @@ struct SXMListing: Codable, Identifiable, Equatable {
         return (formatter.string(from: NSNumber(value: rate)) ?? String(rate)) + (french ? " / semaine (7 jours)" : " / week (7 days)")
     }
 
+    /// "Just now", "5 h ago", "3 days ago" (website agoHTML wording).
+    static func ago(_ iso: String?, french: Bool) -> String {
+        let parser = ISO8601DateFormatter()
+        parser.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        let plain = ISO8601DateFormatter()
+        guard let text = iso, let date = parser.date(from: text) ?? plain.date(from: text) else { return "" }
+        let hours = max(0, Int(Date().timeIntervalSince(date) / 3600))
+        if hours == 0 { return french ? "À l'instant" : "Just now" }
+        if hours < 24 { return french ? "Il y a \(hours) h" : "\(hours) h ago" }
+        let days = hours / 24
+        if french { return days == 1 ? "Il y a 1 jour" : "Il y a \(days) jours" }
+        return days == 1 ? "1 day ago" : "\(days) days ago"
+    }
+
+    /// Full international number for wa.me (same rules as the website's whatsappNumber).
+    static func whatsappNumber(_ phone: String?) -> String? {
+        guard let raw = phone?.trimmingCharacters(in: .whitespaces), !raw.isEmpty else { return nil }
+        let d = raw.filter { $0.isNumber }
+        if raw.hasPrefix("+") { return d.count >= 8 ? d : nil }
+        if d.hasPrefix("00") { return String(d.dropFirst(2)) }
+        if d.count == 10 && (d.hasPrefix("0690") || d.hasPrefix("0691") || d.hasPrefix("0590")) { return "590" + d.dropFirst() }
+        if d.count == 7 { return "1721" + d }
+        if d.count == 10 && d.hasPrefix("721") { return "1" + d }
+        return d.count >= 10 ? d : nil
+    }
+
     func displayTitle(french: Bool) -> String {
         let translated = (french ? titleFr : titleEn)?.trimmingCharacters(in: .whitespacesAndNewlines)
         return translated?.isEmpty == false ? translated! : title
@@ -60,6 +86,8 @@ struct SXMListing: Codable, Identifiable, Equatable {
     /// Paid or Pro-included boost: listed first with "Sponsored" (same rule as the website and Android).
     let isBoosted: Bool?
     let isPro: Bool?
+    /// Optional number the seller chose to show on the listing (website "Seller phone").
+    let sellerPhone: String?
 
     enum CodingKeys: String, CodingKey {
         case id, title, description, category, subcategory, area, side, currency, photos
@@ -70,7 +98,7 @@ struct SXMListing: Codable, Identifiable, Equatable {
         case sellerName = "seller_name", vehicle
         case sellerId = "seller_id"
         case condition, delivery, negotiable
-        case isBoosted = "is_boosted", isPro = "is_pro"
+        case isBoosted = "is_boosted", isPro = "is_pro", sellerPhone = "seller_phone"
     }
 
     init(from decoder: Decoder) throws {
@@ -116,6 +144,7 @@ struct SXMListing: Codable, Identifiable, Equatable {
         negotiable = try? c.decode(Bool.self, forKey: .negotiable)
         isBoosted = try? c.decode(Bool.self, forKey: .isBoosted)
         isPro = try? c.decode(Bool.self, forKey: .isPro)
+        sellerPhone = (try? c.decode(String.self, forKey: .sellerPhone)).flatMap { $0.trimmingCharacters(in: .whitespaces).isEmpty ? nil : $0 }
     }
 
     /// Same words as the website's searchAliases(), so "bike" finds a scooter filed under Vehicles.
@@ -492,7 +521,7 @@ final class SXMBrowseModel: ObservableObject {
         defer { loading = false }
         var parts = URLComponents(string: "\(Self.supabaseURL)/rest/v1/listings")!
         parts.queryItems = [
-            URLQueryItem(name: "select", value: "id,title,title_fr,title_en,details,description,category,subcategory,area,side,currency,price_eur,price_usd,photos,thumb_photos,created_at,search_keywords,seller_name,seller_id,condition,delivery,negotiable,vehicle,is_boosted,is_pro"),
+            URLQueryItem(name: "select", value: "id,title,title_fr,title_en,details,description,category,subcategory,area,side,currency,price_eur,price_usd,photos,thumb_photos,created_at,search_keywords,seller_name,seller_id,condition,delivery,negotiable,vehicle,is_boosted,is_pro,seller_phone"),
             URLQueryItem(name: "seller_id", value: "not.is.null"),
             URLQueryItem(name: "or", value: "(status.is.null,status.in.(active,reserved))"),
             URLQueryItem(name: "order", value: "is_boosted.desc.nullslast,created_at.desc"),
@@ -1289,8 +1318,15 @@ struct SXMListingCard: View {
             }
             Label(listing.area ?? listing.place, systemImage: "mappin.and.ellipse")
                 .font(.caption).foregroundColor(Color(red: 185.0/255, green: 28.0/255, blue: 28.0/255)).lineLimit(1)
+            Text(cardFooter).font(.caption2).foregroundColor(ink.opacity(0.55)).lineLimit(1)
             if let weekly = listing.weeklyRateLabel(french: french) { Text(weekly).font(.caption).foregroundColor(sea) }
         }.accessibilityElement(children: .combine)
+    }
+    /// "3 days ago · 📷 8", like the website cards.
+    private var cardFooter: String {
+        let count = listing.photos?.count ?? 0
+        let photos = count > 0 ? " · 📷 \(count)" : ""
+        return SXMListing.ago(listing.createdAt, french: french) + photos
     }
     private var badges: some View {
         HStack(spacing: 4) {
@@ -1502,7 +1538,34 @@ struct SXMListingDetail: View {
                     .background(RoundedRectangle(cornerRadius: 14).fill(sea))
             }
             .padding(.horizontal)
+            whatsappButtons
         }
+    }
+
+    /// WhatsApp the seller (when they showed a number) and share the listing into a WhatsApp chat or group.
+    @ViewBuilder private var whatsappButtons: some View {
+        let link = model.shareURL(listing).absoluteString
+        let title = listing.displayTitle(french: fr)
+        let hello = fr ? "Bonjour, votre annonce « \(title) » est-elle toujours disponible ? \(link)"
+                       : "Hi, is your listing \"\(title)\" still available? \(link)"
+        let green = Color(red: 37 / 255, green: 211 / 255, blue: 102 / 255)
+        VStack(spacing: 10) {
+            if let number = SXMListing.whatsappNumber(listing.sellerPhone),
+               let url = URL(string: "https://wa.me/\(number)?text=" + (hello.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? "")) {
+                Link(destination: url) {
+                    Label(fr ? "WhatsApp le vendeur" : "WhatsApp the seller", systemImage: "phone.bubble.left.fill")
+                        .font(.headline).frame(maxWidth: .infinity).padding(.vertical, 13)
+                        .foregroundColor(.white).background(RoundedRectangle(cornerRadius: 14).fill(green))
+                }
+            }
+            if let share = URL(string: "https://wa.me/?text=" + ((title + " - " + link).addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? "")) {
+                Link(destination: share) {
+                    Label(fr ? "Partager sur WhatsApp" : "Share on WhatsApp", systemImage: "square.and.arrow.up")
+                        .font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity).padding(.vertical, 11)
+                        .foregroundColor(green).background(RoundedRectangle(cornerRadius: 14).stroke(green, lineWidth: 1.5))
+                }
+            }
+        }.padding(.horizontal)
     }
 
     /// The seller's own listing: manage it instead of contacting yourself (same panel as the website).

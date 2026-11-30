@@ -1299,7 +1299,33 @@ final class SXMBrowseScreen extends ScrollView {
         TextView location = locationLabel(l, 11);
         location.setMaxLines(2); location.setPadding(dp(10), dp(6), dp(10), 0);
         box.addView(location);
+        // "3 days ago · 📷 8", like the website cards.
+        JSONArray all = l.optJSONArray("photos");
+        int count = all == null ? 0 : all.length();
+        String footer = ago(l.optString("created_at"), french) + (count > 0 ? " · 📷 " + count : "");
+        if (!footer.isEmpty()) {
+            TextView meta = label(footer, 11, false);
+            meta.setTextColor(Color.argb(140, 18, 35, 43));
+            meta.setPadding(dp(10), dp(4), dp(10), 0);
+            box.addView(meta);
+        }
         return box;
+    }
+    /** "Just now", "5 h ago", "3 days ago" (website agoHTML wording); "" when the date is unreadable. */
+    static String ago(String iso, boolean french) {
+        long then;
+        // Supabase sends UTC ("2026-11-30T01:10:15.458783+00:00"); java.time needs Android 8, minSdk is 7.
+        try {
+            java.text.SimpleDateFormat format = new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", java.util.Locale.US);
+            format.setTimeZone(java.util.TimeZone.getTimeZone("UTC"));
+            then = format.parse(iso.substring(0, 19)).getTime();
+        } catch (Exception e) { return ""; }
+        long hours = Math.max(0, (System.currentTimeMillis() - then) / 3600000L);
+        if (hours == 0) return french ? "À l'instant" : "Just now";
+        if (hours < 24) return french ? "Il y a " + hours + " h" : hours + " h ago";
+        long days = hours / 24;
+        if (french) return days == 1 ? "Il y a 1 jour" : "Il y a " + days + " jours";
+        return days == 1 ? "1 day ago" : days + " days ago";
     }
     private TextView badge(String text, int color) {
         TextView view = label(text, 11, true);
