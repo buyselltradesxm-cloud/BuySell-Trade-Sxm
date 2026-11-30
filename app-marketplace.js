@@ -8,25 +8,25 @@ const AREAS = {
 const CATS = [
   {id:"all",  fr:"Toutes catégories",       en:"All categories"},
   {id:"voit", fr:"Véhicules",               en:"Vehicles"},
+  {id:"scoot",fr:"Motos, scooters & vélos", en:"Motorbikes, scooters & bikes"},
+  {id:"locvoit", fr:"Location de voitures", en:"Car rentals"},
   {id:"immo", fr:"Immobilier",              en:"Property"},
   {id:"elec", fr:"Électronique",            en:"Electronics"},
-  {id:"meub", fr:"Maison & meubles",        en:"Home & Furniture"},
+  {id:"meub", fr:"Maison & meubles",        en:"Home & furniture"},
+  {id:"menag",fr:"Électroménager",          en:"Appliances"},
   {id:"mode", fr:"Mode",                    en:"Fashion"},
   {id:"job",  fr:"Emploi",                  en:"Jobs"},
   {id:"serv", fr:"Services",                en:"Services"},
+  {id:"beauty", fr:"Beauté",                en:"Beauty"},
   {id:"pets", fr:"Animaux",                 en:"Pets"},
   {id:"bat",  fr:"Bateaux",                 en:"Boats"},
-  {id:"gaming", fr:"Gaming",                en:"Gaming"},
-  {id:"beauty", fr:"Beauté",                en:"Beauty"},
-  {id:"scoot",fr:"Motos & scooters",        en:"Motorcycles & scooters"},
-  {id:"locvoit", fr:"Locations de voitures",en:"Car rentals"},
-  {id:"menag",fr:"Électroménager",          en:"Appliances"},
-  {id:"dining", fr:"Restaurants, bars & sorties", en:"Restaurants, bars & nightlife"},
+  {id:"gaming", fr:"Jeux vidéo",            en:"Gaming"},
+  {id:"lois", fr:"Loisirs & sport",         en:"Leisure & sport"},
+  {id:"billet",fr:"Billetterie",            en:"Tickets"},
+  {id:"food", fr:"Alimentation",            en:"Food & drinks"},
+  {id:"dining", fr:"Restaurants & bars",    en:"Restaurants & bars"},
   {id:"tourism", fr:"Excursions & activités", en:"Tours & activities"},
   {id:"transport", fr:"Taxis & transferts", en:"Taxis & transfers"},
-  {id:"food", fr:"Alimentation & Boissons", en:"Food & Drinks"},
-  {id:"lois", fr:"Loisirs",                 en:"Leisure"},
-  {id:"billet",fr:"Billetterie",            en:"Tickets"},
   {id:"pro",  fr:"Matériel pro",            en:"Business gear"},
   {id:"bonplan", fr:"Bons plans",           en:"Deals"},
   {id:"autres", fr:"Plus",                  en:"More"}
@@ -137,45 +137,43 @@ const SUBCATS = {
       {fr:"Véhicules", en:"Vehicles", items:[
         {id:"car-sale", fr:"Voitures", en:"Cars"},
         {id:"van-sale", fr:"Fourgons et fourgonnettes", en:"Vans"},
-        {id:"motorbike-sale", fr:"Motos", en:"Motorcycles"},
-        {id:"scooter-sale", fr:"Scooters", en:"Scooters"},
-        {id:"bicycle-sale", fr:"Vélos & vélos électriques", en:"Bicycles & e-bikes"},
+        {id:"truck-sale", fr:"Trucks / utilitaires", en:"Trucks"},
         {id:"atv-sale", fr:"Quads & buggys", en:"ATVs & buggies"},
         {id:"vehicle-trailers", fr:"Remorques", en:"Trailers"},
-        {id:"vehicle-other", fr:"Autre véhicule", en:"Other vehicle"},
-        {id:"truck-sale", fr:"Trucks / utilitaires", en:"Trucks"},
-        {id:"dealer-inventory", fr:"Inventaire concessionnaire", en:"Dealer inventory"}
+        {id:"dealer-inventory", fr:"Inventaire concessionnaire", en:"Dealer inventory"},
+        {id:"vehicle-other", fr:"Autre véhicule", en:"Other vehicle"}
       ]},
-      {fr:"Pièces", en:"Parts", items:[
+      {fr:"Pièces & accessoires", en:"Parts & accessories", items:[
         {id:"auto-parts", fr:"Pièces auto", en:"Car parts"},
-        {id:"motorbike-parts", fr:"Pièces moto", en:"Motorcycle parts"},
-        {id:"truck-parts", fr:"Pièces utilitaires", en:"Truck parts"},
-        {id:"car-accessories", fr:"Pneus, jantes & accessoires auto", en:"Tyres, rims & car accessories"}
+        {id:"car-accessories", fr:"Pneus, jantes & accessoires auto", en:"Tyres, rims & car accessories"},
+        {id:"truck-parts", fr:"Pièces utilitaires", en:"Truck parts"}
       ]},
       {fr:"Services", en:"Services", items:[
         {id:"mechanic", fr:"Réparation mécanique", en:"Mechanical repair"},
+        {id:"car-installations", fr:"Installation audio, éclairage & accessoires", en:"Car audio, lights & accessories fitting"},
         {id:"car-wash", fr:"Lavage & detailing", en:"Car wash & detailing"},
+        {id:"vehicle-import", fr:"Import / export de véhicules", en:"Vehicle import & export"},
         {id:"dealer-account", fr:"Compte concessionnaire", en:"Dealer account"}
       ]}
     ]
   },
   scoot:{
-    fr:"Scooters & motos",
-    en:"Scooters & bikes",
+    fr:"Motos, scooters & vélos",
+    en:"Motorbikes, scooters & bikes",
     groups:[
       {fr:"Acheter & vendre", en:"Buy & sell", items:[
-        {id:"scooter-sale", fr:"Scooters à vendre", en:"Scooters for sale"},
-        {id:"motorbike-sale", fr:"Motos à vendre", en:"Motorcycles for sale"},
+        {id:"scooter-sale", fr:"Scooters", en:"Scooters"},
+        {id:"motorbike-sale", fr:"Motos", en:"Motorbikes"},
         {id:"bicycle-sale", fr:"Vélos & vélos électriques", en:"Bicycles & e-bikes"},
         {id:"twowheel-other", fr:"Autre deux-roues", en:"Other two-wheelers"}
       ]},
       {fr:"Pièces & équipements", en:"Parts & equipment", items:[
-        {id:"motorbike-parts", fr:"Pièces moto", en:"Motorbike parts"},
-        {id:"bike-equipment", fr:"Équipements vélos", en:"Bike equipment"},
+        {id:"motorbike-parts", fr:"Pièces moto & scooter", en:"Motorbike & scooter parts"},
+        {id:"bike-equipment", fr:"Équipements vélo", en:"Bike equipment"},
         {id:"helmets-gear", fr:"Casques & protections", en:"Helmets & riding gear"}
       ]},
       {fr:"Services", en:"Services", items:[
-        {id:"scooter-mechanic", fr:"Réparation scooters & motos", en:"Scooter and motorbike repairs"}
+        {id:"scooter-mechanic", fr:"Réparation motos, scooters & vélos", en:"Motorbike, scooter & bike repairs"}
       ]}
     ]
   },
@@ -307,7 +305,6 @@ const SUBCATS = {
       ]},
       {fr:"Maison & image", en:"Home & video", items:[
         {id:"tv-audio", fr:"TV, audio & vidéo", en:"TV, audio and video"},
-        {id:"gaming", fr:"Consoles & jeux vidéo", en:"Gaming"},
         {id:"cameras", fr:"Photo & caméras", en:"Cameras"},
         {id:"smartwatches", fr:"Montres connectées", en:"Smartwatches"}
       ]},
@@ -322,25 +319,20 @@ const SUBCATS = {
     fr:"Emploi",
     en:"Jobs",
     groups:[
-      {fr:"Types de poste", en:"Job types", items:[
-        {id:"hiring", fr:"Je recrute", en:"I am hiring"},
-        {id:"looking-work", fr:"Je cherche du travail", en:"I'm looking for work"},
-        {id:"cv", fr:"Publier un CV", en:"Post a resume"},
-        {id:"full-time", fr:"Temps plein", en:"Full-time"},
-        {id:"part-time", fr:"Temps partiel", en:"Part-time"},
-        {id:"seasonal", fr:"Saisonnier", en:"Seasonal"},
-        {id:"freelance", fr:"Freelance / missions", en:"Freelance / gigs"}
-      ]},
-      {fr:"Secteurs", en:"Industries", items:[
+      {fr:"Offres par secteur", en:"Jobs by industry", items:[
         {id:"hospitality", fr:"Hôtellerie & restauration", en:"Hospitality and restaurants"},
         {id:"sales", fr:"Vente & commerce", en:"Sales and retail"},
         {id:"construction", fr:"BTP & maintenance", en:"Construction and maintenance"},
         {id:"office-admin", fr:"Bureau & administration", en:"Office and admin"},
         {id:"health-care-jobs", fr:"Santé & aide à la personne", en:"Health & care"},
         {id:"driver-delivery-jobs", fr:"Chauffeur & livraison", en:"Driving & delivery"},
-        {id:"security-jobs", fr:"Emploi sécurité", en:"Security jobs"},
-        {id:"education-jobs", fr:"Emploi enseignement", en:"Education jobs"},
+        {id:"security-jobs", fr:"Sécurité", en:"Security"},
+        {id:"education-jobs", fr:"Enseignement", en:"Education"},
         {id:"job-other", fr:"Autre secteur", en:"Other industry"}
+      ]},
+      {fr:"Candidats", en:"Job seekers", items:[
+        {id:"looking-work", fr:"Je cherche du travail", en:"I'm looking for work"},
+        {id:"cv", fr:"Publier un CV", en:"Post a resume"}
       ]},
       {fr:"Services emploi", en:"Job services", items:[
         {id:"paid-job-post", fr:"Offre d'emploi entreprise", en:"Paid job post"},
@@ -461,7 +453,8 @@ const SERVICE_SUBCATS = new Set([
   "mechanic","dealer-account","scooter-mechanic","marine-service","repairs",
   "catering","pet-services","hairdresser","nails","makeup","barber",
   "loan","news","developers",
-  "massage","lashes-brows","beauty-other","car-wash","boat-rental"
+  "massage","lashes-brows","beauty-other","car-wash","boat-rental",
+  "car-installations","vehicle-import"
 ]);
 
 function postFieldProfile(cat, sub){
@@ -6845,6 +6838,7 @@ function wirePostFormEvents(){
   window.__postFormEventsWired = true;
   document.getElementById("newCat")?.addEventListener("change", buildPostSubcats);
   document.getElementById("newSubcat")?.addEventListener("change", handlePostSubcatChange);
+  ["newTitle","newDesc","newCat","newSubcat"].forEach(id=>document.getElementById(id)?.addEventListener(id.startsWith("new") && id !== "newCat" && id !== "newSubcat" ? "input" : "change", renderPostCategorySuggestion));
   document.getElementById("newArea")?.addEventListener("change", syncPostSideFromArea);
   const form = document.getElementById("postForm");
   if(form){
@@ -7033,7 +7027,9 @@ function postExtraFieldSpec(cat, sub){
     return spec;
   }
   if(cat === "locvoit") return pick("location", ["week"]);
-  if(cat === "job") return pick("emploi", ["contract","period"]);
+  if(cat === "job") return ["looking-work","cv"].includes(sub) ? null : pick("emploi", ["contract","period"]);
+  if(cat === "pets" && ["dogs","cats","birds-fish","other-animals"].includes(sub)) return pick("animaux", ["breed","age","sex","vaccinated"]);
+  if(cat === "bat" && ["boat-sale","jet-ski-sale"].includes(sub)) return pick("vehicles", ["length","engineHours"]);
   if(cat === "billet"){
     const spec = pick("events", ["date","time"]);
     if(spec) spec.required = ["date"];
@@ -7088,6 +7084,79 @@ function collectPostExtraDetails(cat, sub, desc, previous){
   if(cat === "locvoit") f.rentalType = sub || "";
   if(cat === "immo") f.deal = IMMO_NIGHTLY_SUBCATS.has(sub) ? "seasonal" : IMMO_MONTHLY_SUBCATS.has(sub) ? "rent" : "sale";
   return Object.keys(f).length ? {...(prev?.tpl === spec.tpl ? prev : {}), tpl:spec.tpl, v:1, autoDesc:false, own:desc, f} : null;
+}
+
+
+// Extra words for the category suggestion in the post form (French and English, folded).
+const CATEGORY_HINTS = {
+  "car-sale":"voiture voitures car cars auto sedan suv toyota honda hyundai kia nissan jeep ford bmw mercedes",
+  "car-accessories":"accessoire accessoires accessories accessory jante jantes rims rim pneu pneus tyre tyres tire tires enjoliveur",
+  "car-installations":"installation installations install installer audio sono sound system music musique stereo autoradio speaker speakers subwoofer caisson lumiere lumieres eclairage lights led tint teinte vitres camera recul alarme",
+  "vehicle-import":"import importation imports importer export exports exporter importing exporting shipping container conteneur",
+  "auto-parts":"piece pieces parts part moteur engine batterie battery frein brake",
+  "mechanic":"mecanicien mecanique mechanic repair reparation garage vidange",
+  "car-wash":"lavage wash detailing polish",
+  "bicycle-sale":"velo velos bicycle bicycles bike bikes vtt bmx ebike",
+  "scooter-sale":"scooter scooters",
+  "motorbike-sale":"moto motos motorbike motorbikes motorcycle motorcycles",
+  "phones":"iphone galaxy pixel telephone phone smartphone",
+  "laptops":"laptop macbook ordinateur portable",
+  "tv-audio":"tv television enceinte speaker hifi",
+  "fridges-freezers":"frigo refrigerateur fridge freezer congelateur",
+  "washers-dryers":"lave linge machine laver washer dryer",
+  "air-conditioning":"clim climatiseur ac ventilateur fan",
+  "sofas-armchairs":"canape sofa couch fauteuil",
+  "beds-mattresses":"lit matelas bed mattress",
+  "hairdresser":"coiffure coiffeur hair tresses braids",
+  "nails":"ongles nails manucure",
+  "cleaning":"menage nettoyage cleaning",
+  "dogs":"chien chiens chiot chiots dog dogs puppy puppies",
+  "cats":"chat chats chaton cat cats kitten",
+  "boat-sale":"bateau bateaux boat boats voilier sailboat",
+  "rent-apartment":"appartement apartment louer rent",
+  "sale-house":"maison house villa vendre"
+};
+// Words that say nothing about the kind of item (condition, selling, small words): never matched.
+const SUGGEST_IGNORE = new Set("neuf neuve new comme like tres very bon bonne good etat condition vend vends vendre vente sale sell selling for pour avec with sans without the les des une and est plus more autre autres other tout all disponible available prix price".split(" "));
+function foldText(s){ return String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim(); }
+// Best category and subcategory for a title (and description): the most words in common with a
+// subcategory's name and hint words. Only listing subcategories that can be posted are proposed.
+function suggestPostCategory(title, desc){
+  const words = new Set(foldText(title + " " + (desc || "").slice(0, 200)).split(" ").filter(w=>w.length > 2 && !SUGGEST_IGNORE.has(w)));
+  if(!words.size) return null;
+  let best = null;
+  for(const c of CATS){
+    if(["all","bonplan","autres"].includes(c.id)) continue;
+    for(const item of (SUBCATS[c.id]?.groups || []).flatMap(g=>g.items)){
+      if(NOT_POSTABLE_SUBCATS.has(item.id) || /(^|-)other(-|$)/.test(item.id)) continue;
+      const vocab = new Set(foldText(item.fr + " " + item.en + " " + (CATEGORY_HINTS[item.id] || "")).split(" ").filter(w=>w.length > 2 && !SUGGEST_IGNORE.has(w)));
+      let score = 0;
+      words.forEach(w=>{ if(vocab.has(w)) score += 2; else if(w.length > 4 && [...vocab].some(v=>v.length > 4 && (v.startsWith(w.slice(0, 5)) || w.startsWith(v.slice(0, 5))))) score += 1; });
+      if(score > (best?.score || 0)) best = {cat:c.id, sub:item.id, score};
+    }
+  }
+  return best && best.score >= 2 ? best : null;
+}
+function renderPostCategorySuggestion(){
+  const box = document.getElementById("postCatSuggest");
+  if(!box) return;
+  const cat = document.getElementById("newCat")?.value || "";
+  const sub = document.getElementById("newSubcat")?.value || "";
+  const s = suggestPostCategory(document.getElementById("newTitle")?.value, document.getElementById("newDesc")?.value);
+  const show = s && (!cat || cat === "autres" || (cat === s.cat && !sub)) && !(cat === s.cat && sub === s.sub);
+  box.hidden = !show;
+  if(!show){ box.innerHTML = ""; return; }
+  const c = CATS.find(x=>x.id === s.cat), item = SUBCATS[s.cat].groups.flatMap(g=>g.items).find(x=>x.id === s.sub);
+  box.innerHTML = `<span>${state.lang === "fr" ? "Catégorie suggérée :" : "Suggested category:"} <b>${esc(c[state.lang])} › ${esc(item[state.lang])}</b></span>
+    <button type="button" data-click="usePostCategorySuggestion" data-click-args='${dataArgs([s.cat, s.sub])}'>${state.lang === "fr" ? "Utiliser" : "Use it"}</button>`;
+}
+function usePostCategorySuggestion(cat, sub){
+  document.getElementById("newCat").value = cat;
+  buildPostSubcats();
+  document.getElementById("newSubcat").value = sub;
+  handlePostSubcatChange();
+  renderPostCategorySuggestion();
+  if(typeof checkPostComplete === "function" && document.getElementById("postMissing")?.children.length) checkPostComplete(true);
 }
 
 function buildPostSubcats(){
@@ -7529,7 +7598,7 @@ const CAT_SHORT = {
   elec:{fr:"Électro\u00ADnique",en:"Elec\u00ADtronics"}, meub:{fr:"Maison",en:"Home"}, mode:{fr:"Mode",en:"Fashion"},
   job:{fr:"Emploi",en:"Jobs"}, serv:{fr:"Services",en:"Services"}, pets:{fr:"Animaux",en:"Pets"},
   bat:{fr:"Bateaux",en:"Boats"}, gaming:{fr:"Gaming",en:"Gaming"}, beauty:{fr:"Beauté",en:"Beauty"},
-  scoot:{fr:"Motos",en:"Motor\u00ADbikes"}, locvoit:{fr:"Location auto",en:"Car rental"}, menag:{fr:"Électro\u00ADménager",en:"Appli\u00ADances"},
+  scoot:{fr:"Motos & vélos",en:"Bikes"}, locvoit:{fr:"Location auto",en:"Car rental"}, menag:{fr:"Électro\u00ADménager",en:"Appli\u00ADances"},
   dining:{fr:"Restaurants & bars",en:"Dining & bars"}, tourism:{fr:"Excursions",en:"Activities"}, transport:{fr:"Taxis",en:"Transfers"},
   food:{fr:"Alimen\u00ADtation",en:"Food"}, lois:{fr:"Loisirs",en:"Leisure"}, billet:{fr:"Billet\u00ADterie",en:"Tickets"},
   pro:{fr:"Matériel pro",en:"Pro gear"}, bonplan:{fr:"Bons plans",en:"Deals"}, autres:{fr:"Plus",en:"More"}

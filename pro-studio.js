@@ -77,6 +77,8 @@ const STUDIO_TEMPLATES = [
       SF.choice("transmission",["Boîte de vitesses","Transmission"],STUDIO_TRANS),
       SF.choice("fuel",["Carburant","Fuel"],STUDIO_FUEL),
       SF.text("color",["Couleur","Colour"],{half:true}), SF.num("owners",["Propriétaires","Previous owners"],{half:true}),
+      SF.num("length",["Longueur (pieds)","Length (feet)"],{half:true, when:(v)=>["boat","jetski"].includes(v.kind)}),
+      SF.num("engineHours",["Heures moteur","Engine hours"],{half:true, when:(v)=>["boat","jetski"].includes(v.kind)}),
       SF.money("price",["Prix","Price"],{req:true}), SF.desc()]},
 
   {id:"immo", icon:"home", cat:"immo", multi:true,
@@ -180,12 +182,20 @@ const STUDIO_TEMPLATES = [
     unit:(v)=>({hour:["/ heure","/ hour"], month:["/ mois","/ month"], year:["/ an","/ year"]})[v.period] || null,
     shared:[SF.area(), SF.text("apply",["Comment postuler","How to apply"],{ph:["Ex. Message, email ou sur place","E.g. Message, email or in person"]}), SF.cur(), SF.phone()],
     item:[SF.title(["Intitulé du poste","Job title"],["Ex. Serveur / serveuse","E.g. Waiter / waitress"]),
-      SF.choice("contract",["Type de poste","Job type"],[["full-time","Temps plein","Full time",{sub:"full-time"}],["part-time","Temps partiel","Part time",{sub:"part-time"}],["seasonal","Saisonnier","Seasonal",{sub:"seasonal"}],["freelance","Mission / freelance","Freelance",{sub:"freelance"}],["internship","Stage","Internship",{sub:"internship"}]],{req:true}),
+      SF.choice("sector",["Secteur","Industry"],SUBCATS.job.groups[0].items.map(s=>[s.id,s.fr,s.en,{sub:s.id}]),{req:true}),
+      SF.choice("contract",["Type de poste","Job type"],[["full-time","Temps plein","Full time"],["part-time","Temps partiel","Part time"],["seasonal","Saisonnier","Seasonal"],["freelance","Mission / freelance","Freelance"],["internship","Stage","Internship"]],{req:true}),
       SF.money("price",["Salaire (facultatif)","Pay (optional)"],{half:true}),
       SF.choice("period",["Par","Per"],[["hour","Heure","Hour"],["month","Mois","Month"],["year","An","Year"]],{half:true}),
       SF.text("schedule",["Horaires","Working hours"],{ph:["Ex. Du soir, 5 j / 7","E.g. Evenings, 5 days a week"]}),
       SF.chips("langs",["Langues demandées","Languages required"],STUDIO_LANGS),
       SF.choice("experience",["Expérience","Experience"],[["none","Débutant accepté","No experience needed"],["1y","1 an","1 year"],["3y","3 ans et +","3+ years"]]), SF.desc()]},
+
+  // Not offered as a Studio activity (hidden): the details the classic form asks for pets.
+  {id:"animaux", hidden:true, icon:"paw", cat:"pets", multi:false,
+    l:["Détails de l'animal","Animal details"], s:["",""], one:["animal","animal"], many:["animaux","animals"], add:["",""],
+    shared:[], item:[SF.text("breed",["Race","Breed"],{half:true}), SF.text("age",["Âge","Age"],{half:true, ph:["Ex. 3 mois","E.g. 3 months"]}),
+      SF.choice("sex",["Sexe","Sex"],[["male","Mâle","Male"],["female","Femelle","Female"]]),
+      SF.choice("vaccinated",["Vacciné","Vaccinated"],[["yes","Oui","Yes"],["no","Non","No"],["partly","En partie","Partly"]])]},
 
   {id:"events", icon:"ticket", cat:"billet", multi:true,
     l:["Événements & billets","Events & tickets"], s:["Dates, tarifs par billet","Dates, ticket prices"],
@@ -339,7 +349,7 @@ function studioHomeHTML(){
   const usedBoosts = autoBoostUsedCountFor(u);
   const pct = (a, b)=>Number.isFinite(b) && b > 0 ? Math.min(100, Math.round(a / b * 100)) : 0;
   const main = studioMainActivity();
-  const tpls = [...STUDIO_TEMPLATES].sort((a, b)=>(b.id === main) - (a.id === main));
+  const tpls = STUDIO_TEMPLATES.filter(t=>!t.hidden).sort((a, b)=>(b.id === main) - (a.id === main));
   return `<div class="ps-home">
     <header class="ps-head">
       <div class="ps-biz"><span class="ps-logo" aria-hidden="true">${esc(initials)}</span>
