@@ -44,7 +44,14 @@ begin
     set requests = case when c.requests_day = current_date then c.requests + 1 else 1 end,
         requests_day = current_date
   returning requests into used;
-  if used > 10 then return; end if;
+  -- Past 10 checks a day the listing is not checked again: fail closed, an admin reviews it instead.
+  if used > 10 then
+    perform set_config('bst.ai_moderation', 'on', true);
+    update public.listings set moderation_status = 'pending'
+     where id = p_listing_id and moderation_status = 'approved';
+    perform set_config('bst.ai_moderation', 'off', true);
+    return;
+  end if;
 
   select decrypted_secret into fn_url from vault.decrypted_secrets where name = 'PROJECT_URL' limit 1;
   select decrypted_secret into fn_secret from vault.decrypted_secrets where name = 'PUSH_FUNCTION_SECRET' limit 1;
@@ -58,12 +65,28 @@ begin
 end;
 $$;
 
+-- Owner decision 2026-11-30: Pro accounts (paid or offered, still running) are not AI-checked.
+create or replace function public.seller_is_pro(p_seller uuid)
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (
+    select 1 from public.profiles p
+     where p.id = p_seller
+       and coalesce(p.subscription_status, '') = 'active'
+       and (p.subscription_current_period_end is null or p.subscription_current_period_end > now()));
+$$;
+revoke all on function public.seller_is_pro(uuid) from public, anon, authenticated;
+
 -- New listing, new photos, or new title/description: check again. Listings
 -- already waiting for review are left alone (an admin will look anyway).
 create or replace function public.request_listing_ai_check()
 returns trigger language plpgsql security definer set search_path = public as $$
 begin
-  if new.seller_id is not null and coalesce(new.moderation_status, 'approved') = 'approved' and (tg_op = 'INSERT'
+  -- Owner decision 2026-11-30: these categories are not AI-checked for free accounts either.
+  if new.category in ('voit', 'job', 'serv', 'immo', 'locvoit', 'food', 'dining', 'tourism', 'transport',
+                      'meub', 'menag', 'mode', 'beauty') then
+    return new;
+  end if;
+  if new.seller_id is not null and not public.seller_is_pro(new.seller_id) and coalesce(new.moderation_status, 'approved') = 'approved' and (tg_op = 'INSERT'
       or new.photos is distinct from old.photos or new.thumb_photos is distinct from old.thumb_photos
       or new.title is distinct from old.title or new.description is distinct from old.description) then
     perform public.queue_listing_ai_check(new.id);

@@ -2,7 +2,8 @@
 import { photoLinks, readVerdict } from "./index.ts";
 const assert = (ok: boolean, what: string) => { if (!ok) { console.error("FAIL: " + what); Deno.exit(1); } };
 const base = "https://x.supabase.co", own = base + "/storage/v1/object/public/listing-photos/u/";
-assert(JSON.stringify(photoLinks([own + "a.jpg", own + "b.jpg"], [own + "a-thumb.webp", ""], base)) === JSON.stringify([own + "a-thumb.webp", own + "b.jpg"]), "thumb first, photo when the thumb is empty");
+assert(JSON.stringify(photoLinks([own + "a.jpg", own + "b.jpg"], [own + "a-thumb.webp", ""], base)) === JSON.stringify([own + "a.jpg", own + "b.jpg"]), "full photo first (the thumbnail is made by the seller's phone)");
+assert(JSON.stringify(photoLinks(["", own + "b.jpg"], [own + "a-thumb.webp", ""], base)) === JSON.stringify([own + "a-thumb.webp", own + "b.jpg"]), "thumbnail only when the full photo is missing");
 assert(photoLinks(["https://evil.example/x.jpg"], [], base).length === 0, "foreign links are never sent");
 assert(photoLinks(Array(12).fill(own + "p.jpg"), [], base).length === 8, "at most 8 photos");
 assert(readVerdict('{"flagged": false, "reason": ""}')?.flagged === false, "safe answer");

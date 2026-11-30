@@ -71,8 +71,9 @@ export function photoLinks(photos: unknown, thumbs: unknown, base: string): stri
   const small = Array.isArray(thumbs) ? thumbs : [];
   const out: string[] = [];
   for (let i = 0; i < full.length && out.length < 8; i++) {
-    // The small card picture is enough to recognise a weapon and costs far less than the full photo.
-    const pick = [small[i], full[i]].find((u) => typeof u === "string" && u.startsWith(own));
+    // The full photo is what buyers open; the small card picture is made by the seller's phone and
+    // could differ, so it is only a fallback when the full photo is missing.
+    const pick = [full[i], small[i]].find((u) => typeof u === "string" && u.startsWith(own));
     if (pick) out.push(pick as string);
   }
   return out;
