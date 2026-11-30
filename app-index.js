@@ -3806,6 +3806,15 @@ function scrollChatToBottom(id){
 
 const pendingMessageInputs = new WeakSet();
 
+// Shows the message in the chat at once, greyed "Sending…", while the server confirms it.
+function showPendingBubble(log, text){
+  if(!log) return null;
+  log.querySelector(".msgr-log-empty")?.remove();
+  log.insertAdjacentHTML("beforeend", `<div class="bubble me" style="opacity:.6"><small>${state.lang==="fr" ? "Envoi…" : "Sending…"}</small>${esc(text)}</div>`);
+  log.scrollTop = log.scrollHeight;
+  return log.lastElementChild;
+}
+
 // Store apps only: once the 5 free messages for a listing are used, offer a rewarded video (+3 messages).
 // Returns true when the server confirmed the reward; otherwise it has already told the user why.
 async function earnMessagesWithVideo(listingId){
@@ -3864,7 +3873,9 @@ async function sendListingMessage(id, e){
   // On envoie le message en base ; la réponse arrivera via le realtime,
   // pas via le faux "vendeur" simulé.
   if(state.user.provider === "supabase"){
+    const pending = showPendingBubble(document.getElementById(`chatLog-${id}`), text);
     const sent = await sendConfirmedMessage(input, { listingId: id, recipientId: l.sellerId !== state.user.id ? l.sellerId : null, body: text, senderName: state.user.name });
+    pending?.remove();
     if(!sent) return false;
     const rt = threadFor(id);
     rt.real = true;
@@ -4235,8 +4246,10 @@ async function sendInboxMessage(e){
   const text = input.value.trim();
   if(!text) return false;
   if(conv.real || state.user?.provider === "supabase"){
+    const pending = showPendingBubble(document.getElementById("msgrLog"), text);
     const sent = await sendConfirmedMessage(input, { listingId: conv.listingId, recipientId: conv.otherId, body: text, senderName: state.user?.name }, () => activeConvKey === conv.key);
-    if(!sent) return false;
+    pending?.remove();
+    if(!sent){ if(activeConvKey === conv.key) renderInboxLog(conv); return false; }
     if(activeConvKey !== conv.key && (inboxDrafts.get(conv.key) || "").trim() === text) inboxDrafts.delete(conv.key);
     conv.messages.push(sent);
     conv.preview = text;

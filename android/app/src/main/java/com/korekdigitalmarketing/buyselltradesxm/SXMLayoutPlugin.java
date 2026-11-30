@@ -46,6 +46,13 @@ public class SXMLayoutPlugin extends Plugin {
             call.resolve();
         });
     }
+    @PluginMethod public void messageCount(PluginCall call) {
+        int count = call.getInt("count", 0);
+        getActivity().runOnUiThread(() -> {
+            ((MainActivity)getActivity()).setMessageCount(count);
+            call.resolve();
+        });
+    }
     @PluginMethod public void nativePageAd(PluginCall call) {
         boolean allowed = call.getBoolean("allowed", false);
         boolean compact = call.getBoolean("compact", false);

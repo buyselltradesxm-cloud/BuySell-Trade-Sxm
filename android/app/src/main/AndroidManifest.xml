@@ -63,6 +63,8 @@
         <!-- Firebase notifications: small white bell in the status bar, brand colour. -->
         <meta-data android:name="com.google.firebase.messaging.default_notification_icon" android:resource="@drawable/ic_stat_notify" />
         <meta-data android:name="com.google.firebase.messaging.default_notification_color" android:resource="@color/notification_accent" />
+        <!-- Notifications without their own channel use the high-importance "messages" channel (created in MainActivity). -->
+        <meta-data android:name="com.google.firebase.messaging.default_notification_channel_id" android:value="messages" />
     </application>
 
     <!-- Permissions -->

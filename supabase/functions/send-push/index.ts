@@ -183,10 +183,18 @@ async function deleteSubscription(endpoint: string) {
 
 // ---------- Apple Push Notification service ----------
 // Apple asks for the provider token to be reused for 20 to 60 minutes.
+// The function sleeps between messages, so a memory cache alone made a new token on every wake-up and
+// Apple answered 429 TooManyProviderTokenUpdates. The issue time is rounded down to a 30-minute slot, so
+// every instance signs the same iat within a slot; parallel sends in one instance share one signing.
 let apnsJwt: { token: string; at: number } | null = null;
-async function apnsProviderToken(): Promise<string> {
-  const now = Math.floor(Date.now() / 1000);
-  if (apnsJwt && now - apnsJwt.at < 40 * 60) return apnsJwt.token;
+let apnsSigning: Promise<string> | null = null;
+function apnsProviderToken(): Promise<string> {
+  const slot = Math.floor(Date.now() / 1000 / 1800) * 1800;
+  if (apnsJwt && apnsJwt.at === slot) return Promise.resolve(apnsJwt.token);
+  if (!apnsSigning) apnsSigning = signApnsToken(slot).finally(() => { apnsSigning = null; });
+  return apnsSigning;
+}
+async function signApnsToken(now: number): Promise<string> {
   const pem = APNS_PRIVATE_KEY.replace(/\\n/g, "\n");
   const b64 = pem.replace(/-----[^-]+-----/g, "").replace(/\s+/g, "");
   const der = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
@@ -258,7 +266,9 @@ async function sendFcm(account: FcmAccount, token: string, message: ApnsMessage)
         token,
         notification: { title: message.title, body: message.body },
         data: { url: message.url },
-        android: { priority: "HIGH", ttl: "86400s", notification: { tag: message.tag, sound: "default" } },
+        // "messages" = high-importance channel made by the app: pops up on screen, sound, lock screen.
+        android: { priority: "HIGH", ttl: "86400s", notification: { tag: message.tag, sound: "default", channel_id: "messages",
+          notification_priority: "PRIORITY_MAX", visibility: "PUBLIC", default_vibrate_timings: true } },
       },
     }),
   });
@@ -326,10 +336,16 @@ Deno.serve(async (req) => {
   catch (e) { return json({ error: String(e) }, 502); }
 
   let sent = 0, pruned = 0, failed = 0, skipped = 0;
+  // One line per call (counts by phone type, no ids) so a missing notification can be traced in the logs.
+  const kinds: Record<string, number> = {};
+  for (const s of subs) {
+    const kind = s.endpoint.startsWith(APNS_PREFIX) ? "ios" : s.endpoint.startsWith(FCM_PREFIX) ? "android" : "web";
+    kinds[kind] = (kinds[kind] || 0) + 1;
+  }
   await Promise.all(subs.map(async (s) => {
     try {
       if (s.endpoint.startsWith(APNS_PREFIX)) {
-        if (!APNS_READY) { skipped++; return; }
+        if (!APNS_READY) { skipped++; console.warn("[send-push] ios skipped: APNS_* secrets missing"); return; }
         const outcome = await sendApns(s.endpoint.slice(APNS_PREFIX.length), content);
         if (outcome === "sent") sent++;
         else if (outcome === "gone") { await deleteSubscription(s.endpoint); pruned++; }
@@ -337,7 +353,7 @@ Deno.serve(async (req) => {
         return;
       }
       if (s.endpoint.startsWith(FCM_PREFIX)) {
-        if (!FCM_ACCOUNT) { skipped++; return; }
+        if (!FCM_ACCOUNT) { skipped++; console.warn("[send-push] android skipped: FCM_SERVICE_ACCOUNT_JSON missing or invalid"); return; }
         const outcome = await sendFcm(FCM_ACCOUNT, s.endpoint.slice(FCM_PREFIX.length), content);
         if (outcome === "sent") sent++;
         else if (outcome === "gone") { await deleteSubscription(s.endpoint); pruned++; }
@@ -351,7 +367,7 @@ Deno.serve(async (req) => {
           "content-encoding": "aes128gcm",
           "content-type": "application/octet-stream",
           "ttl": "86400",
-          "urgency": "normal",
+          "urgency": "high",
           authorization: await vapidAuthHeader(s.endpoint),
         },
         body: cipher,
@@ -365,5 +381,6 @@ Deno.serve(async (req) => {
     }
   }));
 
+  console.log("[send-push] devices", JSON.stringify(kinds), "sent", sent, "failed", failed, "skipped", skipped, "pruned", pruned);
   return json({ ok: true, subscriptions: subs.length, sent, pruned, failed, skipped });
 });

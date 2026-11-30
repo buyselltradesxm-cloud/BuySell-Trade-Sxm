@@ -506,6 +506,7 @@ struct SXMThreadView: View {
     @State private var messages: [SXMMessage] = []
     @State private var loading = false
     @State private var sending = false
+    @State private var pendingBody = ""
     @State private var hasMore = false
     @State private var uncertain = false
     @State private var error = ""
@@ -559,8 +560,16 @@ struct SXMThreadView: View {
                             Text(message.createdAt.replacingOccurrences(of: "T", with: " ").prefix(16)).font(.caption2).foregroundColor(.secondary)
                         }.frame(maxWidth: .infinity, alignment: message.senderId == model.session?.userId ? .trailing : .leading).id(message.id)
                     }
-                    if loading { ProgressView() }
+                    if !pendingBody.isEmpty {
+                        VStack(alignment: .trailing, spacing: 4) {
+                            Text(model.text("Envoi…", "Sending…")).font(.caption).foregroundColor(.secondary)
+                            Text(pendingBody)
+                        }.frame(maxWidth: .infinity, alignment: .trailing).opacity(0.6).id("pending")
+                    }
+                    // Only the first load shows a spinner; the background checks stay silent.
+                    if loading && messages.isEmpty { ProgressView() }
                 }
+                .onChange(of: pendingBody) { text in if !text.isEmpty { reader.scrollTo("pending", anchor: .bottom) } }
                 .onChange(of: messages.last?.id) { id in if let id = id { reader.scrollTo(id, anchor: .bottom) } }
                 .refreshable { await load(manual: true) }
             }
@@ -569,7 +578,7 @@ struct SXMThreadView: View {
                     if !loading && !messages.contains(where: { $0.senderId == model.session?.userId }) {
                         suggestions
                     }
-                    TextField(model.text("Votre message", "Your message"), text: draft).textFieldStyle(.roundedBorder).disabled(sending)
+                    TextField(model.text("Votre message", "Your message"), text: draft).textFieldStyle(.roundedBorder)
                     HStack {
                         if uncertain { Button(model.text("Actualiser", "Refresh")) { Task { await load(manual: true) } }.disabled(loading || sending) }
                         Spacer()
@@ -632,16 +641,19 @@ struct SXMThreadView: View {
         let body = draft.wrappedValue.trimmingCharacters(in: .whitespacesAndNewlines)
         guard body.count <= 4000 else { error = model.text("Maximum 4 000 caractères.", "Maximum 4,000 characters."); return }
         sending = true
-        defer { sending = false }
+        pendingBody = body
+        draft.wrappedValue = ""
+        defer { sending = false; pendingBody = "" }
         do {
             var payload = thread.payload; payload["body"] = body
             let message: SXMMessage = try await model.request("send", payload)
             if !messages.contains(where: { $0.id == message.id }) { messages.append(message) }
-            if draft.wrappedValue.trimmingCharacters(in: .whitespacesAndNewlines) == body { draft.wrappedValue = "" }
             error = ""
             canWatchVideo = false
         } catch {
             self.error = error.localizedDescription
+            // Give the text back so nothing typed is lost.
+            if draft.wrappedValue.isEmpty { draft.wrappedValue = body }
             let code = (error as? SXMWorkflowError)?.code ?? ""
             uncertain = code == "UNCERTAIN_WRITE"
             canWatchVideo = code == "MESSAGE_LIMIT"

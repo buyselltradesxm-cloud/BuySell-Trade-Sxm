@@ -410,13 +410,29 @@
         : Promise.resolve()
     };
   }
+  // Android tab bar: red unread number on Messages (older builds have no messageCount: ignored).
+  function startAndroidBadge() {
+    if (!isAndroid() || !(window.Capacitor.isPluginAvailable && Capacitor.isPluginAvailable("SXMLayout"))) return;
+    const layout = Capacitor.Plugins.SXMLayout;
+    const el = document.getElementById("msgCount");
+    if (!el || !layout.messageCount) return;
+    let sent = -1;
+    const send = () => {
+      const count = el.hidden ? 0 : (parseInt(el.textContent, 10) || 0);
+      if (count === sent) return;
+      sent = count;
+      layout.messageCount({ count }).catch(() => {});
+    };
+    new MutationObserver(send).observe(el, { attributes: true, attributeFilter: ["hidden"], childList: true, characterData: true, subtree: true });
+    send();
+  }
   function startPush() {
     if (shell().push) window.Push = nativePush();
     else if (isAndroid() && window.Capacitor.isPluginAvailable && Capacitor.isPluginAvailable("PushNotifications")) window.Push = androidPush();
   }
 
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => { startShell(); startPush(); });
-  else { startShell(); startPush(); }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => { startShell(); startPush(); startAndroidBadge(); });
+  else { startShell(); startPush(); startAndroidBadge(); }
 
   window.SXM = { isIOS, isAndroid, isStore, shell, plugin, ids, buy, refreshPrices, sync, message, openWorkflow,
     restore: () => sync(true),

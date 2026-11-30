@@ -787,7 +787,13 @@ final class SXMBrowseScreen extends ScrollView {
             if (row != null && !row.optString("title").isEmpty()) listings.add(row);
         }
     }
+    private long lastRefreshAt = 0;
+    /** Reload the feed when coming back to Home or to the app, at most every 20 s, so new posts show without the ↻ button. */
+    void refreshIfStale() {
+        if (android.os.SystemClock.elapsedRealtime() - lastRefreshAt > 20000) refresh();
+    }
     private void refresh() {
+        lastRefreshAt = android.os.SystemClock.elapsedRealtime();
         status.setText(french ? "Chargement des annonces…" : "Loading listings…");
         // shortcut: the word list is not kept offline, so offline search is untranslated; cache it like the feed if that matters.
         if (TRANSLATIONS.isEmpty()) io.execute(() -> {

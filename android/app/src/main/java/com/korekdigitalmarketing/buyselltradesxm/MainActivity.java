@@ -44,6 +44,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(SXMSharePlugin.class);
         registerPlugin(SXMLayoutPlugin.class);
         super.onCreate(savedInstanceState);
+        createMessageChannel();
         french = getSharedPreferences("sxm.browse", 0).getBoolean("french", false);
         web = getBridge().getWebView();
         installShell();
@@ -197,6 +198,7 @@ public class MainActivity extends BridgeActivity {
         boolean nativeBrowse = tab.equals("browse") || tab.equals("saved");
         browse.setVisibility(nativeBrowse ? View.VISIBLE : View.GONE);
         browse.refreshSponsorVisibility();
+        if (nativeBrowse) browse.refreshIfStale();
         syncWebBanner(nativeBrowse);
         if (nativeBrowse) {
             browse.showSaved(tab.equals("saved"));
@@ -239,9 +241,20 @@ public class MainActivity extends BridgeActivity {
         });
     }
 
+    /** "Messages" channel at high importance: new-message notifications pop up on screen with sound, also on the lock screen. */
+    private void createMessageChannel() {
+        if (android.os.Build.VERSION.SDK_INT < 26) return;
+        android.app.NotificationChannel channel = new android.app.NotificationChannel("messages",
+            "Messages", android.app.NotificationManager.IMPORTANCE_HIGH);
+        channel.setDescription("New messages from buyers and sellers");
+        channel.enableVibration(true);
+        channel.setLockscreenVisibility(android.app.Notification.VISIBILITY_PUBLIC);
+        getSystemService(android.app.NotificationManager.class).createNotificationChannel(channel);
+    }
+
     @Override public void onResume() {
         super.onResume();
-        if (browse != null) browse.resumeAd();
+        if (browse != null) { browse.resumeAd(); if (browse.getVisibility() == View.VISIBLE) browse.refreshIfStale(); }
     }
 
     @Override public void onPause() {
@@ -270,6 +283,13 @@ public class MainActivity extends BridgeActivity {
             });
     }
 
+    private int messageCount = 0;
+    /** Unread messages, sent by the page; shown as a red number on the Messages tab. */
+    void setMessageCount(int count) {
+        if (count == messageCount) return;
+        messageCount = Math.max(0, count);
+        renderBar();
+    }
     private void renderBar() {
         if (bar == null) return;
         bar.removeAllViews();
@@ -293,7 +313,30 @@ public class MainActivity extends BridgeActivity {
             item.setContentDescription(labels[i]);
             item.setTextColor(selected.equals(tab) ? SEA : INK);
             item.setOnClickListener(v -> select(tab));
-            bar.addView(item, new LinearLayout.LayoutParams(0, -1, 1));
+            if (!tab.equals("messages") || messageCount == 0) {
+                bar.addView(item, new LinearLayout.LayoutParams(0, -1, 1));
+                continue;
+            }
+            FrameLayout cell = new FrameLayout(this);
+            cell.addView(item, new FrameLayout.LayoutParams(-1, -1));
+            TextView badge = new TextView(this);
+            badge.setText(messageCount > 99 ? "99+" : String.valueOf(messageCount));
+            badge.setTextColor(Color.WHITE);
+            badge.setTextSize(11);
+            badge.setTypeface(null, android.graphics.Typeface.BOLD);
+            badge.setGravity(Gravity.CENTER);
+            badge.setMinWidth(dp(18));
+            badge.setPadding(dp(5), 0, dp(5), 0);
+            android.graphics.drawable.GradientDrawable dot = new android.graphics.drawable.GradientDrawable();
+            dot.setColor(Color.rgb(220, 38, 38));
+            dot.setCornerRadius(dp(9));
+            badge.setBackground(dot);
+            FrameLayout.LayoutParams at = new FrameLayout.LayoutParams(-2, dp(18), Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+            at.topMargin = dp(4);
+            at.leftMargin = dp(18);
+            cell.addView(badge, at);
+            item.setContentDescription(labels[i] + ", " + messageCount + (french ? " non lus" : " unread"));
+            bar.addView(cell, new LinearLayout.LayoutParams(0, -1, 1));
         }
     }
 
