@@ -158,7 +158,7 @@ final class SXMBrowseScreen extends ScrollView {
         }
         return true;
     }
-    private final ExecutorService io = Executors.newFixedThreadPool(3);
+    private final ExecutorService io = Executors.newFixedThreadPool(4);
     private final List<JSONObject> listings = new ArrayList<>();
     private final List<JSONObject> savedRows = new ArrayList<>();
     private final Set<String> saved;
@@ -194,7 +194,7 @@ final class SXMBrowseScreen extends ScrollView {
     private static final String[] AREAS_FR = {"Marigot","Concordia","Agrément","Galisbay","Hameau du Pont","Saint-James","Bellevue","Sandy Ground","Baie Nettlé","Terres Basses","Grand Case","La Savane","Cul-de-Sac","Anse Marcel","Colombier","Rambaud","Saint-Louis","Friar's Bay","Quartier d'Orléans","Oyster Pond","Baie Orientale"};
     private static final String[] AREAS_NL = {"Philipsburg","Simpson Bay","Cole Bay","Maho","Beacon Hill","Cupecoy","Mullet Bay","Lowlands","Pelican Key","Cay Bay","Cay Hill","Little Bay","Belair","Point Blanche","Guana Bay","Dawn Beach","Oyster Pond","Dutch Quarter","Middle Region","Madame Estate","Sucker Garden","Belvedere","Defiance","St. Peters","Saunders","South Reward","Ebenezer","Cul de Sac","St. John's Estate","Mary's Estate / Mary's Fancy","Sentry Hill","Pond Island","Indigo Bay","Orange Grove","Billy Folly","Point Pirouette"};
     private boolean savedOnly;
-    private int generation;
+    private volatile int generation; // read by the photo threads
     private int visibleLimit = 40;
 
     SXMBrowseScreen(Context context, Consumer<String> open, Runnable post, Runnable alerts,
@@ -1376,6 +1376,8 @@ final class SXMBrowseScreen extends ScrollView {
         Bitmap cached = PHOTOS.get(key);
         if (cached != null) { photo.setImageBitmap(cached); return; }
         if (photoURL.startsWith("https://")) io.execute(() -> {
+            // The list was redrawn or the card reused while this waited: skip, the new card asked again.
+            if (generation != currentGeneration || !photoURL.equals(photo.getTag())) return;
             Bitmap bitmap = PHOTOS.get(key); // another card may have fetched it meanwhile
             // One retry: a slow phone network often fails once, then works.
             for (int attempt = 0; bitmap == null && attempt < 2; attempt++) {
