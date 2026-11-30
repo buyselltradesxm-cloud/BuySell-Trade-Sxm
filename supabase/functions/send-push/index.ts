@@ -1,6 +1,7 @@
 // Buy Sell Trade SXM — send-push Edge Function
 //
-// POST { user_id, title, body, url?, tag? }
+// POST { user_id, title, body, url?, tag?, badge? }      badge = unread messages, shown on the app icon
+// POST { user_id, badge_only: true, badge }             only updates the iPhone app icon number (no alert)
 // Header: x-push-secret: <PUSH_FUNCTION_SECRET>   (or Authorization: Bearer <service key>)
 //
 // Looks up every push_subscriptions row for user_id, encrypts the payload per
@@ -209,7 +210,14 @@ async function signApnsToken(now: number): Promise<string> {
   return apnsJwt.token;
 }
 
-type ApnsMessage = { title: string; body: string; url: string; tag?: string };
+type ApnsMessage = { title: string; body: string; url: string; tag?: string; badge?: number; badgeOnly?: boolean };
+// The APNs body: an alert with the icon number, or only the icon number (badge-only update).
+export function apnsPayload(message: ApnsMessage): Record<string, unknown> {
+  if (message.badgeOnly) return { aps: { badge: message.badge ?? 0 } };
+  const aps: Record<string, unknown> = { alert: { title: message.title, body: message.body }, sound: "default", "thread-id": message.tag };
+  if (typeof message.badge === "number") aps.badge = message.badge;
+  return { aps, url: message.url };
+}
 async function sendApns(deviceToken: string, message: ApnsMessage): Promise<"sent" | "gone" | "failed"> {
   if (!/^[0-9a-f]{32,200}$/i.test(deviceToken)) return "gone";
   const res = await fetch(`${APNS_HOST}/3/device/${deviceToken}`, {
@@ -218,14 +226,11 @@ async function sendApns(deviceToken: string, message: ApnsMessage): Promise<"sen
       authorization: `bearer ${await apnsProviderToken()}`,
       "apns-topic": APNS_TOPIC,
       "apns-push-type": "alert",
-      "apns-priority": "10",
+      "apns-priority": message.badgeOnly ? "5" : "10",
       "apns-expiration": String(Math.floor(Date.now() / 1000) + 86400),
       "content-type": "application/json",
     },
-    body: JSON.stringify({
-      aps: { alert: { title: message.title, body: message.body }, sound: "default", "thread-id": message.tag },
-      url: message.url,
-    }),
+    body: JSON.stringify(apnsPayload(message)),
   });
   if (res.ok) return "sent";
   const reason = await res.text().catch(() => "");
@@ -268,7 +273,8 @@ async function sendFcm(account: FcmAccount, token: string, message: ApnsMessage,
       message: drawnByApp ? {
         token,
         // Data only: the app draws it with the logo. HIGH priority wakes the app to do so.
-        data: { sxm: "1", title: message.title, body: message.body, url: message.url, tag: message.tag || "sxm" },
+        data: { sxm: "1", title: message.title, body: message.body, url: message.url, tag: message.tag || "sxm",
+          ...(typeof message.badge === "number" ? { badge: String(message.badge) } : {}) },
         android: { priority: "HIGH", ttl: "86400s" },
       } : {
         token,
@@ -277,7 +283,9 @@ async function sendFcm(account: FcmAccount, token: string, message: ApnsMessage,
         // "messages" = high-importance channel made by the app: pops up on screen with sound. The text is only
         // "new message from ...", never the message itself, so it may show on a locked screen.
         android: { priority: "HIGH", ttl: "86400s", notification: { tag: message.tag, sound: "default", channel_id: "messages",
-          notification_priority: "PRIORITY_MAX", visibility: "PUBLIC", default_vibrate_timings: true } },
+          notification_priority: "PRIORITY_MAX", visibility: "PUBLIC", default_vibrate_timings: true,
+          // Number on the app icon, on Android launchers that show one.
+          ...(typeof message.badge === "number" && message.badge > 0 ? { notification_count: message.badge } : {}) } },
       },
     }),
   });
@@ -309,7 +317,7 @@ async function timingSafeEqual(a: string, b: string): Promise<boolean> {
   return diff === 0;
 }
 
-Deno.serve(async (req) => {
+if (import.meta.main) Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ error: "POST only" }, 405);
   if (Number(req.headers.get("content-length") || 0) > 8192) return json({ error: "payload too large" }, 413);
 
@@ -328,7 +336,7 @@ Deno.serve(async (req) => {
 
   const raw = await req.text().catch(() => "");
   if (new TextEncoder().encode(raw).byteLength > 8192) return json({ error: "payload too large" }, 413);
-  let payload: { user_id?: string; title?: string; body?: string; url?: string; tag?: string };
+  let payload: { user_id?: string; title?: string; body?: string; url?: string; tag?: string; badge?: unknown; badge_only?: unknown };
   try { payload = JSON.parse(raw); } catch { return json({ error: "bad json" }, 400); }
   if (!payload.user_id) return json({ error: "user_id required" }, 400);
 
@@ -337,6 +345,8 @@ Deno.serve(async (req) => {
     body: payload.body || "",
     url: payload.url || "/marketplace.html",
     tag: payload.tag || undefined,
+    badge: Number.isInteger(payload.badge) && (payload.badge as number) >= 0 ? Math.min(payload.badge as number, 9999) : undefined,
+    badgeOnly: payload.badge_only === true,
   };
   const message = enc.encode(JSON.stringify(content));
 
@@ -353,6 +363,8 @@ Deno.serve(async (req) => {
   }
   await Promise.all(subs.map(async (s) => {
     try {
+      // A badge-only update is for the iPhone icon; Android clears its dot with the notification.
+      if (content.badgeOnly && !s.endpoint.startsWith(APNS_PREFIX)) { skipped++; return; }
       if (s.endpoint.startsWith(APNS_PREFIX)) {
         if (!APNS_READY) { skipped++; console.warn("[send-push] ios skipped: APNS_* secrets missing"); return; }
         const outcome = await sendApns(s.endpoint.slice(APNS_PREFIX.length), content);
