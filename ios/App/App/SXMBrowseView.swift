@@ -381,7 +381,7 @@ enum SXMCategories {
         ("beauty", "Beauté", "Beauty", "sparkles"),
         ("scoot", "Motos & scooters", "Motorcycles & scooters", "bicycle"),
         ("locvoit", "Locations de voitures", "Car rentals", "key"),
-        ("menag", "Électroménager", "Appliances", "washer"),
+        ("menag", "Électroménager", "Household equipment", "washer"),
         ("dining", "Restaurants, bars & sorties", "Restaurants, bars & nightlife", "fork.knife"),
         ("tourism", "Excursions & activités", "Tours & activities", "binoculars"),
         ("transport", "Taxis & transferts", "Taxis & transfers", "bus"),

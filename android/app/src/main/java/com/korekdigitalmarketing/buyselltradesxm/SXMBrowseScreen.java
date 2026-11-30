@@ -547,7 +547,7 @@ final class SXMBrowseScreen extends ScrollView {
             "Billetterie", "Matériel pro", "Bons plans", "Autres"};
         String[] en = {"All", "Vehicles", "Property", "Electronics", "Home & furniture",
             "Fashion", "Jobs", "Services", "Pets", "Boats", "Gaming", "Beauty",
-            "Motorcycles", "Car rentals", "Appliances", "Restaurants", "Tours",
+            "Motorcycles", "Car rentals", "Household equipment", "Restaurants", "Tours",
             "Taxis & transfers", "Food & drinks", "Leisure", "Tickets", "Business gear",
             "Deals", "Other"};
         new android.app.AlertDialog.Builder(getContext())
@@ -991,6 +991,7 @@ final class SXMBrowseScreen extends ScrollView {
             case "rental-minivan": return french ? "Monospace 7+" : "Minivan 7+";
             case "rental-van": return french ? "Minibus" : "Passenger van";
             case "rental-luxury": return french ? "Luxe" : "Luxury";
+            case "rental-vip": return french ? "VIP avec chauffeur" : "VIP with driver";
             case "rental-pickup": return "Pick-up";
             case "rental-scooter": return french ? "Scooter / moto" : "Scooter / motorbike";
             default: return null;

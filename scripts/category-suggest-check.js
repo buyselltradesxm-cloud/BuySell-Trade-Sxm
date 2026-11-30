@@ -8,6 +8,9 @@ const cases = [
   ["VTT 26 pouces freins à disque", "scoot", /bicycle-sale/],
   ["iPhone 13 128 Go comme neuf", "elec", /phones/],
   ["Chiots berger allemand vaccinés", "pets", /dogs/],
+  ["Carrosserie et peinture après accident", "voit", /auto-body-repair/],
+  ["Chevrolet Tahoe VIP avec chauffeur, transfert aéroport", "locvoit", /rental-vip/],
+  ["Tour de l'île en taxi, 3 heures", "transport", /island-tour/],
   ["Canapé d'angle gris", "meub", /sofas-armchairs/],
   ["Frigo Samsung 300 litres", "menag", /fridges-freezers/],
 ];

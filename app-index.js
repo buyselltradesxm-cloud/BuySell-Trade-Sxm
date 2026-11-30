@@ -13,7 +13,7 @@ const CATS = [
   {id:"immo", fr:"Immobilier",              en:"Property"},
   {id:"elec", fr:"Électronique",            en:"Electronics"},
   {id:"meub", fr:"Maison & meubles",        en:"Home & furniture"},
-  {id:"menag",fr:"Électroménager",          en:"Appliances"},
+  {id:"menag",fr:"Électroménager",          en:"Household equipment"},
   {id:"mode", fr:"Mode",                    en:"Fashion"},
   {id:"job",  fr:"Emploi",                  en:"Jobs"},
   {id:"serv", fr:"Services",                en:"Services"},
@@ -66,6 +66,7 @@ const SUBCATS = {
       {id:"taxi-driver",fr:"Taxis & chauffeurs privés",en:"Taxis & private drivers"},
       {id:"airport-transfer",fr:"Transferts aéroport",en:"Airport transfers"},
       {id:"port-transfer",fr:"Transferts port & croisières",en:"Port & cruise transfers"},
+      {id:"island-tour",fr:"Tour de l'île",en:"Island tour"},
       {id:"group-shuttle",fr:"Navettes & transport de groupes",en:"Shuttles & group transport"},
         {id:"delivery-courier", fr:"Livraison & coursier", en:"Delivery & courier"},
         {id:"transport-other", fr:"Autre transport", en:"Other transport"}
@@ -125,6 +126,7 @@ const SUBCATS = {
       {id:"rental-minivan", fr:"Monospaces (7 places et plus)", en:"Minivans (7+ seats)"},
       {id:"rental-van", fr:"Minibus et vans passagers", en:"Passenger vans"},
       {id:"rental-luxury", fr:"Voitures de luxe", en:"Luxury cars"},
+      {id:"rental-vip", fr:"Service VIP avec chauffeur", en:"VIP service with driver"},
         {id:"rental-pickup", fr:"Pick-up", en:"Pickup trucks"},
         {id:"rental-scooter", fr:"Scooters & motos", en:"Scooters & motorbikes"},
         {id:"rental-other", fr:"Autre location", en:"Other rental"}
@@ -150,6 +152,7 @@ const SUBCATS = {
       ]},
       {fr:"Services", en:"Services", items:[
         {id:"mechanic", fr:"Réparation mécanique", en:"Mechanical repair"},
+        {id:"auto-body-repair", fr:"Carrosserie", en:"Auto body repair"},
         {id:"car-installations", fr:"Installation audio, éclairage & accessoires", en:"Car audio, lights & accessories fitting"},
         {id:"car-wash", fr:"Lavage & detailing", en:"Car wash & detailing"},
         {id:"vehicle-import", fr:"Import / export de véhicules", en:"Vehicle import & export"},
@@ -215,17 +218,17 @@ const SUBCATS = {
   },
   menag:{
     fr:"Électroménager",
-    en:"Appliances",
+    en:"Household equipment",
     groups:[
-      {fr:"Gros électroménager", en:"Large appliances", items:[
+      {fr:"Gros électroménager", en:"Large household equipment", items:[
         {id:"fridges-freezers", fr:"Frigos & congélateurs", en:"Fridges & freezers"},
         {id:"washers-dryers", fr:"Lave-linge & sèche-linge", en:"Washers & dryers"},
         {id:"cookers-ovens", fr:"Cuisinières & fours", en:"Cookers & ovens"},
         {id:"air-conditioning", fr:"Climatiseurs & ventilateurs", en:"Air conditioners & fans"}
       ]},
-      {fr:"Petit électroménager", en:"Small appliances", items:[
-        {id:"small-kitchen-appliances", fr:"Petit électroménager cuisine", en:"Small kitchen appliances"},
-        {id:"appliances-other", fr:"Autre électroménager", en:"Other appliances"}
+      {fr:"Petit électroménager", en:"Small household equipment", items:[
+        {id:"small-kitchen-appliances", fr:"Petit électroménager cuisine", en:"Small kitchen equipment"},
+        {id:"appliances-other", fr:"Autre électroménager", en:"Other household equipment"}
       ]}
     ]
   },
@@ -422,7 +425,6 @@ const SUBCATS = {
       ]},
       {fr:"Auto & bâtiment", en:"Auto and construction", items:[
         {id:"mechanic-service", fr:"Mécanicien", en:"Mechanic"},
-        {id:"auto-body-repair", fr:"Carrosserie automobile", en:"Auto body repair"},
         {id:"construction-service", fr:"Construction", en:"Construction"},
         {id:"moving-service", fr:"Déménagement", en:"Moving"}
       ]},
@@ -454,7 +456,7 @@ const SERVICE_SUBCATS = new Set([
   "catering","pet-services","hairdresser","nails","makeup","barber",
   "loan","news","developers",
   "massage","lashes-brows","beauty-other","car-wash","boat-rental",
-  "car-installations","vehicle-import"
+  "car-installations","vehicle-import","auto-body-repair"
 ]);
 
 function postFieldProfile(cat, sub){
@@ -7096,6 +7098,9 @@ const CATEGORY_HINTS = {
   "auto-parts":"piece pieces parts part moteur engine batterie battery frein brake",
   "mechanic":"mecanicien mecanique mechanic repair reparation garage vidange",
   "car-wash":"lavage wash detailing polish",
+  "island-tour":"tour ile island visite sightseeing excursion decouverte discover plages beaches",
+  "rental-vip":"vip chauffeur driver tahoe limousine limo escalade suburban mariage wedding transfert transfer luxe luxury",
+  "auto-body-repair":"carrosserie carrossier tolerie peinture bosse bosses debosselage rayure rayures body bodywork paint dent dents scratch scratches collision",
   "bicycle-sale":"velo velos bicycle bicycles bike bikes vtt bmx ebike",
   "scooter-sale":"scooter scooters",
   "motorbike-sale":"moto motos motorbike motorbikes motorcycle motorcycles",
@@ -7596,7 +7601,7 @@ const CAT_SHORT = {
   elec:{fr:"Électro\u00ADnique",en:"Elec\u00ADtronics"}, meub:{fr:"Maison",en:"Home"}, mode:{fr:"Mode",en:"Fashion"},
   job:{fr:"Emploi",en:"Jobs"}, serv:{fr:"Services",en:"Services"}, pets:{fr:"Animaux",en:"Pets"},
   bat:{fr:"Bateaux",en:"Boats"}, gaming:{fr:"Gaming",en:"Gaming"}, beauty:{fr:"Beauté",en:"Beauty"},
-  scoot:{fr:"Motos & vélos",en:"Bikes"}, locvoit:{fr:"Location auto",en:"Car rental"}, menag:{fr:"Électro\u00ADménager",en:"Appli\u00ADances"},
+  scoot:{fr:"Motos & vélos",en:"Bikes"}, locvoit:{fr:"Location auto",en:"Car rental"}, menag:{fr:"Électro\u00ADménager",en:"House\u00ADhold"},
   dining:{fr:"Restaurants & bars",en:"Dining & bars"}, tourism:{fr:"Excursions",en:"Activities"}, transport:{fr:"Taxis",en:"Transfers"},
   food:{fr:"Alimen\u00ADtation",en:"Food"}, lois:{fr:"Loisirs",en:"Leisure"}, billet:{fr:"Billet\u00ADterie",en:"Tickets"},
   pro:{fr:"Matériel pro",en:"Pro gear"}, bonplan:{fr:"Bons plans",en:"Deals"}, autres:{fr:"Plus",en:"More"}

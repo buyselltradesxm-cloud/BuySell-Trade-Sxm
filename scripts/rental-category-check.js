@@ -14,15 +14,15 @@ const assert=require('node:assert/strict');
         const details=collectPostExtraDetails('locvoit','rental-suv','Rental description',null);
         weekly.value='';fillPostExtraFields({details});
         const tpl=studioTpl('location');
-        return {van:items('voit').find(s=>s.id==='van-sale')[lang],body:items('serv').find(s=>s.id==='auto-body-repair')[lang],
+        return {van:items('voit').find(s=>s.id==='van-sale')[lang],body:items('voit').find(s=>s.id==='auto-body-repair')[lang],
           rentals:items('locvoit').length,week:details.f.week,restored:weekly.value,
           label:document.querySelector('label[for="newExtra-week"]').textContent,
           studioSub:tpl.sub({rentalType:'rental-suv'}),
           nativeTypes:items('locvoit').every(s=>document.getElementById('newSubcat').querySelector(`option[value="${s.id}"]`))};
       },lang);
       assert.equal(result.van,lang==='en'?'Vans':'Fourgons et fourgonnettes');
-      assert.equal(result.body,lang==='en'?'Auto body repair':'Carrosserie automobile');
-      assert.equal(result.rentals,11);assert.equal(result.week,280.5);assert.equal(result.restored,'280.5');
+      assert.equal(result.body,lang==='en'?'Auto body repair':'Carrosserie');
+      assert.equal(result.rentals,12);assert.equal(result.week,280.5);assert.equal(result.restored,'280.5');
       assert.match(result.label,/7/);assert.equal(result.studioSub,'rental-suv');assert.equal(result.nativeTypes,true);
       console.log('PASS',route,lang,'vehicle/service categories, rental types, weekly rate save and edit');
     }
