@@ -162,6 +162,7 @@
       feat: !!r.is_featured,
       drop: !!r.price_dropped,
       salary: !!r.is_salary,
+      wanted: !!r.is_wanted,
       boosted: !!r.is_boosted,
       boost: r.boost_days ? {
         days: r.boost_days,
@@ -209,6 +210,7 @@
       is_featured: !!o.feat,
       price_dropped: !!o.drop,
       is_salary: !!o.salary,
+      is_wanted: !!o.wanted,
       is_boosted: !!o.boosted,
       boost_days: o.boost && o.boost.days ? o.boost.days : null,
       boost_price_eur: o.boost && o.boost.eur ? o.boost.eur : null,
