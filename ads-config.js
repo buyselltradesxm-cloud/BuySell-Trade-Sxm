@@ -179,6 +179,21 @@ window.AdsConfig = {
       cta: { en: "Explore the menu & book a table →", fr: "Voir le menu et réserver une table →" }
     },
     {
+      id: "bst-advertise",
+      placements: ["feed"],
+      feedSlot: "feed-after-9",   // only the 3rd feed box (Majesty keeps the 1st)
+      weight: 1,
+      sponsor: "Buy Sell Trade SXM",
+      url: "https://wa.me/17215841555?text=" + encodeURIComponent("Hi, I want to advertise my business on Buy Sell Trade SXM."),
+      image: "/ads/bst-advertise-en.webp",
+      alt: { en: "Advertise your business on Buy Sell Trade SXM: first month free, from $25/month",
+             fr: "Faites la pub de votre commerce sur Buy Sell Trade SXM : 1er mois offert, dès 25 $/mois" },
+      headline: { en: "Advertise your business here", fr: "Votre commerce ici" },
+      text: { en: "First month free. From $25/month, Pro members save 20%.",
+              fr: "1er mois offert. Dès 25 $/mois, -20 % pour les membres Pro." },
+      cta: { en: "Ask us on WhatsApp", fr: "Écrivez-nous sur WhatsApp" }
+    },
+    {
       id: "example-disabled",
       weight: 0,                                   // <-- set to 1 to go live
       placements: ["desktop-leaderboard", "content-1", "home-top"],
@@ -193,6 +208,48 @@ window.AdsConfig = {
       cta: { fr: "En savoir plus", en: "Learn more" }
     }
   ],
+
+  /* ---- Desktop side columns (wide screens only) -----------
+   * Both sides take turns through this list (left = one ad, right = the
+   * next one) and change every rotateSeconds. To add an ad: put a tall
+   * picture made for this box (258 wide x 620 high, e.g. 560 x 1346) in /ads/ and copy one block below. To remove an
+   * ad, delete its block. An empty list brings back the placeholder cards. */
+  rails: {
+    rotateSeconds: 8,
+    ads: [
+    {
+      id: "bst-advertise",
+      sponsor: "Buy Sell Trade SXM",
+      url: "https://wa.me/17215841555?text=" + encodeURIComponent("Hi, I want to advertise my business on Buy Sell Trade SXM."),
+      image: "/ads/bst-advertise-rail-en.webp",   // tall version made for this box (258:620); has its own text
+      alt: { en: "Advertise your business on Buy Sell Trade SXM: first month free, from $25/month",
+             fr: "Faites la pub de votre commerce sur Buy Sell Trade SXM : 1er mois offert, dès 25 $/mois" }
+    },
+    {
+      id: "majesty-car-rental",
+      sponsor: "Majesty Car Rental",
+      url: "https://wa.me/17215503417",
+      video: "/ads/majesty-experience.mp4?v=small",   // the Majesty Experience (Tahoe), plays muted
+      image: "/ads/majesty-video-poster.webp",          // shown until the video starts
+      seconds: 25,                                       // stays longer than the photos (8 s)
+      imagePosition: "80% 50%",                          // shows more of the right side (handle, letter board)
+      alt: { en: "Majesty Car Rental: the Majesty Experience, black Chevy Tahoe, 7 seats, airport transfers and VIP rides",
+             fr: "Majesty Car Rental : la Majesty Experience, Chevy Tahoe noir, 7 places, transferts aéroport et VIP" },
+      headline: { en: "The Majesty Experience", fr: "La Majesty Experience" },
+      text: { en: "Black Chevy Tahoe, 7 seats. Get a quote on WhatsApp.", fr: "Chevy Tahoe noir, 7 places. Devis sur WhatsApp." }
+    },
+    {
+      id: "triple-r",
+      sponsor: "Triple R Bar & Restaurant",
+      url: "https://triplerbarrestaurant.com/",
+      image: "/ads/triple-r-rail.webp",           // tall version made for this box (258:620); has its own text
+      alt: { en: "Triple R Bar & Restaurant, Sandy Ground: Caribbean food, craft cocktails, DJ sessions",
+             fr: "Triple R Bar & Restaurant, Sandy Ground : cuisine caribéenne, cocktails, sessions DJ" }
+    }
+    // Tchala Plus left out: its pictures are wide, the box is tall (only the middle would show).
+    // Add it back with a tall picture.
+    ]
+  },
 
   /* Paired flyers for campaigns managed in the admin panel. */
   campaignFlyers: {

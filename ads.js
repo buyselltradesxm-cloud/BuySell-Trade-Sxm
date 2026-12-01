@@ -146,6 +146,8 @@
       var reel = CFG.campaignReels && CFG.campaignReels[c.id];
       if (key === "feed" && reel && reel.onceInFeed &&
           container !== document.querySelector('[data-ad-placement="feed"]')) return false;
+      // feedSlot pins a campaign to one feed box (e.g. "feed-after-9") so it shows once, not in every box
+      if (c.feedSlot && (!container || container.getAttribute("data-ad-feed-slot") !== c.feedSlot)) return false;
       var t = todayStr();
       if (c.start && c.start > t) return false;
       if (c.end && c.end < t) return false;
@@ -647,6 +649,7 @@
       if (!b) return;
       setTimeout(function () {
         slotOrdinal = 0;
+        fillRails();
         document.querySelectorAll('[data-ad-kind="house"], [data-ad-kind="campaign"]').forEach(function (n) {
           n.removeAttribute("data-ad-state");
           n.removeAttribute("data-ad-kind");
@@ -688,6 +691,72 @@
     }).catch(function () {});
   }
 
+  // Desktop side columns (.ad-rail left/right, shown from 1500px wide).
+  // Both sides take turns through AdsConfig.rails.ads: left shows ad N, right ad N+1,
+  // so the two sides never show the same ad. No ads -> the page's placeholder cards stay.
+  var railStep = 0, railTimer = null;
+  function fillRails() {
+    var ads = ((CFG.rails && CFG.rails.ads) || []).filter(function (c) {
+      return c && safeHttpUrl(c.url) && safeImageSrc(L(c.image));
+    });
+    if (!ads.length) return;
+    var base = (CFG.rails && CFG.rails.rotateSeconds) || 8, wait = base;
+    ["left", "right"].forEach(function (side, i) {
+      var box = document.querySelector(".ad-rail." + side);
+      // hidden on phones/narrow screens: don't download side-ad pictures or videos there
+      if (!box || i >= ads.length || getComputedStyle(box).display === "none") return;
+      var c = ads[(railStep + i) % ads.length];
+      wait = Math.max(wait, c.seconds || base);
+      box.replaceChildren(railLink(c, side));
+      box.classList.add("ad-rail-filled");
+    });
+    if (ads.length > 2) {
+      clearTimeout(railTimer);
+      railTimer = setTimeout(function next() {
+        // wait while the tab is hidden or the visitor is pointing at a side ad
+        if (document.hidden || document.querySelector(".ad-rail:hover")) { railTimer = setTimeout(next, 2000); return; }
+        railStep++;
+        fillRails();
+      }, wait * 1000);
+    }
+  }
+  function railLink(c, side) {
+      var a = el("a", "ad-rail-link");
+      var href = safeHttpUrl(c.url), src = safeImageSrc(L(c.image));
+      a.href = href;
+      a.target = "_blank";
+      a.rel = "sponsored noopener nofollow";
+      a.appendChild(el("span", "ad-rail-label", lang() === "fr" ? "Pub" : "Ad"));
+      var video = safeImageSrc(c.video);
+      var reduce = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+      var img = el(video ? "video" : "img");
+      if (video) {
+        // muted autoplay is the only kind browsers allow; image = poster shown until it plays
+        img.muted = true;
+        img.loop = true;
+        img.playsInline = true;
+        img.autoplay = !reduce;
+        img.poster = src;
+        img.src = video;
+        img.setAttribute("aria-label", L(c.alt) || c.sponsor || "");
+      } else {
+        img.src = src;
+        img.alt = L(c.alt) || c.sponsor || "";
+      }
+      // same look as the page's placeholder card: picture fills the box, title + one line at the bottom
+      var frame = el("span", "ad-rail-media");
+      if (c.imagePosition) img.style.objectPosition = c.imagePosition;
+      frame.appendChild(img);
+      a.appendChild(frame);
+      var words = el("span", "ad-rail-words");
+      if (L(c.headline)) words.appendChild(el("b", "", L(c.headline)));
+      if (L(c.text)) words.appendChild(el("span", "", L(c.text)));
+      if (words.firstChild) a.appendChild(words);
+      else a.classList.add("ad-rail-plain");   // picture carries its own text: no dark fade over it
+      a.addEventListener("click", function () { track("ad_click", { slot: "rail-" + side, type: "campaign", id: c.id }); });
+      return a;
+  }
+
   // ---- boot ---------------------------------------------------
   function boot() {
     if (OFF) {
@@ -696,6 +765,7 @@
     }
     if (DIRECT_ONLY) {
       injectCSS();
+      fillRails();
       loadDbCampaigns().then(function () { scan(document, true); });
       return;
     }
@@ -717,6 +787,7 @@
     });
     if (!NATIVE_ADS && CFG.adsense && CFG.adsense.client && CFG.adsense.pageLevel) ensureAdsense();
     injectCSS();
+    fillRails();
     scan(document);
     loadDbCampaigns();
     watchContainers();
@@ -760,6 +831,24 @@
     s.id = "ads-css";
     s.textContent = [
       ".ad-managed{border:0!important;background:none!important;padding:0!important;}",
+      /* side columns: as tall as the screen below the sticky header (top:118px) */
+      /* side columns: same tall box as the page's placeholder cards, the ad fills it edge to edge */
+      ".ad-rail.ad-rail-filled{width:100%;max-width:280px;height:min(620px,calc(100vh - 136px));min-height:420px;background:#132a2e;}",
+      ".ad-rail-link{position:relative;display:block;height:100%;color:#fff;text-decoration:none;animation:ad-rail-in .5s ease;}",
+      "@keyframes ad-rail-in{from{opacity:0}to{opacity:1}}",
+      "@media(prefers-reduced-motion:reduce){.ad-rail-link{animation:none;}}",
+      ".ad-rail-media{position:absolute;inset:0;overflow:hidden;}",
+      /* picture or video covers the whole box (sides of a flyer may be cut; set imagePosition to choose what stays) */
+      ".ad-rail-media>img,.ad-rail-media>video{width:100%;height:100%;object-fit:cover;display:block;}",
+      ".ad-rail-media::after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,rgba(19,42,46,.1) 55%,rgba(19,42,46,.88));}",
+      ".ad-rail-plain .ad-rail-media::after{display:none;}",
+      
+      ".ad-rail-plain .ad-rail-label{top:6px;left:6px;}",
+      ".ad-rail-label{position:absolute;top:16px;left:16px;z-index:1;background:rgba(255,255,255,.92);color:#132a2e;border:1.5px solid rgba(19,42,46,.15);border-radius:6px;padding:3px 6px;font-size:10px;font-weight:900;}",
+      ".ad-rail-words{position:absolute;left:clamp(10px,6cqw,16px);right:clamp(10px,6cqw,16px);bottom:16px;z-index:1;display:flex;flex-direction:column;gap:4px;}",
+      ".ad-rail.ad-rail-filled{container-type:inline-size;}",
+      ".ad-rail-words b{overflow-wrap:anywhere;font-family:'Space Grotesk',sans-serif;font-size:clamp(14px,9cqw,22px);line-height:1.05;text-wrap:balance;}",
+      ".ad-rail-words span{font-size:clamp(11px,6cqw,13px);line-height:1.35;font-weight:700;}",
       '.ad-managed[data-ad-state="filled"]{margin-block:10px;}',
       /* pending: keep a (0px) box so lazy-load can observe it, but show nothing */
       '[data-ad-state="pending"]{border:0!important;background:none!important;padding:0!important;min-height:0!important;}',
