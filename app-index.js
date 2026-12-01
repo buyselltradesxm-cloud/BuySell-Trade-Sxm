@@ -6482,6 +6482,11 @@ async function startPaypalSubscription(){
   const error = document.getElementById("paymentStatusError");
   const button = document.querySelector('[data-click="startPaypalSubscription"]');
   if(error){ error.hidden = true; error.textContent = ""; }
+  // shortcut: the PayPal Starter plan still bills 24.99; delete this block once PayPal is at 9.99.
+  if(plan === "pro-starter"){
+    if(error){ error.textContent = state.lang === "fr" ? "PayPal est momentanément indisponible pour Pro Starter. Veuillez payer par carte." : "PayPal is temporarily unavailable for Pro Starter. Please pay by card."; error.hidden = false; }
+    return;
+  }
   if(!state.user || state.user.provider !== "supabase" || !window.SB || !SB.createPaypalSubscription){
     if(error){ error.textContent = state.lang === "fr" ? "Connectez-vous avec un compte vérifié avant de payer." : "Sign in with a verified account before paying."; error.hidden = false; }
     return;
