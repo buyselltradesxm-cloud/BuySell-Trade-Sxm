@@ -537,7 +537,25 @@
       rows.forEach(function (r) { L.push(r); });
       if (typeof render === "function") render();
       if (typeof buildCats === "function") buildCats();
+      SB.attachSellerBrands(rows);
       return true;
+    },
+
+    // Pro sellers' logo on their cards (seller_brands shares only name + logo of running Pro plans).
+    attachSellerBrands: async function (rows) {
+      var ids = [];
+      (rows || []).forEach(function (r) { if (r.pro && r.sellerId && ids.indexOf(r.sellerId) < 0) ids.push(r.sellerId); });
+      if (!window.db || !ids.length) return;
+      var res = await window.db.rpc("seller_brands", { p_ids: ids.slice(0, 200) });
+      if (res.error || !Array.isArray(res.data) || !res.data.length) return;
+      var brands = {};
+      res.data.forEach(function (b) { if (/^https:\/\//.test(b.business_logo || "")) brands[b.id] = b; });
+      var changed = false;
+      (rows || []).forEach(function (r) {
+        var b = brands[r.sellerId];
+        if (b) { r.sellerLogo = b.business_logo; r.businessName = b.business_name || ""; changed = true; }
+      });
+      if (changed && typeof render === "function") render();
     },
 
     /* --------- AUTHENTIFICATION --------- */

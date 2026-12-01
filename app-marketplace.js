@@ -2660,6 +2660,7 @@ function cardHTML(l, pinned, idx){
   return `
     <article class="card ${profile.photos ? "" : "no-media"} ${listingIsSold(l) ? "is-sold" : ""}" ${pinned?`style="--i:${idx}"`:""} data-click="openListing" data-click-args='${dataArgs([idParam])}' tabindex="0" data-keydown="cardKey" data-keydown-args='${dataArgs(["__EVENT__", idParam])}'>
       ${pinned?`<span class="pin" aria-hidden="true"></span>`:""}
+      ${l.sellerLogo && /^https:\/\//.test(l.sellerLogo) ? `<img class="card-seller-logo" src="${esc(l.sellerLogo)}" alt="${esc(l.businessName || "Pro")}" loading="lazy" title="${esc(l.businessName || "")}">` : ""}
       <span class="stripe ${esc(l.side)}" aria-hidden="true"></span>
       <button type="button" class="fav" aria-pressed="${isFav}"
         data-favorite-id="${esc(idParam)}"
@@ -2732,6 +2733,8 @@ function passesFilters(l){
   if(l.sellerId && isBlockedUser(l.sellerId)) return false;
   if(state.cat!=="all" && l.cat!==state.cat) return false;
   if(state.subcat && l.sub !== state.subcat) return false;
+  if(state.seller === "pro" && !l.pro) return false;
+  if(state.seller === "user" && l.pro) return false;
   if(state.q){
     if(!listingMatchesQuery(l, state.q)) return false;
   }
@@ -3021,8 +3024,9 @@ function render(){
   syncBoardNav();
 
   // main grid
+  renderSellerTabs();
   gridList = sortList(L.filter(passesFilters));
-  const filterKey = JSON.stringify([state.cat, state.subcat, state.q, state.area, state.sort, state.cur,
+  const filterKey = JSON.stringify([state.cat, state.subcat, state.seller, state.q, state.area, state.sort, state.cur,
     document.getElementById("pmin").value, document.getElementById("pmax").value]);
   if(filterKey !== gridFilterKey){
     gridFilterKey = filterKey;
@@ -3126,6 +3130,20 @@ function setCurrency(c){
   persistState();
 }
 function setSort(v){ state.sort = v; render(); }
+// "All / Individuals / Pro" with live counts for the current search (like Cyphoma's tabs).
+function renderSellerTabs(){
+  const box = document.getElementById("sellerTabs");
+  if(!box) return;
+  const kept = state.seller || "";
+  state.seller = "";
+  const base = L.filter(passesFilters);
+  state.seller = kept;
+  const pro = base.filter(l=>l.pro).length;
+  const fr = state.lang === "fr";
+  const tabs = [["", fr ? "Toutes" : "All", base.length], ["user", fr ? "Particuliers" : "Individuals", base.length - pro], ["pro", "Pro", pro]];
+  box.innerHTML = tabs.map(([v, label, n])=>`<button type="button" class="seller-tab" aria-pressed="${kept === v}" data-click="setSellerType" data-click-args='${dataArgs([v])}'>${esc(label)} <span>(${n})</span></button>`).join("");
+}
+function setSellerType(v){ state.seller = v; render(); }
 function setView(v){
   state.view = v;
   document.getElementById("v-grid").setAttribute("aria-pressed", v==="grid");
