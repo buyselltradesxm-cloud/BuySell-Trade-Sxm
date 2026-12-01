@@ -88,6 +88,8 @@ struct SXMListing: Codable, Identifiable, Equatable {
     let isPro: Bool?
     /// Optional number the seller chose to show on the listing (website "Seller phone").
     let sellerPhone: String?
+    /// "I'm looking for…" ad (website is_wanted).
+    let isWanted: Bool?
 
     enum CodingKeys: String, CodingKey {
         case id, title, description, category, subcategory, area, side, currency, photos
@@ -98,7 +100,7 @@ struct SXMListing: Codable, Identifiable, Equatable {
         case sellerName = "seller_name", vehicle
         case sellerId = "seller_id"
         case condition, delivery, negotiable
-        case isBoosted = "is_boosted", isPro = "is_pro", sellerPhone = "seller_phone"
+        case isBoosted = "is_boosted", isPro = "is_pro", sellerPhone = "seller_phone", isWanted = "is_wanted"
     }
 
     init(from decoder: Decoder) throws {
@@ -144,6 +146,7 @@ struct SXMListing: Codable, Identifiable, Equatable {
         negotiable = try? c.decode(Bool.self, forKey: .negotiable)
         isBoosted = try? c.decode(Bool.self, forKey: .isBoosted)
         isPro = try? c.decode(Bool.self, forKey: .isPro)
+        isWanted = try? c.decode(Bool.self, forKey: .isWanted)
         sellerPhone = (try? c.decode(String.self, forKey: .sellerPhone)).flatMap { $0.trimmingCharacters(in: .whitespaces).isEmpty ? nil : $0 }
     }
 
@@ -467,6 +470,8 @@ final class SXMBrowseModel: ObservableObject {
     private static let savedKey = "sxm.browse.saved"
 
     @Published var listings: [SXMListing] = []
+    /// Pro logos by seller id (seller_brands: only running Pro plans with a logo in our own storage).
+    @Published var brandLogos: [String: URL] = [:]
     @Published var saved: [SXMListing] = []
     @Published var loading = false
     @Published var offline = false
@@ -525,7 +530,7 @@ final class SXMBrowseModel: ObservableObject {
         defer { loading = false }
         var parts = URLComponents(string: "\(Self.supabaseURL)/rest/v1/listings")!
         parts.queryItems = [
-            URLQueryItem(name: "select", value: "id,title,title_fr,title_en,details,description,category,subcategory,area,side,currency,price_eur,price_usd,photos,thumb_photos,created_at,search_keywords,seller_name,seller_id,condition,delivery,negotiable,vehicle,is_boosted,is_pro,seller_phone"),
+            URLQueryItem(name: "select", value: "id,title,title_fr,title_en,details,description,category,subcategory,area,side,currency,price_eur,price_usd,photos,thumb_photos,created_at,search_keywords,seller_name,seller_id,condition,delivery,negotiable,vehicle,is_boosted,is_pro,seller_phone,is_wanted"),
             URLQueryItem(name: "seller_id", value: "not.is.null"),
             URLQueryItem(name: "or", value: "(status.is.null,status.in.(active,reserved))"),
             URLQueryItem(name: "order", value: "is_boosted.desc.nullslast,created_at.desc"),
@@ -544,10 +549,35 @@ final class SXMBrowseModel: ObservableObject {
             Self.store(saved, Self.savedKey)
             offline = false
             Self.store(rows, Self.cacheKey)
+            await loadBrandLogos(rows)
         } catch {
             // Keep showing the last feed loaded on this device.
             offline = true
         }
+    }
+
+    private func loadBrandLogos(_ rows: [SXMListing]) async {
+        var ids: [String] = []
+        for row in rows where row.isPro == true {
+            if let id = row.sellerId, !ids.contains(id) { ids.append(id) }
+        }
+        guard !ids.isEmpty, let url = URL(string: "\(Self.supabaseURL)/rest/v1/rpc/seller_brands") else { return }
+        var request = URLRequest(url: url, timeoutInterval: 15)
+        request.httpMethod = "POST"
+        request.setValue(Self.anonKey, forHTTPHeaderField: "apikey")
+        request.setValue("Bearer \(Self.anonKey)", forHTTPHeaderField: "Authorization")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try? JSONSerialization.data(withJSONObject: ["p_ids": Array(ids.prefix(200))])
+        guard let (data, _) = try? await URLSession.shared.data(for: request),
+              let list = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] else { return }
+        let own = "\(Self.supabaseURL)/storage/v1/object/public/"
+        var logos: [String: URL] = [:]
+        for item in list {
+            guard let id = item["id"] as? String, let logo = item["business_logo"] as? String,
+                  logo.hasPrefix(own), let link = URL(string: logo) else { continue }
+            logos[id] = link
+        }
+        brandLogos = logos
     }
 
     func isSaved(_ l: SXMListing) -> Bool { saved.contains { $0.id == l.id } }
@@ -690,6 +720,8 @@ struct SXMBrowseView: View {
     @State private var category: String?
     @State private var side: String?
     @State private var area: String?
+    /// "" all, "user" individuals, "pro", "wanted" (same tabs as the website).
+    @State private var kindFilter = ""
     @State private var showFilters = false
     @State private var sponsoredRevision = 0
     /// Vehicles > Dealer inventory is open (Car rentals is always a showroom).
@@ -714,7 +746,35 @@ struct SXMBrowseView: View {
             (subcategory == nil || l.subcategory == subcategory) &&
             (side == nil || l.side == side) &&
             (area.map { l.area?.localizedCaseInsensitiveCompare($0) == .orderedSame } ?? true) &&
-            (terms.isEmpty || l.matches(terms, model.searchWords))
+            (terms.isEmpty || l.matches(terms, model.searchWords)) &&
+            kindMatches(l)
+        }
+    }
+    private func kindMatches(_ l: SXMListing) -> Bool {
+        switch kindFilter {
+        case "pro": return l.isPro == true
+        case "user": return l.isPro != true
+        case "wanted": return l.isWanted == true
+        default: return true
+        }
+    }
+    private var kindChips: some View {
+        let options: [(String, String)] = [("", fr ? "Toutes" : "All"), ("user", fr ? "Particuliers" : "Individuals"),
+                                           ("pro", "Pro")]
+        return ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(options, id: \.0) { option in
+                    let picked = kindFilter == option.0
+                    Button { kindFilter = option.0 } label: {
+                        Text(option.1).font(.subheadline.weight(.bold))
+                            .padding(.horizontal, 14).padding(.vertical, 7)
+                            .foregroundColor(picked ? .white : ink)
+                            .background(Capsule().fill(picked ? sea : Color.white))
+                            .overlay(Capsule().stroke(picked ? sea : ink.opacity(0.15), lineWidth: 1.5))
+                    }
+                    .accessibilityAddTraits(picked ? .isSelected : [])
+                }
+            }.padding(.horizontal, 20)
         }
     }
     var body: some View {
@@ -737,6 +797,7 @@ struct SXMBrowseView: View {
                         subcategoryChips(picked)
                     }
                     locationPicker
+                    if !model.showingSaved { kindChips }
                     if model.offline {
                         Label(fr ? "Hors ligne : dernières annonces enregistrées" : "Offline: previously saved listings", systemImage: "wifi.slash")
                             .font(.footnote).foregroundColor(ink).padding(.horizontal, 20)
@@ -1034,7 +1095,7 @@ struct SXMListingGrid: View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: sizeCategory.isAccessibilityCategory ? 280 : 150), spacing: 14)], spacing: 24) {
             ForEach(rows) { l in
                 NavigationLink(destination: SXMListingDetail(listing: l, model: model)) {
-                    SXMListingCard(listing: l, french: model.french)
+                    SXMListingCard(listing: l, french: model.french, logo: l.sellerId.flatMap { model.brandLogos[$0] })
                 }
                 .buttonStyle(.plain)
                 .overlay(alignment: .topTrailing) {
@@ -1360,11 +1421,18 @@ enum SXMAdReport {
 struct SXMListingCard: View {
     let listing: SXMListing
     let french: Bool
+    var logo: URL? = nil
     var body: some View {
         VStack(alignment: .leading, spacing: 7) {
             Color.clear.aspectRatio(1, contentMode: .fit)
                 .overlay(SXMRemoteImage(url: listing.thumbURL, fill: true))
                 .overlay(alignment: .topLeading) { badges }
+                .overlay(alignment: .bottomLeading) {
+                    if let logo = logo {
+                        SXMRemoteImage(url: logo, fill: true).frame(width: 34, height: 34).clipShape(Circle())
+                            .overlay(Circle().stroke(Color.white, lineWidth: 2)).padding(8)
+                    }
+                }
                 .clipShape(RoundedRectangle(cornerRadius: 18))
             Text(listing.displayTitle(french: french)).font(.subheadline.weight(.semibold)).foregroundColor(ink).lineLimit(2)
             if let price = listing.priceLabel {
@@ -1385,6 +1453,7 @@ struct SXMListingCard: View {
     }
     private var badges: some View {
         HStack(spacing: 4) {
+            if listing.isWanted == true { badge(french ? "Recherche" : "Wanted", Color(red: 0.85, green: 0.47, blue: 0.02)) }
             if listing.isBoosted == true { badge(french ? "Sponsorisé" : "Sponsored", Color(red: 0.85, green: 0.47, blue: 0.02)) }
             if listing.isPro == true { badge("Pro", sea) }
         }.padding(8)
@@ -1433,7 +1502,7 @@ struct SXMSellerListings: View {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 14)], spacing: 24) {
                 ForEach(rows) { l in
                     NavigationLink(destination: SXMListingDetail(listing: l, model: model)) {
-                        SXMListingCard(listing: l, french: model.french)
+                        SXMListingCard(listing: l, french: model.french, logo: l.sellerId.flatMap { model.brandLogos[$0] })
                     }
                     .buttonStyle(.plain)
                 }

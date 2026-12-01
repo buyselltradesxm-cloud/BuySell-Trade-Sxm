@@ -158,3 +158,5 @@ html.sxm-native-tabs body{padding-bottom:0!important}
 .post-kind label:has(input:checked){border-color:#0e6f7a;background:#e8f4f5}
 .badge.wanted{background:#d97706;color:#fff}
 .seller-tabs-gap{width:8px}
+.post-kind{display:none}
+.post-wanted{display:flex;align-items:center;gap:8px;font-size:13.5px;color:#4b5f63;margin:0 0 12px;cursor:pointer}

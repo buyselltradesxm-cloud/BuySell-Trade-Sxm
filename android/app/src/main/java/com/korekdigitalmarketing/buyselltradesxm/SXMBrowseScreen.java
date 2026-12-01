@@ -48,7 +48,7 @@ final class SXMBrowseScreen extends ScrollView {
     private static final int SEA = Color.rgb(11, 110, 127), INK = Color.rgb(19, 42, 46);
     private static final int PAPER = Color.rgb(251, 247, 239);
     private static final String ENDPOINT = "https://szhaxlmronirhnntlwyb.supabase.co/rest/v1/listings" +
-        "?select=id,title,title_fr,title_en,details,description,category,subcategory,area,side,currency,price_eur,price_usd,photos,thumb_photos,created_at,search_keywords,is_boosted,is_pro,seller_name,seller_id,vehicle" +
+        "?select=id,title,title_fr,title_en,details,description,category,subcategory,area,side,currency,price_eur,price_usd,photos,thumb_photos,created_at,search_keywords,is_boosted,is_pro,is_wanted,seller_name,seller_id,vehicle" +
         // Boosted (paid or Pro-included) first, then newest: same rule as the website and iPhone.
         "&seller_id=not.is.null&or=(status.is.null,status.in.(active,reserved))&order=is_boosted.desc.nullslast,created_at.desc&limit=300";
     // Public publishable key; protected writes continue through the signed-in WebView.
@@ -190,6 +190,10 @@ final class SXMBrowseScreen extends ScrollView {
     private String category = "", side = "", area = "";
     /** Subcategory picked in the chip row (empty = the whole category). */
     private String subcategory = "";
+    /** "" all, "user" individuals, "pro", "wanted" (same tabs as the website). */
+    private String kindFilter = "";
+    /** Pro logos by seller id (seller_brands: running Pro plans, logo in our own storage). */
+    private final java.util.Map<String, String> brandLogos = new java.util.concurrent.ConcurrentHashMap<>();
     /** The website's categories and subcategories in its order and language: {"cats":[[id,name]],"subs":{cat:[[id,name]]}}. */
     private JSONObject catalog;
     private TextView locationPicker, locationEyebrow, locationAction;
@@ -525,6 +529,7 @@ final class SXMBrowseScreen extends ScrollView {
             new String[]{first, "Vehicles", "Property", "Electronics", "More ▾"},
             new String[]{quick ? "" : category, "voit", "immo", "elec", "*"});
         addSubcategoryRow();
+        if (!savedOnly) addKindRow();
         LinearLayout.LayoutParams pickerParams = new LinearLayout.LayoutParams(-1, -2);
         pickerParams.setMargins(dp(2), dp(10), dp(2), dp(4)); // room for the card shadow
         filters.addView(locationCard, pickerParams);
@@ -558,6 +563,36 @@ final class SXMBrowseScreen extends ScrollView {
                 buildFilters();
                 render();
             });
+        }
+    }
+    private void addKindRow() {
+        String[] names = french ? new String[]{"Toutes", "Particuliers", "Pro"} : new String[]{"All", "Individuals", "Pro"};
+        String[] values = {"", "user", "pro"};
+        HorizontalScrollView horizontal = new HorizontalScrollView(getContext());
+        horizontal.setHorizontalScrollBarEnabled(false);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, dp(38));
+        params.topMargin = dp(8); filters.addView(horizontal, params);
+        LinearLayout row = new LinearLayout(getContext());
+        horizontal.addView(row);
+        for (int i = 0; i < names.length; i++) {
+            final String value = values[i];
+            boolean active = kindFilter.equals(value);
+            TextView chip = label(names[i], 13, true);
+            chip.setGravity(Gravity.CENTER); chip.setSingleLine(true);
+            chip.setTextColor(active ? Color.WHITE : INK);
+            chip.setPadding(dp(14), 0, dp(14), 0);
+            chip.setBackground(outlinedShape(active ? SEA : Color.WHITE, 19, active ? SEA : Color.rgb(219, 229, 226)));
+            LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-2, -1);
+            cp.rightMargin = dp(8); row.addView(chip, cp);
+            chip.setOnClickListener(v -> { kindFilter = value; visibleLimit = 40; buildFilters(); render(); });
+        }
+    }
+    private boolean kindMatches(JSONObject l) {
+        switch (kindFilter) {
+            case "pro": return l.optBoolean("is_pro");
+            case "user": return !l.optBoolean("is_pro");
+            case "wanted": return l.optBoolean("is_wanted");
+            default: return true;
         }
     }
     /** Chips for the subcategories that have listings in the picked category, with their count. */
@@ -920,11 +955,49 @@ final class SXMBrowseScreen extends ScrollView {
                             .putString("savedRows", new JSONArray(savedRows).toString()).apply();
                         getContext().getSharedPreferences("sxm.browse", 0).edit().putString("feed", json).apply();
                         status.setText(""); render();
+                        loadBrandLogos(rows);
                     });
                 } finally { connection.disconnect(); }
             } catch (Exception error) {
                 post(() -> status.setText(french ? "Hors ligne : annonces enregistrées" : "Offline: saved listings"));
             }
+        });
+    }
+    private void loadBrandLogos(JSONArray rows) {
+        List<String> ids = new ArrayList<>();
+        for (int i = 0; i < rows.length(); i++) {
+            JSONObject row = rows.optJSONObject(i);
+            String id = row == null ? "" : row.optString("seller_id");
+            if (row != null && row.optBoolean("is_pro") && !id.isEmpty() && !ids.contains(id) && ids.size() < 200) ids.add(id);
+        }
+        if (ids.isEmpty()) return;
+        io.execute(() -> {
+            try {
+                HttpURLConnection connection = (HttpURLConnection) new URL("https://szhaxlmronirhnntlwyb.supabase.co/rest/v1/rpc/seller_brands").openConnection();
+                connection.setConnectTimeout(12000); connection.setReadTimeout(12000);
+                connection.setRequestMethod("POST"); connection.setDoOutput(true);
+                connection.setRequestProperty("apikey", PUBLIC_KEY);
+                connection.setRequestProperty("Authorization", "Bearer " + PUBLIC_KEY);
+                connection.setRequestProperty("Content-Type", "application/json");
+                try {
+                    connection.getOutputStream().write(new JSONObject().put("p_ids", new JSONArray(ids)).toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                    if (connection.getResponseCode() != 200) return;
+                    BufferedReader reader = new BufferedReader(new InputStreamReader(connection.getInputStream(), java.nio.charset.StandardCharsets.UTF_8));
+                    StringBuilder body = new StringBuilder();
+                    String line;
+                    while ((line = reader.readLine()) != null) body.append(line);
+                    JSONArray list = new JSONArray(body.toString());
+                    String own = "https://szhaxlmronirhnntlwyb.supabase.co/storage/v1/object/public/";
+                    java.util.Map<String, String> found = new java.util.HashMap<>();
+                    for (int i = 0; i < list.length(); i++) {
+                        JSONObject b = list.optJSONObject(i);
+                        String logo = b == null ? "" : b.optString("business_logo");
+                        if (logo.startsWith(own)) found.put(b.optString("id"), logo);
+                    }
+                    if (found.isEmpty()) return;
+                    post(() -> { brandLogos.clear(); brandLogos.putAll(found); render(); });
+                } finally { connection.disconnect(); }
+            } catch (Exception ignored) { /* no logos: the cards stay as they are */ }
         });
     }
     private void render() {
@@ -946,6 +1019,7 @@ final class SXMBrowseScreen extends ScrollView {
             if (!side.isEmpty() && !side.equals(l.optString("side"))) continue;
             if (!area.isEmpty() && !area.equalsIgnoreCase(l.optString("area"))) continue;
             if (terms.length > 0 && !matchesSearch(l, terms)) continue;
+            if (!savedOnly && !kindMatches(l)) continue;
             shown.add(l);
         }
         String showroom = showroomMode();
@@ -1357,8 +1431,21 @@ final class SXMBrowseScreen extends ScrollView {
         hp.setMargins(dp(6), dp(6), dp(6), dp(6));
         imageFrame.addView(heart, hp);
         LinearLayout badges = new LinearLayout(getContext());
+        if (l.optBoolean("is_wanted")) badges.addView(badge(french ? "Recherche" : "Wanted", Color.rgb(217, 119, 6)));
         if (l.optBoolean("is_boosted")) badges.addView(badge(french ? "Sponsorisé" : "Sponsored", Color.rgb(217, 119, 6)));
         if (l.optBoolean("is_pro")) badges.addView(badge("Pro", SEA));
+        String logoURL = brandLogos.get(l.optString("seller_id"));
+        if (logoURL != null) {
+            ImageView logo = new ImageView(getContext());
+            logo.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            android.graphics.drawable.GradientDrawable ring = new android.graphics.drawable.GradientDrawable();
+            ring.setShape(android.graphics.drawable.GradientDrawable.OVAL); ring.setColor(Color.WHITE);
+            logo.setBackground(ring); logo.setClipToOutline(true); logo.setPadding(dp(2), dp(2), dp(2), dp(2));
+            android.widget.FrameLayout.LayoutParams lp = new android.widget.FrameLayout.LayoutParams(dp(34), dp(34), Gravity.BOTTOM | Gravity.START);
+            lp.setMargins(dp(8), dp(8), dp(8), dp(8));
+            imageFrame.addView(logo, lp);
+            loadPhoto(logoURL, logo, currentGeneration, 1);
+        }
         if (badges.getChildCount() > 0) {
             android.widget.FrameLayout.LayoutParams bp = new android.widget.FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.START);
             bp.setMargins(dp(8), dp(8), dp(8), dp(8));
