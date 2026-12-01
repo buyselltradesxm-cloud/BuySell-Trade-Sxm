@@ -29,7 +29,7 @@ if ($key) {
 }
 
 # ---- PayPal: the same plan keeps its id, only its price changes
-$id = (Read-Host 'PayPal LIVE Client ID (press Enter to skip PayPal)').Trim()
+$id = "$(Read-Host 'PayPal LIVE Client ID (press Enter to skip PayPal)')".Trim()
 if ($id) {
   $secret = Read-Hidden 'PayPal LIVE Secret'
   $api = 'https://api-m.paypal.com'
