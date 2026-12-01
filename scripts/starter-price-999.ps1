@@ -5,7 +5,7 @@ $ErrorActionPreference = 'Stop'
 $ProjectRef = 'szhaxlmronirhnntlwyb'
 $New = '9.99'; $NewCents = 999
 
-function Read-Hidden($Prompt) { (Read-Host $Prompt -AsSecureString | ConvertFrom-SecureString -AsPlainText).Trim() }
+function Read-Hidden($Prompt) { "$(Read-Host $Prompt -MaskInput)".Trim() }  # an empty answer must give ''
 
 if ((Read-Host "Type YES to lower the LIVE Pro Starter price to $New USD/month") -ne 'YES') { Write-Host 'Cancelled. Nothing was changed.'; return }
 
