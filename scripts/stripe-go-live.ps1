@@ -27,7 +27,7 @@ $DefaultEvents = @(
 # Monthly USD amount in cents -> Supabase secret name. Keep in step with
 # ACCOUNT_PLANS in the app and account_listing_limit() in the database.
 $SecretByAmount = [ordered]@{
-  2499  = "STRIPE_PRICE_PRO_STARTER"
+  999   = "STRIPE_PRICE_PRO_STARTER"
   5900  = "STRIPE_PRICE_PRO_BUSINESS"
   9900  = "STRIPE_PRICE_PRO_PREMIUM"
   14900 = "STRIPE_PRICE_PRO_ELITE"

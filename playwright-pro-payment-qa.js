@@ -58,8 +58,8 @@ const { chromium } = require("playwright");
   for (const expected of ["Particulier", "Pro Starter", "Pro Business", "Premium", "Elite", "Unlimited"]) {
     if (!pricingText.includes(expected)) errors.push(`Pricing modal is missing ${expected}.`);
   }
-  // In French, prices read "24.99 $ / mois" (English: "$24.99 / month").
-  for (const price of ["24.99 $ / mois", "59.00 $ / mois", "99.00 $ / mois", "149.00 $ / mois", "199.00 $ / mois"]) {
+  // In French, prices read "9.99 $ / mois" (English: "$9.99 / month").
+  for (const price of ["9.99 $ / mois", "59.00 $ / mois", "99.00 $ / mois", "149.00 $ / mois", "199.00 $ / mois"]) {
     if (!pricingText.includes(price)) errors.push(`Pricing modal is missing ${price}.`);
   }
   if (!/Créer un compte est gratuit|Creating an account is free/.test(pricingText)) {

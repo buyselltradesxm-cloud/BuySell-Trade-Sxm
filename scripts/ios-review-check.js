@@ -128,7 +128,7 @@ const server = http.createServer((req, res) => {
       const renewalText = await page.locator('#paymentRenewalTerms').innerText();
       const localizedPrice = (await page.locator('#paymentPlanPrice').innerText()).replace(/\s*\/\s*month$/, '');
       assert.ok(renewalText.includes(localizedPrice), `Renewal disclosure must match the Apple localized price: ${renewalText}`);
-      assert.ok(!renewalText.includes('$24.99'), "Apple renewal disclosure must not quote the web Stripe price");
+      assert.ok(!renewalText.includes('$9.99'), "Apple renewal disclosure must not quote the web Stripe price");
       const restore = page.locator("[data-apple-restore]:visible").first();
       assert.equal(await restore.isVisible(), true);
       await page.evaluate(() => {

@@ -8,7 +8,7 @@ $ProjectRef = 'szhaxlmronirhnntlwyb'
 $Api = 'https://api-m.paypal.com'
 $WebhookUrl = "https://$ProjectRef.supabase.co/functions/v1/paypal-webhook"
 $Plans = @(
-  @{ key='PAYPAL_PLAN_PRO_STARTER'; name='Pro Starter'; price='24.99' },
+  @{ key='PAYPAL_PLAN_PRO_STARTER'; name='Pro Starter'; price='9.99' },
   @{ key='PAYPAL_PLAN_PRO_BUSINESS'; name='Pro Business'; price='59.00' },
   @{ key='PAYPAL_PLAN_PRO_PREMIUM'; name='Pro Premium'; price='99.00' },
   @{ key='PAYPAL_PLAN_PRO_ELITE'; name='Pro Elite'; price='149.00' },

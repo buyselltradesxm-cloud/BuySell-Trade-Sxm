@@ -2032,7 +2032,7 @@ function isPaidPlan(plan){
 const ACCOUNT_PLANS = {
   "pro-trial":{fr:"Essai Pro 45 jours",en:"45-day Pro trial",price:"Free",limit:20,includedBoosts:0},
   "personal-free":{fr:"Particulier",en:"Personal",price:"Gratuit",limit:5,includedBoosts:0},
-  "pro-starter":{fr:"Pro Starter",en:"Pro Starter",price:"$24.99/month",limit:10,includedBoosts:1},
+  "pro-starter":{fr:"Pro Starter",en:"Pro Starter",price:"$9.99/month",limit:10,includedBoosts:1},
   "pro-business":{fr:"Pro Business",en:"Pro Business",price:"$59.00/month",limit:30,includedBoosts:2},
   "pro-premium":{fr:"Premium",en:"Premium",price:"$99.00/month",limit:75,includedBoosts:5},
   "pro-elite":{fr:"Elite",en:"Elite",price:"$149.00/month",limit:150,includedBoosts:10},
