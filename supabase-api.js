@@ -417,6 +417,19 @@
       return bucket.getPublicUrl(path).data.publicUrl;
     },
 
+    // Business logo (optional): stored in the user's own avatars folder, so cards only ever load our own storage.
+    uploadBusinessLogo: async function (blob) {
+      if (!window.db || !blob || !isAllowedImage(blob)) return null;
+      var user = await SB.currentUser();
+      if (!user) return null;
+      var bucket = window.db.storage.from("avatars");
+      var version = typeof crypto.randomUUID === "function" ? crypto.randomUUID() : Date.now() + "-" + Math.random().toString(36).slice(2);
+      var path = user.id + "/logo-" + version + ".jpg";
+      var up = await bucket.upload(path, blob, { cacheControl: "31536000, immutable", upsert: false, contentType: blob.type || "image/jpeg" });
+      if (up.error) { console.warn("[SB] uploadBusinessLogo:", up.error.message); return null; }
+      return bucket.getPublicUrl(path).data.publicUrl;
+    },
+
     // insère une annonce pour l'utilisateur connecté ; renvoie l'objet créé ou null
     insertListing: async function (listingObj, expectedUserId) {
       if (!window.db) return null;

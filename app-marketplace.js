@@ -4706,13 +4706,49 @@ function profileEditFormHTML(user){
       ${business ? `
       <label for="pfEditBusiness">${fr ? "Nom de l'entreprise (facultatif)" : "Business name (optional)"}</label>
       <input id="pfEditBusiness" type="text" maxlength="120" autocomplete="organization" value="${esc(user.businessName || "")}">
-      <p class="pf-edit-note">${fr ? "S'il est rempli, c'est ce nom qui s'affiche sur vos annonces." : "When filled in, this is the name shown on your listings."}</p>` : ""}
+      <p class="pf-edit-note">${fr ? "S'il est rempli, c'est ce nom qui s'affiche sur vos annonces." : "When filled in, this is the name shown on your listings."}</p>
+      <label>${fr ? "Logo (facultatif)" : "Logo (optional)"}</label>
+      <div class="pf-logo-row">
+        ${user.businessLogo ? `<img class="pf-logo-preview" src="${esc(user.businessLogo)}" alt="">` : ""}
+        <button type="button" data-click="triggerBusinessLogoInput">${user.businessLogo ? (fr ? "Changer le logo" : "Change logo") : (fr ? "Ajouter un logo" : "Upload logo")}</button>
+        ${user.businessLogo ? `<button type="button" data-click="removeBusinessLogo">${fr ? "Retirer" : "Remove"}</button>` : ""}
+        <input type="file" id="businessLogoInput" accept="image/jpeg,image/png,image/webp" hidden data-change="handleBusinessLogoChange" data-change-args='${dataArgs(["__THIS__"])}'>
+      </div>
+      <p class="pf-edit-note">${fr ? "Avec un plan Pro actif, votre logo apparaît sur vos annonces." : "With an active Pro plan, your logo shows on your listings."}</p>` : ""}
       <p class="pf-edit-error" id="pfEditError" role="alert"></p>
       <div class="pf-edit-actions">
         <button type="submit" class="primary">${fr ? "Enregistrer" : "Save"}</button>
         <button type="button" data-click="toggleProfileEdit">${fr ? "Annuler" : "Cancel"}</button>
       </div>
     </form>`;
+}
+function triggerBusinessLogoInput(){ document.getElementById("businessLogoInput")?.click(); }
+async function handleBusinessLogoChange(input){
+  const file = input?.files?.[0];
+  if(input) input.value = "";
+  if(!file || !state.user || state.user.provider !== "supabase") return;
+  const fr = state.lang === "fr";
+  const userId = state.user.id;
+  showToast(fr ? "Envoi du logo…" : "Uploading logo…");
+  let blob = null;
+  try { blob = window.ImgUtils ? (await ImgUtils.compressForListing(file, { maxEdge:400, quality:0.85 })).file : file; } catch(err){}
+  const url = blob && await SB.uploadBusinessLogo(blob);
+  const row = url ? await SB.upsertProfile({ business_logo: url }).catch(()=>null) : null;
+  if(state.user?.id !== userId) return;
+  if(!row){ showToast(fr ? "Le logo n'a pas pu être enregistré. Essayez une autre image (JPG ou PNG)." : "The logo could not be saved. Try another image (JPG or PNG)."); return; }
+  state.user.businessLogo = url;
+  persistState();
+  renderProfile();
+  showToast(fr ? "Logo enregistré." : "Logo saved.");
+}
+async function removeBusinessLogo(){
+  if(!state.user || state.user.provider !== "supabase") return;
+  const fr = state.lang === "fr";
+  const row = await SB.upsertProfile({ business_logo: null }).catch(()=>null);
+  if(!row){ showToast(fr ? "Réessayez." : "Please try again."); return; }
+  state.user.businessLogo = "";
+  persistState();
+  renderProfile();
 }
 async function saveProfileEdit(e){
   e.preventDefault();
@@ -6110,7 +6146,8 @@ async function applySupabaseUser(sbUser){
     businessName: (profile && profile.business_name) || "",
     businessPhone: (profile && profile.phone) || "",
     role: (profile && profile.role) || "user",
-    avatarUrl: (profile && profile.avatar_url) || oauthAvatar || null
+    avatarUrl: (profile && profile.avatar_url) || oauthAvatar || null,
+    businessLogo: (profile && profile.business_logo) || ""
   });
   await loadBlockedUsers();
   if(revision !== authProjectionRevision) return null;
