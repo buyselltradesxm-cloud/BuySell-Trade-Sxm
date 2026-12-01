@@ -1,0 +1,15 @@
+FRANÇAIS
+Showrooms concessionnaires et location de voitures, avec les agences Pro en premier.
+Filtre par sous-catégorie sur l'accueil, nouvelles catégories plus claires.
+Messagerie redessinée : vos messages et ceux de l'autre personne en couleurs différentes.
+Gagnez 5 messages de plus en regardant une courte vidéo.
+Notifications plus claires, avec le nombre de messages non lus sur l'icône.
+Corrections de bugs et amélioration de la stabilité.
+
+ENGLISH
+Dealer and car rental showrooms, with Pro agencies first.
+Filter by subcategory on the home screen, clearer categories.
+Redesigned chat: your messages and the other person's in different colours.
+Earn 5 more messages by watching a short video.
+Clearer notifications, with the unread count on the app icon.
+Bug fixes and stability improvements.
