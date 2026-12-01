@@ -7,7 +7,7 @@ $New = '9.99'; $NewCents = 999
 
 function Read-Hidden($Prompt) { (Read-Host $Prompt -AsSecureString | ConvertFrom-SecureString -AsPlainText).Trim() }
 
-if ((Read-Host "Type YES to lower the LIVE Pro Starter price to $New USD/month") -cne 'YES') { Write-Host 'Cancelled. Nothing was changed.'; return }
+if ((Read-Host "Type YES to lower the LIVE Pro Starter price to $New USD/month") -ne 'YES') { Write-Host 'Cancelled. Nothing was changed.'; return }
 
 # ---- Stripe: prices cannot be edited, so create a new one and point the app at it
 $key = Read-Hidden 'Stripe LIVE secret key (press Enter to skip Stripe)'
