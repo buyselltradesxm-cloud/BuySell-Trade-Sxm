@@ -543,13 +543,14 @@
 
     // Pro sellers' logo on their cards (seller_brands shares only name + logo of running Pro plans).
     attachSellerBrands: async function (rows) {
+      var OWN_STORAGE = "https://szhaxlmronirhnntlwyb.supabase.co/storage/v1/object/public/";
       var ids = [];
       (rows || []).forEach(function (r) { if (r.pro && r.sellerId && ids.indexOf(r.sellerId) < 0) ids.push(r.sellerId); });
       if (!window.db || !ids.length) return;
       var res = await window.db.rpc("seller_brands", { p_ids: ids.slice(0, 200) });
       if (res.error || !Array.isArray(res.data) || !res.data.length) return;
       var brands = {};
-      res.data.forEach(function (b) { if (/^https:\/\//.test(b.business_logo || "")) brands[b.id] = b; });
+      res.data.forEach(function (b) { if (String(b.business_logo || "").indexOf(OWN_STORAGE) === 0) brands[b.id] = b; });
       var changed = false;
       (rows || []).forEach(function (r) {
         var b = brands[r.sellerId];

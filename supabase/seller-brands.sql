@@ -12,7 +12,8 @@ language sql stable security definer set search_path = public as $$
    where p.id = any(p_ids[1:200])
      and coalesce(p.subscription_status, '') = 'active'
      and (p.subscription_current_period_end is null or p.subscription_current_period_end > now())
-     and nullif(trim(coalesce(p.business_logo, '')), '') is not null;
+     -- Only images stored in this project's own storage: an outside link would let a seller track who views the cards.
+     and p.business_logo like 'https://szhaxlmronirhnntlwyb.supabase.co/storage/v1/object/public/%';
 $$;
 revoke all on function public.seller_brands(uuid[]) from public;
 grant execute on function public.seller_brands(uuid[]) to anon, authenticated;

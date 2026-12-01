@@ -2660,7 +2660,7 @@ function cardHTML(l, pinned, idx){
   return `
     <article class="card ${profile.photos ? "" : "no-media"} ${listingIsSold(l) ? "is-sold" : ""}" ${pinned?`style="--i:${idx}"`:""} data-click="openListing" data-click-args='${dataArgs([idParam])}' tabindex="0" data-keydown="cardKey" data-keydown-args='${dataArgs(["__EVENT__", idParam])}'>
       ${pinned?`<span class="pin" aria-hidden="true"></span>`:""}
-      ${l.sellerLogo && /^https:\/\//.test(l.sellerLogo) ? `<img class="card-seller-logo" src="${esc(l.sellerLogo)}" alt="${esc(l.businessName || "Pro")}" loading="lazy" title="${esc(l.businessName || "")}">` : ""}
+      ${String(l.sellerLogo || "").startsWith("https://szhaxlmronirhnntlwyb.supabase.co/storage/v1/object/public/") ? `<img class="card-seller-logo" src="${esc(l.sellerLogo)}" alt="${esc(l.businessName || "Pro")}" loading="lazy" title="${esc(l.businessName || "")}">` : ""}
       <span class="stripe ${esc(l.side)}" aria-hidden="true"></span>
       <button type="button" class="fav" aria-pressed="${isFav}"
         data-favorite-id="${esc(idParam)}"
