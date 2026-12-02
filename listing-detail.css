@@ -43,3 +43,7 @@ button.ld-seller-main{cursor:pointer}
 .whatsapp-share{color:#0e7a3e;border-color:#25d366;font-weight:700}
 .whatsapp-share:hover{background:#e9fbf0}
 .seller-phone-link.whatsapp-link{display:inline-block;margin-top:8px;padding:8px 14px;border-radius:999px;background:#25d366;color:#fff;font-weight:700;text-decoration:none}
+/* Share on WhatsApp sits right under the location line, where buyers see it first. */
+.ld-wa-share{justify-self:start;align-self:flex-start;display:inline-flex;align-items:center;min-height:44px}
+/* Description in its own tinted box so it stands apart from the other listing info. */
+.ld-section.ld-desc{border-top:0;padding:16px;border-radius:16px;background:#EAF4F5;border:1.5px solid rgba(11,110,127,.22)}

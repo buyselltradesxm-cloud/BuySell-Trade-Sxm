@@ -426,7 +426,8 @@ const SUBCATS = {
       {fr:"Auto & bâtiment", en:"Auto and construction", items:[
         {id:"mechanic-service", fr:"Mécanicien", en:"Mechanic"},
         {id:"construction-service", fr:"Construction", en:"Construction"},
-        {id:"moving-service", fr:"Déménagement", en:"Moving"}
+        {id:"moving-service", fr:"Déménagement", en:"Moving"},
+        {id:"transport-service", fr:"Transport", en:"Transport"}
       ]},
       {fr:"Créatif & digital", en:"Creative and digital", items:[
         {id:"photographer", fr:"Photographe", en:"Photographer"},
@@ -2524,6 +2525,17 @@ function whatsappNumber(phone){
   if(/^721\d{7}$/.test(d)) return "1" + d;
   return d.length >= 10 ? d : "";
 }
+// Display only: always show the island number with its country code, spaced:
+// French side +590 690 11 10 04, Dutch side +1 721 542 1234 (local typing converted
+// by whatsappNumber). Anything else (letters, other countries) is shown as typed.
+function phoneDisplay(phone){
+  const raw = String(phone || "").trim();
+  if(!/^[+\d\s().-]+$/.test(raw)) return raw;
+  const n = whatsappNumber(raw);
+  if(/^590\d{9}$/.test(n)) return n.replace(/^(590)(\d{3})(\d{2})(\d{2})(\d{2})$/, "+$1 $2 $3 $4 $5");
+  if(/^1721\d{7}$/.test(n)) return "+1 721 " + n.slice(4, 7) + " " + n.slice(7);
+  return raw;
+}
 function sellerPhoneHTML(l){
   const phone = String(l?.sellerPhone || "").trim();
   const dial = phone.replace(/[^\d+*#]/g, "");
@@ -2531,7 +2543,7 @@ function sellerPhoneHTML(l){
   const wa = whatsappNumber(phone);
   const hello = state.lang==="fr" ? `Bonjour, votre annonce « ${titleFor(l)} » est-elle toujours disponible ? ${shareUrlFor(l)}`
                                   : `Hi, is your listing "${titleFor(l)}" still available? ${shareUrlFor(l)}`;
-  return `<br><a class="seller-phone-link" href="tel:${esc(dial)}">${esc(t().sellerPhoneContact)} : ${esc(phone)}</a>` +
+  return `<br><a class="seller-phone-link" href="tel:${esc(dial)}">${esc(t().sellerPhoneContact)} : ${esc(phoneDisplay(phone))}</a>` +
     (wa ? `<br><a class="seller-phone-link whatsapp-link" href="https://wa.me/${wa}?text=${encodeURIComponent(hello)}" target="_blank" rel="noopener">WhatsApp ${state.lang==="fr" ? "le vendeur" : "the seller"}</a>` : "");
 }
 function listingUrl(id){
@@ -3824,6 +3836,7 @@ function openListing(id, syncUrl = true){
           <p>${esc(listingTitle)}</p>
         </div>
         <p class="ld-where">${listingLocationHTML(l.area)} · ${side} · ${agoHTML(l.ph)}</p>
+        <a class="secondary-btn whatsapp-share ld-wa-share" href="https://wa.me/?text=${encodeURIComponent(`${titleFor(l)} - ${shareUrlFor(l)}`)}" target="_blank" rel="noopener">${state.lang==="fr" ? "Partager sur WhatsApp" : "Share on WhatsApp"}</a>
         ${listingSellerCardHTML(l)}
         ${listingKeyInfoHTML(l, profile)}
         ${detailExtra}
@@ -3835,7 +3848,6 @@ function openListing(id, syncUrl = true){
           ${state.user || listingIsSold(l) ? "" : `<button type="button" class="primary-btn" data-click="requestListingLogin" data-click-args='${dataArgs([l.id])}'>${state.lang==="fr"?"Se connecter pour discuter":"Log in to chat"}</button>`}
           ${isOwnListing(l) && !listingIsSold(l) && !hasActiveProSubscription(state.user) ? `<button type="button" class="primary-btn" data-click="openBoostCheckout" data-click-args='${dataArgs([l.id, "__EVENT__"])}'>${t().boostCta}</button>` : ""}
           <button type="button" class="primary-btn" data-click="shareListing" data-click-args='${dataArgs([l.id, "__EVENT__"])}'>${DETAIL_ICONS.share}${t().shareLabel}</button>
-          <a class="secondary-btn whatsapp-share" href="https://wa.me/?text=${encodeURIComponent(`${titleFor(l)} - ${shareUrlFor(l)}`)}" target="_blank" rel="noopener">${state.lang==="fr" ? "Partager sur WhatsApp" : "Share on WhatsApp"}</a>
           ${isOwnListing(l) ? "" : `<button type="button" class="secondary-btn" data-click="toggleFavFromDetail" data-click-args='${dataArgs([l.id])}'>${state.favs.has(idKey(id))?DETAIL_ICONS.heartOn+t().savedLabel:DETAIL_ICONS.heart+t().saveLabel}</button>`}
           ${l.area ? `<a class="secondary-btn map-btn" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${l.area}, ${l.side === "nl" ? "Sint Maarten" : "Saint-Martin"}`)}" target="_blank" rel="noopener">${DETAIL_ICONS.pin}${state.lang==="fr"?"Voir le secteur sur la carte":"View area on map"}</a>` : ""}
           ${isOwnListing(l) ? "" : `<button type="button" class="secondary-btn report-btn" data-click="openReportModal" data-click-args='${dataArgs([l.id])}'>${t().reportLabel}</button>`}
