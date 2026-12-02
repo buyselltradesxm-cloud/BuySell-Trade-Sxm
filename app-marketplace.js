@@ -4841,6 +4841,7 @@ function renderProfile(){
       </div>
     </section>
     ${profileEditOpen ? profileEditFormHTML(user) : ""}
+    ${isAdminUser(user) && window.AdminConsole ? AdminConsole.profileCard() : ""}
     <div class="pf-stats">
       <button type="button" data-click="openProfileStat" data-click-args='${dataArgs(['listings'])}'><b>${own.length}</b><span>${t().activeListings}</span></button>
       <button type="button" data-click="openProfileStat" data-click-args='${dataArgs(['saved'])}'><b>${state.favs.size}</b><span>${t().savedItems}</span></button>
@@ -4856,7 +4857,6 @@ function renderProfile(){
       ${row(t().boostCta, 'data-click="closeProfileModalThenBoostInfo"')}
       ${row(fr ? "Suivre mes favoris" : "Watch saved items", 'data-click="scrollFavsThenCloseProfileModal"')}
       ${canInstall ? row(fr ? "Installer l'application" : "Install the app", 'data-click="handleInstallAppClick"') : ""}
-      ${isAdminUser(user) ? row("Admin", 'data-click="closeProfileModalThenAdmin"') : ""}
     </div>
     ${own.length ? `
     <h3 class="pf-label">${t().profileListings}</h3>

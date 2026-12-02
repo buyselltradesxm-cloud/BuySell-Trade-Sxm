@@ -1,7 +1,7 @@
 /* Owner workspace. Existing listing/account actions remain canonical. */
 (function(){
  'use strict';
- let snapshot=null,owner=null,error='',loading=false,sequence=0,dirty=false;
+ let snapshot=null,owner=null,error='',loading=false,sequence=0,dirty=false,cardLoad=null;
  const words=(fr,en)=>state.lang==='fr'?fr:en;
  const sections=[
   ['overview','Vue d’ensemble','Overview','grid'],['listings','Annonces','Listings','camera'],
@@ -30,7 +30,7 @@
  const icon=name=>`<img src="icons/market/${name}.svg" alt="" aria-hidden="true">`;
  const nav=(id,label,cls='')=>`<button type="button" class="${cls}" data-click="renderAdmin" data-click-args='${dataArgs([id])}'>${label}</button>`;
  const date=value=>value?new Date(value).toLocaleString(state.lang==='fr'?'fr-FR':'en-GB',{dateStyle:'medium',timeStyle:'short'}):'—';
- function clear(){sequence++;snapshot=null;owner=null;error='';loading=false;dirty=false;document.getElementById('adminBody')?.replaceChildren();}
+ function clear(){sequence++;cardLoad=null;snapshot=null;owner=null;error='';loading=false;dirty=false;document.getElementById('adminBody')?.replaceChildren();}
  async function load(){
   if(!canUseSupabaseAdmin()||!window.db){snapshot=null;error=words('Connexion administrateur requise.','Admin sign-in required.');return false;}
   const id=state.user.id,request=++sequence;if(owner!==id)snapshot=null;owner=id;loading=true;error='';
@@ -64,6 +64,13 @@
  function activityRows(limit=50){const rows=snapshot?.activity;if(!rows)return `<p>${words('Historique indisponible tant que le serveur ne répond pas.','History is unavailable until the server responds.')}</p>`;const names={console_settings_saved:words('Réglages du site modifiés','Site settings updated'),owner_grant_admin_unlimited:words('Accès propriétaire Unlimited attribué','Owner Unlimited access granted'),update_user_role:words('Droits du compte modifiés','Account role updated'),grant_plan:words('Accès Pro offert','Pro access granted'),delete_listing:words('Annonce supprimée','Listing deleted'),ban_user:words('Compte banni','Account banned'),unban_user:words('Compte débloqué','Account unbanned')};return rows.slice(0,limit).map(r=>`<div class="ac-activity"><span class="ac-activity-dot"></span><div><b>${esc(names[r.action]||r.action)}</b><small>${esc(r.actor||'Admin')} · ${esc(r.target_type||'')} ${esc(r.target_id||'')}</small></div><time>${esc(date(r.created_at))}</time></div>`).join('')||`<p>${words('Aucune action enregistrée.','No recorded actions.')}</p>`;}
  function guide(){return `<div class="ac-columns"><section class="ac-card"><p class="ac-eyebrow">${words('Prise en main','Getting started')}</p><h3>${words('Ton application, simplement.','Your app, made simple.')}</h3><ol class="ac-guide"><li><b>${words('Au quotidien','Every day')}</b><p>${words('Regarde la vue d’ensemble, puis traite les annonces à valider et les signalements.','Check the overview, then handle pending listings and reports.')}</p></li><li><b>${words('Pour modifier une annonce','To edit a listing')}</b><p>${words('Ouvre Annonces, recherche le titre et choisis Modifier. Enregistre le formulaire habituel.','Open Listings, search the title and choose Edit. Save the usual listing form.')}</p></li><li><b>${words('Pour gérer un compte','To manage an account')}</b><p>${words('Dans Utilisateurs, recherche le nom ou l’email. Tu peux gérer son accès Pro et ses droits. Un administrateur dispose de pouvoirs importants.','In Users, search a name or email. You can manage Pro access and roles. An admin has significant permissions.')}</p></li><li><b>${words('Sur ton téléphone','On your phone')}</b><p>${words('Ouvre buyselltradesxm.com/admin/ dans Safari ou Chrome et ajoute cette page à tes favoris. Connecte-toi avec un de tes comptes administrateur.','Open buyselltradesxm.com/admin/ in Safari or Chrome and bookmark it. Sign in with one of your admin accounts.')}</p></li></ol></section>
   <section class="ac-card"><p class="ac-eyebrow">${words('En cas de problème','If something goes wrong')}</p><h3>${words('Trois réflexes utiles.','Three useful steps.')}</h3><ol class="ac-guide"><li><b>${words('Vérifier','Check')}</b><p>${words('Ouvre État du système, puis Actualiser. Consulte aussi les erreurs dans Statistiques.','Open System status and Refresh. Also check errors in Statistics.')}</p></li><li><b>${words('Prévenir','Inform')}</b><p>${words('Dans Réglages, affiche un message. Si nécessaire, suspends les nouvelles annonces. Ne relance pas un paiement ou un email dont le résultat est incertain.','Show a notice in Settings. Pause new listings if needed. Do not retry a payment or email whose outcome is uncertain.')}</p></li><li><b>${words('Récupérer','Recover')}</b><p>${words('Si le site ne s’ouvre plus, utilise directement Supabase et GitHub. Une restauration se prépare dans un environnement isolé avec une aide technique.','If the site will not open, use Supabase and GitHub directly. Prepare restoration in an isolated environment with technical help.')}</p></li></ol>${nav('system',words('Ouvrir les outils de secours','Open recovery tools'),'ac-primary')}</section></div>`;}
+ // Admin card at the top of Profile: open counts once known, fetched once per session (no retry loop on failure).
+ function profileCard(){
+  const s=snapshot?.stats,todo=s?(Number(s.pending)||0)+(Number(s.reports)||0):0;
+  if(!s&&!cardLoad&&canUseSupabaseAdmin())cardLoad=load().then(ok=>{const card=document.querySelector('#profileModal .ac-profile-card');if(ok&&card)card.outerHTML=profileCard();});
+  const line=s?words(`${Number(s.pending)||0} à valider · ${Number(s.reports)||0} signalement(s)`,`${Number(s.pending)||0} to review · ${Number(s.reports)||0} open report(s)`):words('Annonces, signalements, comptes, pubs, stats','Listings, reports, accounts, ads, stats');
+  return `<button type="button" class="ac-profile-card${todo?' has-todo':''}" data-click="closeProfileModalThenAdmin">${icon('sliders')}<span><b>${words('Administration','Admin panel')}</b><small>${esc(line)}</small></span>${todo?`<i>${todo>99?'99+':todo}</i>`:''}</button>`;
+ }
  function render(tab){
   const host=document.getElementById('adminBody');if(!host)return;
   if(!isAdminUser()){clear();return;}
@@ -119,5 +126,5 @@
   if(!confirm(words('Confirmer cette action sur cet élément ou ce compte ?','Confirm this action on this item or account?'))){event.preventDefault();event.stopImmediatePropagation();}
  },true);
  window.addEventListener('beforeunload',event=>{if(dirty){event.preventDefault();event.returnValue='';}});
- window.AdminConsole={load,render,refresh,clear};
+ window.AdminConsole={load,render,refresh,clear,profileCard};
 })();
