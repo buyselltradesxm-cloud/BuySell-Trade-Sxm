@@ -1819,9 +1819,10 @@ struct SXMListingDetail: View {
     @ViewBuilder private var descriptionSection: some View {
         if let text = listing.description, !text.isEmpty {
             let long = text.count > 320 || text.split(separator: "\n").count > 6
+            // Own tinted box so the description stands apart from the other listing info (same as the website).
+            let boxShape = RoundedRectangle(cornerRadius: 16)
             VStack(alignment: .leading, spacing: 8) {
-                Divider()
-                Text("Description").font(.title3.weight(.bold)).foregroundColor(ink).padding(.top, 6)
+                Text("Description").font(.title3.weight(.bold)).foregroundColor(ink)
                 Text(text).font(.body).foregroundColor(ink)
                     .lineLimit(long && !descriptionOpen ? 6 : nil)
                     .textSelection(.enabled)
@@ -1832,9 +1833,17 @@ struct SXMListingDetail: View {
                     }
                 }
             }
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(boxShape.fill(Self.descriptionTint))
+            .overlay(boxShape.stroke(Self.descriptionBorder, lineWidth: 1.5))
             .padding(.horizontal)
         }
     }
+
+    // Website colours #EAF4F5 and rgba(11,110,127,.22).
+    private static let descriptionTint = Color(red: 234.0 / 255, green: 244.0 / 255, blue: 245.0 / 255)
+    private static let descriptionBorder = Color(red: 11.0 / 255, green: 110.0 / 255, blue: 127.0 / 255).opacity(0.22)
 
     private var descriptionLinkLabel: String {
         if descriptionOpen {

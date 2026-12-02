@@ -1636,9 +1636,15 @@ final class SXMBrowseScreen extends ScrollView {
             TextView value = label(amount, 20, true); value.setTextColor(SEA); content.addView(value);
         }
         if (!weeklyRate(l).isEmpty()) content.addView(label(weeklyRate(l), 15, false));
-        TextView description = label(l.optString("description"), 15, false);
-        LinearLayout.LayoutParams desc = new LinearLayout.LayoutParams(-1, -2);
-        desc.topMargin = dp(12); content.addView(description, desc);
+        String descText = l.optString("description").trim();
+        if (!descText.isEmpty()) {
+            // Own tinted box so the description stands apart (website colours #EAF4F5, rgba(11,110,127,.22)).
+            TextView description = label(descText, 15, false);
+            description.setPadding(dp(14), dp(12), dp(14), dp(12));
+            description.setBackground(outlinedShape(Color.rgb(234, 244, 245), 16, Color.argb(56, 11, 110, 127)));
+            LinearLayout.LayoutParams desc = new LinearLayout.LayoutParams(-1, -2);
+            desc.topMargin = dp(12); content.addView(description, desc);
+        }
         TextView save = label("", 16, true);
         Runnable paintSave = () -> {
             boolean on = saved.contains(id);
