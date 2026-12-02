@@ -218,14 +218,6 @@ window.AdsConfig = {
     rotateSeconds: 8,
     ads: [
     {
-      id: "bst-advertise",
-      sponsor: "Buy Sell Trade SXM",
-      url: "https://wa.me/17215841555?text=" + encodeURIComponent("Hi, I want to advertise my business on Buy Sell Trade SXM."),
-      image: "/ads/bst-advertise-rail-en.webp",   // tall version made for this box (258:620); has its own text
-      alt: { en: "Advertise your business on Buy Sell Trade SXM: first month free, from $25/month",
-             fr: "Faites la pub de votre commerce sur Buy Sell Trade SXM : 1er mois offert, dès 25 $/mois" }
-    },
-    {
       id: "majesty-car-rental",
       sponsor: "Majesty Car Rental",
       url: "https://wa.me/17215503417",
@@ -237,15 +229,8 @@ window.AdsConfig = {
              fr: "Majesty Car Rental : la Majesty Experience, Chevy Tahoe noir, 7 places, transferts aéroport et VIP" },
       headline: { en: "The Majesty Experience", fr: "La Majesty Experience" },
       text: { en: "Black Chevy Tahoe, 7 seats. Get a quote on WhatsApp.", fr: "Chevy Tahoe noir, 7 places. Devis sur WhatsApp." }
-    },
-    {
-      id: "triple-r",
-      sponsor: "Triple R Bar & Restaurant",
-      url: "https://triplerbarrestaurant.com/",
-      image: "/ads/triple-r-rail.webp",           // tall version made for this box (258:620); has its own text
-      alt: { en: "Triple R Bar & Restaurant, Sandy Ground: Caribbean food, craft cocktails, DJ sessions",
-             fr: "Triple R Bar & Restaurant, Sandy Ground : cuisine caribéenne, cocktails, sessions DJ" }
     }
+    // Advertise flyer and Triple R removed from the side columns 2026-12-02 (user); rail pictures kept in /ads/.
     // Tchala Plus left out: its pictures are wide, the box is tall (only the middle would show).
     // Add it back with a tall picture.
     ]
