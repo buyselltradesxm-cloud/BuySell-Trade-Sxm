@@ -71,6 +71,7 @@ async function verifyGoogle(productId: string, purchaseToken: string) {
   });
   if (!response.ok) throw new Error("purchase_not_verified");
   const purchase = await response.json();
+  // deno-lint-ignore no-explicit-any
   const matching = (purchase.lineItems || []).find((item: any) => item.productId === productId);
   if (!matching || purchase.externalAccountIdentifiers?.obfuscatedExternalAccountId == null) throw new Error("purchase_not_verified");
   const plan = PLAN_BY_PRODUCT[productId];

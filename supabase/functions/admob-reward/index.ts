@@ -21,7 +21,7 @@ async function verifierKeys(force = false) {
   if (!force && keyCache && Date.now() - keyCache.at < 24 * 60 * 60 * 1000) return keyCache.keys;
   const response = await fetch(KEYS_URL); if (!response.ok) throw new Error("keys unavailable");
   const keys = new Map<string, CryptoKey>();
-  for (const k of (await response.json()).keys || []) { try { keys.set(String(k.keyId), await crypto.subtle.importKey("spki", b64(String(k.base64)), { name: "ECDSA", namedCurve: "P-256" }, false, ["verify"])); } catch (_) {} }
+  for (const k of (await response.json()).keys || []) { try { keys.set(String(k.keyId), await crypto.subtle.importKey("spki", b64(String(k.base64)), { name: "ECDSA", namedCurve: "P-256" }, false, ["verify"])); } catch (_) { /* best effort */ } }
   keyCache = { at: Date.now(), keys }; return keys;
 }
 // Google signs with ECDSA P-256 / SHA-256 in DER form; WebCrypto wants r||s.

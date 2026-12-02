@@ -45,6 +45,7 @@ async function db(path: string, method = "GET", body?: unknown, prefer?: string)
 Deno.serve(async (req) => {
   if (req.method !== "POST") return new Response("method not allowed",{status:405});
   if (!SUPABASE_URL || !SERVICE_KEY || !CLIENT_ID || !CLIENT_SECRET || !WEBHOOK_ID) return new Response("not configured",{status:503});
+  // deno-lint-ignore no-explicit-any
   let event: any;
   try { event = await req.json(); } catch (_) { return new Response("invalid payload",{status:400}); }
   if (!event?.id || !event?.event_type) return new Response("invalid payload",{status:400});

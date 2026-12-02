@@ -1,3 +1,4 @@
+// deno-lint-ignore no-import-prefix
 import { Environment, SignedDataVerifier } from "npm:@apple/app-store-server-library@3.1.0";
 import { Buffer } from "node:buffer";
 import { appleRoots } from "./apple-roots.ts";

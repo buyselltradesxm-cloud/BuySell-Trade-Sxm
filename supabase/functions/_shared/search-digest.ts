@@ -34,6 +34,7 @@ export function buildDigestEmail(job: DigestJob, site: string, api: string) {
 }
 
 type Dependencies = {
+  // deno-lint-ignore no-explicit-any
   rpc: (name:string,body:Record<string,unknown>)=>Promise<any>;
   send: (job:DigestJob,email:ReturnType<typeof buildDigestEmail>)=>Promise<{id?:string;error?:string}>;
   pause: ()=>Promise<void>; site:string; api:string;

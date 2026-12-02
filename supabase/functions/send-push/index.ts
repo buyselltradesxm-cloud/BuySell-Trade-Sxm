@@ -111,7 +111,7 @@ async function importVapidSigningKey(): Promise<CryptoKey> {
       ext: true,
     };
   }
-  return crypto.subtle.importKey("jwk", jwk, { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
+  return await crypto.subtle.importKey("jwk", jwk, { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
 }
 
 async function vapidAuthHeader(endpoint: string): Promise<string> {

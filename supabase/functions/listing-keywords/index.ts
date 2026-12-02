@@ -9,6 +9,7 @@
 // Env: ANTHROPIC_API_KEY (scripts/setup-listing-keywords.ps1), PUSH_FUNCTION_SECRET (shared
 // DB -> function secret, already set for send-push), SUPABASE_URL + service key (built in).
 // Deploy: supabase functions deploy listing-keywords --no-verify-jwt
+// deno-lint-ignore no-import-prefix
 import Anthropic from "npm:@anthropic-ai/sdk@1.3.0";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") || "";

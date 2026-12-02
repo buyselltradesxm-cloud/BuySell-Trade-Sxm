@@ -10,6 +10,7 @@
 // Env: ANTHROPIC_API_KEY and PUSH_FUNCTION_SECRET (both already set for listing-keywords),
 // SUPABASE_URL + service key (built in).
 // Deploy: supabase functions deploy moderate-listing --no-verify-jwt
+// deno-lint-ignore no-import-prefix
 import Anthropic from "npm:@anthropic-ai/sdk@1.3.0";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") || "";

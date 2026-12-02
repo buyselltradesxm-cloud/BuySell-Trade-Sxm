@@ -29,6 +29,7 @@
 import {
   RekognitionClient,
   DetectModerationLabelsCommand,
+  // deno-lint-ignore no-import-prefix
 } from "npm:@aws-sdk/client-rekognition@3";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") || "";

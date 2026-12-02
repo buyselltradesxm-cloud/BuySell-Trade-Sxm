@@ -26,7 +26,6 @@ function serviceKey(): string {
   return "";
 }
 const SERVICE_KEY = serviceKey();
-function hex(bytes: Uint8Array) { return Array.from(bytes, b => b.toString(16).padStart(2, "0")).join(""); }
 function hexBytes(value: string): Uint8Array | null {
   if (!/^[0-9a-f]{64}$/i.test(value)) return null;
   return new Uint8Array(value.match(/.{2}/g)!.map(x => parseInt(x, 16)));
@@ -58,6 +57,7 @@ async function stripeSubscription(id: string) {
   if (response.status >= 400 && response.status < 500 && response.status !== 429) return null;
   throw new Error("stripe_unavailable");
 }
+// deno-lint-ignore no-explicit-any
 async function updateProfile(userId: string, subscription: any, plan: string | null) {
   const active = subscription.status === "active" || subscription.status === "trialing";
   // Stripe API versions from 2025-03-31 moved the period end from the
@@ -85,6 +85,7 @@ async function updateProfile(userId: string, subscription: any, plan: string | n
 // A paid one-time Checkout Session for a boost (see create-checkout). Returns
 // an error code when the payment cannot be applied and needs a refund; throws
 // when the database is unreachable so Stripe redelivers.
+// deno-lint-ignore no-explicit-any
 async function applyBoost(session: any): Promise<string | null> {
   const meta = session.metadata || {};
   const days = String(meta.boost_days || "");
@@ -111,6 +112,7 @@ Deno.serve(async (req) => {
   if (Number(req.headers.get("content-length") || 0) > 1024 * 1024) return new Response("payload too large", { status: 413 });
   const raw = await req.text();
   if (new TextEncoder().encode(raw).byteLength > 1024 * 1024 || !(await verified(raw, req.headers.get("stripe-signature") || ""))) return new Response("invalid signature", { status: 400 });
+  // deno-lint-ignore no-explicit-any
   let event: any; try { event = JSON.parse(raw); } catch (_) { return new Response("invalid payload", { status: 400 }); }
   if (!event?.id || !event?.type) return new Response("invalid event", { status: 400 });
   // Ignore duplicate delivery before performing any billing mutation.
