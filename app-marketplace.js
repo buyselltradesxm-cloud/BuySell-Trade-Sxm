@@ -488,7 +488,9 @@ function basePostFieldProfile(cat, sub){
       meetup:false, negotiable:true, urgent:false, safeMeet:true, vehicle:false};
   }
   const condition = !["food","billet"].includes(cat) && !(cat === "pets" && ["dogs","cats","birds-fish","other-animals"].includes(sub));
-  return {photos:true, photosRequired:true, price:true, condition, delivery:true,
+  // Food & Drinks (bakeries, prepared meals, catering...): prices change by order, so the price is optional
+  // and the seller can tick "Price on request" (owner, 2026-12-03).
+  return {photos:true, photosRequired:true, price:true, priceRequired:cat === "food" ? false : undefined, condition, delivery:true,
     meetup:true, negotiable:true, urgent:true, safeMeet:cat !== "food", vehicle:usesVehicleFields(cat, sub)};
 }
 

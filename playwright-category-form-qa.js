@@ -17,7 +17,8 @@ const cases = [
   { cat:"beauty", sub:"hairdresser", visible:["postPhotosField","postPriceField","postCurrencyField"], hidden:["postConditionField","postOptionsField","vehicleFields"], optional:true },
   { cat:"beauty", sub:"beauty-products", visible:["postPhotosField","postPriceField","postConditionField"] },
   { cat:"food", sub:"catering", visible:["postPhotosField","postPriceField","postCurrencyField"], hidden:["postConditionField","postOptionsField","vehicleFields"], optional:true },
-  { cat:"food", sub:"groceries", visible:["postPhotosField","postPriceField","postCurrencyField"], hidden:["postConditionField"] },
+  { cat:"food", sub:"bakery", visible:["postPhotosField","postPriceField","postCurrencyField"], hidden:["postConditionField","vehicleFields"], optional:true },
+  { cat:"food", sub:"groceries", visible:["postPhotosField","postPriceField","postCurrencyField"], hidden:["postConditionField"], optional:true },
   { cat:"food", sub:"prepared-food", visible:["postPhotosField","postPriceField","postCurrencyField"], hidden:["postConditionField"] },
   { cat:"pets", sub:"pet-services", visible:["postPhotosField","postPriceField","postCurrencyField"], hidden:["postConditionField","postOptionsField","vehicleFields"], optional:true },
   { cat:"pets", sub:"pet-supplies", visible:["postPhotosField","postPriceField","postConditionField"] }
