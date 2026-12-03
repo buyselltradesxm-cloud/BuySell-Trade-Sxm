@@ -1099,11 +1099,11 @@ struct SXMListingGrid: View {
             } else if listings.count > adAfter {
                 rowsWithSmallBanner(Array(listings.dropFirst(adAfter)), after: 4)
             }
-        }.padding(.horizontal, 20)
+        }.padding(.horizontal, 16)
     }
 
     private func listingRows(_ rows: [SXMListing]) -> some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: sizeCategory.isAccessibilityCategory ? 280 : 150), spacing: 14)], spacing: 24) {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: sizeCategory.isAccessibilityCategory ? 280 : 130), spacing: 14)], spacing: 16) {
             ForEach(rows) { l in
                 NavigationLink(destination: SXMListingDetail(listing: l, model: model)) {
                     SXMListingCard(listing: l, french: model.french, logo: l.sellerId.flatMap { model.brandLogos[$0] })
@@ -1113,7 +1113,8 @@ struct SXMListingGrid: View {
                     Button { model.toggleSaved(l) } label: {
                         Image(systemName: model.isSaved(l) ? "heart.fill" : "heart")
                             .font(.system(size: 19, weight: .medium)).foregroundColor(sea)
-                            .frame(width: 44, height: 44).background(Circle().fill(Color.white))
+                            .frame(width: 34, height: 34).background(Circle().fill(Color.white))
+                            .frame(width: 44, height: 44).contentShape(Rectangle())
                     }.buttonStyle(.plain).padding(8)
                         .accessibilityLabel(model.french ? (model.isSaved(l) ? "Retirer des favoris" : "Enregistrer") : (model.isSaved(l) ? "Remove from saved" : "Save listing"))
                 }
@@ -1434,7 +1435,7 @@ struct SXMListingCard: View {
     let french: Bool
     var logo: URL? = nil
     var body: some View {
-        VStack(alignment: .leading, spacing: 7) {
+        VStack(alignment: .leading, spacing: 0) {
             Color.clear.aspectRatio(1, contentMode: .fit)
                 .overlay(SXMRemoteImage(url: listing.thumbURL, fill: true))
                 .overlay(alignment: .topLeading) { badges }
@@ -1444,23 +1445,61 @@ struct SXMListingCard: View {
                             .overlay(Circle().stroke(Color.white, lineWidth: 2)).padding(8)
                     }
                 }
-                .clipShape(RoundedRectangle(cornerRadius: 18))
-            Text(listing.displayTitle(french: french)).font(.subheadline.weight(.semibold)).foregroundColor(ink).lineLimit(2)
-            if let price = listing.priceLabel {
-                Text(price + (listing.category == "locvoit" ? (french ? " / jour" : " / day") : ""))
-                    .font(.title3.weight(.bold)).foregroundColor(sea)
+                .clipped()
+            VStack(alignment: .leading, spacing: 8) {
+                Text(listing.displayTitle(french: french)).font(.headline.weight(.semibold)).foregroundColor(ink).lineLimit(2)
+                if let price = listing.priceLabel {
+                    Text(price + (listing.category == "locvoit" ? (french ? " / jour" : " / day") : ""))
+                        .font(.title2.weight(.bold)).foregroundColor(sea)
+                } else {
+                    Text(french ? "Prix sur demande" : "Price on Request")
+                        .font(.subheadline.weight(.semibold)).foregroundColor(sea)
+                }
+                if let weekly = listing.weeklyRateLabel(french: french) { Text(weekly).font(.caption).foregroundColor(sea) }
+                // Pushes the location badge and the date to the bottom, so cards in a row line up.
+                Spacer(minLength: 0)
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Image(systemName: "mappin.circle.fill").foregroundColor(sea)
+                    Text(placeText).foregroundColor(ink).fixedSize(horizontal: false, vertical: true)
+                }
+                .font(.caption).padding(.horizontal, 10).padding(.vertical, 7)
+                .background(RoundedRectangle(cornerRadius: 10).fill(Self.placeTint))
+                footer
             }
-            Label(listing.area ?? listing.place, systemImage: "mappin.and.ellipse")
-                .font(.caption).foregroundColor(Color(red: 185.0/255, green: 28.0/255, blue: 28.0/255)).lineLimit(1)
-            Text(cardFooter).font(.caption2).foregroundColor(ink.opacity(0.55)).lineLimit(1)
-            if let weekly = listing.weeklyRateLabel(french: french) { Text(weekly).font(.caption).foregroundColor(sea) }
-        }.accessibilityElement(children: .combine)
+            .padding(12).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        }
+        .frame(maxHeight: .infinity, alignment: .top)
+        .background(Color.white).clipShape(RoundedRectangle(cornerRadius: 18))
+        .shadow(color: ink.opacity(0.08), radius: 3, x: 0, y: 2)
+        .accessibilityElement(children: .combine)
     }
-    /// "3 days ago · 📷 8", like the website cards.
-    private var cardFooter: String {
+    // Website badge colour #EAF4F5.
+    private static let placeTint = Color(red: 234.0 / 255, green: 244.0 / 255, blue: 245.0 / 255)
+    /// "Grand Case · French side".
+    private var placeText: String {
+        let sideName: String
+        if listing.side == "nl" {
+            sideName = french ? "Côté hollandais" : "Dutch side"
+        } else {
+            sideName = french ? "Côté français" : "French side"
+        }
+        let area = listing.area ?? ""
+        return area.isEmpty ? sideName : area + " · " + sideName
+    }
+    /// "3 days ago · [camera] 8": the camera symbol instead of an emoji, like the website.
+    private var footer: some View {
         let count = listing.photos?.count ?? 0
-        let photos = count > 0 ? " · 📷 \(count)" : ""
-        return SXMListing.ago(listing.createdAt, french: french) + photos
+        let ago = SXMListing.ago(listing.createdAt, french: french)
+        return HStack(spacing: 5) {
+            Text(ago)
+            if count > 0 {
+                Text("·")
+                Image(systemName: "camera")
+                Text(String(count))
+            }
+        }
+        .font(.caption).foregroundColor(ink.opacity(0.55)).lineLimit(1)
+        .accessibilityLabel(count > 0 ? ago + ", " + String(count) + " photos" : ago)
     }
     private var badges: some View {
         HStack(spacing: 4) {
@@ -2346,7 +2385,7 @@ struct SXMShowroomCard: View {
         return fr ? "Voir la voiture ›" : "View car ›"
     }
     private var priceText: String? {
-        guard let price = listing.priceLabel else { return nil }
+        guard let price = listing.priceLabel else { return fr ? "Prix sur demande" : "Price on Request" }
         if mode == .rental { return price + (fr ? " / jour" : " / day") }
         return price
     }

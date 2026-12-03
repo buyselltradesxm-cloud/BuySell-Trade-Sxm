@@ -1042,15 +1042,16 @@ final class SXMBrowseScreen extends ScrollView {
         int adAfter = shown.size() <= 4 ? 2 : shown.size() <= 12 ? 4 : 8;
         for (int i = 0; i < Math.min(shown.size(), visibleLimit); i += twoColumns ? 2 : 1) {
             LinearLayout row = new LinearLayout(getContext());
-            LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-1, -2); rp.bottomMargin = dp(12);
+            LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-1, -2); rp.bottomMargin = dp(16);
             grid.addView(row, rp);
             for (int j = i; j < Math.min(shown.size(), Math.min(visibleLimit, i + (twoColumns ? 2 : 1))); j++) {
                 View card = card(shown.get(j), generation);
-                LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(0, -2, 1);
-                if (j > i) cp.leftMargin = dp(10); row.addView(card, cp);
+                // Full row height, so the location badge and date line up across the two cards.
+                LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(0, -1, 1);
+                if (j > i) cp.leftMargin = dp(14); row.addView(card, cp);
                 if (twoColumns && j == i && i + 1 >= Math.min(shown.size(), visibleLimit)) {
                     View spacer = new View(getContext());
-                    LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(0, 1, 1); sp.leftMargin = dp(10); row.addView(spacer, sp);
+                    LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(0, 1, 1); sp.leftMargin = dp(14); row.addView(spacer, sp);
                 }
             }
             int posts = i + (twoColumns ? 2 : 1); // posts drawn so far
@@ -1388,7 +1389,7 @@ final class SXMBrowseScreen extends ScrollView {
         LinearLayout foot = new LinearLayout(getContext()); foot.setGravity(Gravity.CENTER_VERTICAL);
         LinearLayout prices = new LinearLayout(getContext()); prices.setOrientation(LinearLayout.VERTICAL);
         String priceText = price(l);
-        if (!priceText.isEmpty()) prices.addView(label(priceText, 20, true));
+        prices.addView(label(priceText.isEmpty() ? (french ? "Prix sur demande" : "Price on Request") : priceText, priceText.isEmpty() ? 16 : 20, true));
         String weekly = weeklyRate(l);
         if (!weekly.isEmpty()) { TextView w = label(weekly, 12, false); w.setTextColor(SEA); prices.addView(w); }
         foot.addView(prices, new LinearLayout.LayoutParams(0, -2, 1));
@@ -1405,15 +1406,15 @@ final class SXMBrowseScreen extends ScrollView {
 
     private View card(JSONObject l, int currentGeneration) {
         LinearLayout box = new LinearLayout(getContext()); box.setOrientation(LinearLayout.VERTICAL);
-        box.setBackground(shape(Color.WHITE, 16)); box.setClipToOutline(true);
-        box.setElevation(dp(2)); box.setPadding(0, 0, 0, dp(11));
+        box.setBackground(shape(Color.WHITE, 18)); box.setClipToOutline(true);
+        box.setElevation(dp(1)); box.setPadding(0, 0, 0, dp(12));
         String id = l.optString("id"); box.setOnClickListener(v -> showDetail(l));
         ImageView photo = new ImageView(getContext());
         photo.setScaleType(ImageView.ScaleType.CENTER_CROP);
         photo.setBackgroundColor(Color.rgb(233, 238, 233));
         android.widget.FrameLayout imageFrame = new android.widget.FrameLayout(getContext());
-        int imageHeight = Math.max(dp(130), (getResources().getDisplayMetrics().widthPixels - dp(42)) / 2);
-        imageFrame.setBackground(shape(Color.rgb(233, 238, 233), 16));
+        int imageHeight = Math.max(dp(130), (getResources().getDisplayMetrics().widthPixels - dp(46)) / 2);
+        imageFrame.setBackground(shape(Color.rgb(233, 238, 233), 18));
         imageFrame.setClipToOutline(true);
         imageFrame.addView(photo, new android.widget.FrameLayout.LayoutParams(-1, -1));
         box.addView(imageFrame, new LinearLayout.LayoutParams(-1, imageHeight));
@@ -1422,12 +1423,12 @@ final class SXMBrowseScreen extends ScrollView {
         android.widget.ImageButton heart = new android.widget.ImageButton(getContext());
         heart.setImageResource(R.drawable.tab_saved);
         heart.setColorFilter(saved.contains(id) ? Color.rgb(208, 70, 54) : INK);
-        heart.setBackground(shape(Color.WHITE, 24));
-        heart.setPadding(dp(10), dp(10), dp(10), dp(10));
+        heart.setBackground(new android.graphics.drawable.InsetDrawable(shape(Color.WHITE, 18), dp(5)));
+        heart.setPadding(dp(12), dp(12), dp(12), dp(12));
         heart.setContentDescription(saved.contains(id) ? (french ? "Retirer des favoris" : "Remove from saved") : (french ? "Enregistrer" : "Save listing"));
         heart.setOnClickListener(v -> toggleSaved(id));
         android.widget.FrameLayout.LayoutParams hp = new android.widget.FrameLayout.LayoutParams(dp(44), dp(44), Gravity.TOP | Gravity.END);
-        hp.setMargins(dp(6), dp(6), dp(6), dp(6));
+        hp.setMargins(dp(8), dp(8), dp(8), dp(8));
         imageFrame.addView(heart, hp);
         LinearLayout badges = new LinearLayout(getContext());
         if (l.optBoolean("is_wanted")) badges.addView(badge(french ? "Recherche" : "Wanted", Color.rgb(217, 119, 6)));
@@ -1450,29 +1451,45 @@ final class SXMBrowseScreen extends ScrollView {
             bp.setMargins(dp(8), dp(8), dp(8), dp(8));
             imageFrame.addView(badges, bp);
         }
-        TextView title = label(displayTitle(l, french), 14, true);
-        title.setMaxLines(2); title.setMinLines(2);
+        TextView title = label(displayTitle(l, french), 17, true);
+        title.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        title.setMaxLines(2);
         title.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        title.setPadding(dp(10), dp(10), dp(10), 0); box.addView(title);
+        title.setPadding(dp(12), dp(12), dp(12), 0); box.addView(title);
         String priceText = price(l);
-        if (!priceText.isEmpty()) {
-            TextView value = label(priceText, 17, true);
-            value.setTextColor(SEA); value.setPadding(dp(10), dp(5), dp(10), 0); box.addView(value);
-        }
+        TextView value = label(priceText.isEmpty() ? (french ? "Prix sur demande" : "Price on Request") : priceText, priceText.isEmpty() ? 15 : 22, true);
+        value.setTextColor(SEA); value.setPadding(dp(12), dp(6), dp(12), 0); box.addView(value);
         TextView weekly = label(weeklyRate(l), 12, false);
-        if (!weeklyRate(l).isEmpty()) { weekly.setTextColor(SEA); weekly.setPadding(dp(10), dp(4), dp(10), 0); box.addView(weekly); }
-        TextView location = locationLabel(l, 11);
-        location.setMaxLines(2); location.setPadding(dp(10), dp(6), dp(10), 0);
-        box.addView(location);
-        // "3 days ago · 📷 8", like the website cards.
+        if (!weeklyRate(l).isEmpty()) { weekly.setTextColor(SEA); weekly.setPadding(dp(12), dp(4), dp(12), 0); box.addView(weekly); }
+        // Flexible gap: pushes the location badge and the date to the bottom of the card.
+        box.addView(new View(getContext()), new LinearLayout.LayoutParams(-1, 0, 1));
+        TextView location = locationLabel(l, 12);
+        location.setPadding(dp(9), dp(7), dp(9), dp(7));
+        location.setBackground(shape(Color.rgb(234, 244, 245), 12));
+        LinearLayout.LayoutParams placeParams = new LinearLayout.LayoutParams(-1, -2);
+        placeParams.setMargins(dp(12), dp(8), dp(12), 0);
+        box.addView(location, placeParams);
+        // "3 days ago · [camera] 8", like the website cards (camera = ic_camera, same icon as the site).
         JSONArray all = l.optJSONArray("photos");
         int count = all == null ? 0 : all.length();
-        String footer = ago(l.optString("created_at"), french) + (count > 0 ? " · 📷 " + count : "");
-        if (!footer.isEmpty()) {
-            TextView meta = label(footer, 11, false);
-            meta.setTextColor(Color.argb(140, 18, 35, 43));
-            meta.setPadding(dp(10), dp(4), dp(10), 0);
-            box.addView(meta);
+        String ago = ago(l.optString("created_at"), french);
+        if (!ago.isEmpty() || count > 0) {
+            int muted = Color.argb(140, 18, 35, 43);
+            LinearLayout footerRow = new LinearLayout(getContext());
+            footerRow.setGravity(Gravity.CENTER_VERTICAL);
+            footerRow.setPadding(dp(12), dp(6), dp(12), 0);
+            if (!ago.isEmpty()) { TextView when = label(ago + (count > 0 ? "  ·  " : ""), 12, false); when.setTextColor(muted); footerRow.addView(when); }
+            if (count > 0) {
+                TextView photos = label(String.valueOf(count), 12, false);
+                photos.setTextColor(muted);
+                android.graphics.drawable.Drawable cam = androidx.appcompat.content.res.AppCompatResources.getDrawable(getContext(), R.drawable.ic_camera).mutate();
+                cam.setTint(muted); cam.setBounds(0, 0, dp(13), dp(13));
+                photos.setCompoundDrawablesRelative(cam, null, null, null);
+                photos.setCompoundDrawablePadding(dp(4));
+                photos.setContentDescription(count + " photos");
+                footerRow.addView(photos);
+            }
+            box.addView(footerRow);
         }
         return box;
     }
@@ -1504,10 +1521,9 @@ final class SXMBrowseScreen extends ScrollView {
     }
     private TextView locationLabel(JSONObject listing, int size) {
         TextView row = label(place(listing), size, false);
-        int red = Color.rgb(185, 28, 28);
-        row.setTextColor(red);
+        row.setTextColor(INK);
         android.graphics.drawable.Drawable pin = androidx.appcompat.content.res.AppCompatResources.getDrawable(getContext(), R.drawable.ic_location).mutate();
-        pin.setTint(red);
+        pin.setTint(SEA);
         pin.setBounds(0, 0, dp(14), dp(14));
         row.setCompoundDrawablesRelative(pin, null, null, null);
         row.setCompoundDrawablePadding(dp(4));

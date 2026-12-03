@@ -34,17 +34,22 @@ body{background:var(--paper);color:var(--ink)}
 .board .card{transform:none!important;flex-basis:220px;scroll-snap-align:start}
 .board .pin,.card .stripe{display:none}
 .board-shell>.board-btn{background:#fff;border:1px solid var(--line);box-shadow:0 3px 10px #132a2e18}
-.card{border:0;background:transparent;box-shadow:none;border-radius:0;overflow:visible}
-.card:hover{transform:none;box-shadow:none}
+.card{border:0;background:#fff;box-shadow:0 2px 6px #132a2e14;border-radius:18px;overflow:hidden}
+.card:hover{transform:none;box-shadow:0 3px 10px #132a2e1a}
 .card .photo{border-radius:18px;overflow:hidden;aspect-ratio:1;height:auto;border:0;background:var(--paper-deep)}
 .card .photo img{width:100%;height:100%;object-fit:cover}
-.card .body{display:flex;flex-direction:column;padding:10px 0 0;gap:5px}
-.card .ttl{order:0;font-size:16px;line-height:1.3;font-weight:700;margin:0}
+.card .body{display:flex;flex-direction:column;padding:12px;gap:8px}
+.card .ttl{order:0;font-family:'Space Grotesk','Instrument Sans',sans-serif;font-size:17px;line-height:1.3;font-weight:600;letter-spacing:-.02em;min-height:0;margin:0}
 .card .price{order:1;font-size:21px;color:var(--sea);margin:0;line-height:1.2}
-.card .meta{order:2;font-size:12px;color:var(--mute);margin:0}
-.card .badges{order:3;margin:0}
-.card .owner-actions{order:4}
-.card .fav{top:8px;right:8px;min-width:44px;height:44px;background:#fff;border:0;color:var(--sea);box-shadow:0 2px 8px #132a2e12;z-index:2}
+.card .price .amt{color:var(--sea)}
+.card .price .price-request{font-family:'Instrument Sans',sans-serif;font-size:15px;line-height:1.3;font-weight:600}
+.card .meta{order:3;font-size:12px;color:var(--ink);margin:0;padding:8px 9px;border-radius:12px;background:#EAF4F5;display:block}
+.card .meta .area{font-weight:400}
+.card .badges{order:2;margin:0}
+.card .badges:empty{display:none}
+.card .card-footer{order:4;font:12px/1.4 'Instrument Sans',sans-serif;color:var(--mute)}
+.card .owner-actions{order:5}
+.card .fav{top:5px;right:5px;width:44px;min-width:44px;height:44px;background:radial-gradient(circle,#fff 55%,transparent 57%);border:0;color:var(--ink);font-size:25px;box-shadow:none;z-index:2}
 .card .share-card{display:none}
 .card .gallery{font-size:11px;border:0}
 .grid{gap:26px 18px}
@@ -87,14 +92,14 @@ html.sxm-native-tabs body{padding-bottom:0!important}
   .layout{display:block;padding:24px 18px 0;max-width:100%}
   .market-heading{font-size:30px;margin:0 0 22px;max-width:21ch}
   .grid:not(.list){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px 14px}
-  .card .ttl{font-size:14px;line-height:1.3}
-  .card .price{font-size:19px}
+  .card .ttl{font-size:17px;line-height:1.3}
+  .card .price{font-size:22px}
   .card .price small{font-size:11px}
   .card .meta{font-size:12px}
   .card .meta>span:not(.area){display:none}
   .card .photo{aspect-ratio:1;height:auto;min-height:0}
   .card .photo img{height:100%;min-height:0}
-  .card .body{padding:10px 0 0}
+  .card .body{padding:12px}
   .board .card{flex-basis:165px}
   .board .card .photo{height:140px;aspect-ratio:auto}
   .board-head .tally{font-size:11px}
@@ -137,9 +142,9 @@ html.sxm-native-tabs body{padding-bottom:0!important}
 @keyframes sxm-island-pan{from{transform:scale(1.1) translateX(-1%)}to{transform:scale(1.02) translateX(0)}}
 @media(prefers-reduced-motion:reduce){.hero::after{animation:none}}
 
-/* Listing neighbourhoods: the same red map pin on every listing surface. */
-.listing-location{display:inline-flex;align-items:center;gap:4px;color:#B91C1C;font-weight:600;vertical-align:baseline}
-.listing-location::before{content:"";display:inline-block;flex:0 0 14px;width:14px;height:14px;background:currentColor;-webkit-mask:url('/icons/market/location.svg') center/contain no-repeat;mask:url('/icons/market/location.svg') center/contain no-repeat}
+/* A teal pin keeps locations distinct without competing with prices. */
+.listing-location{display:inline-flex;align-items:center;gap:6px;color:#132A2E;font-weight:400;vertical-align:baseline;overflow-wrap:anywhere;max-width:100%}
+.listing-location::before{content:"";display:inline-block;flex:0 0 14px;width:14px;height:14px;background:#0B6E7F;-webkit-mask:url('/icons/market/location.svg') center/contain no-repeat;mask:url('/icons/market/location.svg') center/contain no-repeat}
 /* All / Individuals / Pro tabs above the results */
 .seller-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 10px}
 .seller-tab{border:1.5px solid #d6e2df;background:#fff;color:#12232b;border-radius:999px;padding:7px 14px;font-weight:700;font-size:14px;cursor:pointer}
@@ -160,3 +165,26 @@ html.sxm-native-tabs body{padding-bottom:0!important}
 .seller-tabs-gap{width:8px}
 .post-kind{display:none}
 .post-wanted{display:flex;align-items:center;gap:8px;font-size:13.5px;color:#4b5f63;margin:0 0 12px;cursor:pointer}
+
+/* Card polish (2026-12-03): rows line up (location + date sit at the bottom), one photo count
+   (footer, with the site's camera icon), a tidy price line and a compact location badge. */
+.card{display:flex;flex-direction:column}
+.card .photo{border-radius:0}
+.card .photo .gallery{display:none}
+.card .body{flex:1;gap:7px}
+.card .ttl{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.card .price{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 8px;font-weight:800;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+.card .price .alt{font-size:12px;font-weight:700;color:var(--mute);background:none;border:0;padding:0}
+.card .price .price-unit{margin-left:0}
+.card .meta{margin-top:auto;align-self:flex-start;max-width:100%;padding:6px 10px;border-radius:10px;font-size:12.5px;line-height:1.35}
+.card .meta .listing-location{align-items:flex-start}
+.card .meta .listing-location::before{margin-top:1px}
+.card .card-footer{display:flex;align-items:center;gap:6px}
+.card .card-photos{display:inline-flex;align-items:center;gap:4px}
+.card .card-photos::before{content:"";width:13px;height:13px;background:currentColor;-webkit-mask:url('/icons/market/camera.svg') center/contain no-repeat;mask:url('/icons/market/camera.svg') center/contain no-repeat}
+.card .fav{filter:drop-shadow(0 1px 2px #132a2e2e)}
+.card:focus-visible{outline:3px solid var(--sea);outline-offset:3px}
+@media (hover:none){.card{transition:transform .12s ease}.card:active{transform:scale(.985)}}
+@media (prefers-reduced-motion:reduce){.card:active{transform:none}}
+/* Featured strip: same soft card as the grid (the old pinboard hard shadow clashed). */
+.board .card{box-shadow:0 2px 6px #132a2e14}

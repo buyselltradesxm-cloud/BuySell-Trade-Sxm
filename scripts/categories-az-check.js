@@ -35,7 +35,9 @@ const base = process.env.QA_BASE || "http://127.0.0.1:5173";
       }
 
       // Post form: "Price on request" only where the price is optional; ticking it empties and locks the price.
-      // admin=1 (local test login) opens the admin panel; close it so the post form is on top.
+      // admin=1 (local test login) opens the admin panel, sometimes late; let it open, then close it
+      // so the post form is on top.
+      await page.waitForTimeout(1500);
       await page.evaluate(() => { setLang("en"); if (document.getElementById("adminModal")?.classList.contains("open")) closeModal("adminModal"); openPostModal(); });
       await page.locator("#postModal.open").waitFor();
       await page.selectOption("#newCat", "beauty");

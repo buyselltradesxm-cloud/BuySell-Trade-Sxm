@@ -2484,10 +2484,10 @@ function priceHTML(l){
   return `<span class="amt cur-${listingCur}">${primary}</span><span class="alt cur-${otherCur}">≈ ${secondary}</span>${drop}`;
 }
 
-// Price as shown on a card or a listing page. Jobs and services posted
-// without a price say so instead of showing a zero.
+// Listings without a displayed positive price use the same request label in every category.
 function hasNoStatedPrice(l){
-  return postFieldProfile(l.cat, l.sub || "").priceRequired === false && !Number(l.eur) && !Number(l.usd);
+  return postFieldProfile(l.cat, l.sub || "").price === false ||
+    ![l.eur, l.usd].some(value => Number.isFinite(Number(value)) && Number(value) > 0);
 }
 function listingPriceHTML(l){
   if(!hasNoStatedPrice(l)){
@@ -2496,10 +2496,8 @@ function listingPriceHTML(l){
     return priceHTML(l) + (unit ? `<small class="price-unit">/ ${state.lang === "fr" ? unit[0] : unit[1]}</small>` : "") +
       (weekly > 0 && Number.isFinite(weekly) ? `<small class="price-unit"> · ${listingMoney(weekly, l.cur === "eur" ? "eur" : "usd")} / ${state.lang === "fr" ? "semaine (7 jours)" : "week (7 days)"}</small>` : "");
   }
-  const label = l.cat === "job"
-    ? (state.lang==="fr" ? "Salaire à convenir" : "Pay negotiable")
-    : (state.lang==="fr" ? "Prix sur demande" : "Price on request");
-  return `<span class="amt">${label}</span>`;
+  const label = state.lang === "fr" ? "Prix sur demande" : "Price on Request";
+  return `<span class="amt price-request">${label}</span>`;
 }
 
 function agoHTML(h){
@@ -2690,16 +2688,13 @@ function cardHTML(l, pinned, idx){
       </div>` : ""}
       ${status?`<div class="status-tag"><span>${status}</span></div>`:""}
       <div class="body">
-        ${profile.price ? `<div class="price">${listingPriceHTML(l)}</div>` : ""}
         <div class="ttl">${esc(titleFor(l))}</div>
+        <div class="price">${listingPriceHTML(l)}</div>
         <div class="badges">${badges.join("")}</div>
         <div class="meta">
-          <span class="area">${listingLocationHTML(l.area)}</span>
-          <span aria-hidden="true">·</span>
-          <span>${l.side === "fr" ? t().frSide : t().nlSide}</span>
-          <span aria-hidden="true">·</span>
-          <span>${agoHTML(l.ph)}</span>
+          <span class="area">${listingLocationHTML([l.area, l.side === "fr" ? t().frSide : t().nlSide].filter(Boolean).join(" · "))}</span>
         </div>
+        <div class="card-footer"><span>${agoHTML(l.ph)}</span>${profile.photos ? `<span aria-hidden="true">·</span><span class="card-photos" aria-label="${photoCount} photos">${photoCount}</span>` : ""}</div>
         ${ownerActionBarHTML(l)}
       </div>
     </article>`;
