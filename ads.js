@@ -746,6 +746,8 @@
       // same look as the page's placeholder card: picture fills the box, title + one line at the bottom
       var frame = el("span", "ad-rail-media");
       if (c.imagePosition) img.style.objectPosition = c.imagePosition;
+      // fit "contain": whole flyer shown, black bars blend with dark flyers
+      if (c.fit === "contain") { img.style.objectFit = "contain"; frame.style.background = "#0b0b0b"; }
       frame.appendChild(img);
       a.appendChild(frame);
       var words = el("span", "ad-rail-words");

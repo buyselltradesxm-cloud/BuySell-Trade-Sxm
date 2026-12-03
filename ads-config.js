@@ -229,6 +229,16 @@ window.AdsConfig = {
              fr: "Majesty Car Rental : la Majesty Experience, Chevy Tahoe noir, 7 places, transferts aéroport et VIP" },
       headline: { en: "The Majesty Experience", fr: "La Majesty Experience" },
       text: { en: "Black Chevy Tahoe, 7 seats. Get a quote on WhatsApp.", fr: "Chevy Tahoe noir, 7 places. Devis sur WhatsApp." }
+    },
+    {
+      id: "majesty-airport",
+      sponsor: "Majesty Car Rental",
+      url: "https://wa.me/17215503417",
+      image: "/ads/majesty-airport-rail.webp",           // made at the box size (560 x 1346)
+      fit: "contain",                                    // flyer with text: show it whole, never cut the edges
+      // no headline/text: the flyer carries its own words
+      alt: { en: "Majesty Car Rental: your car is already waiting when you land in Sint Maarten. Airport pick-up, VIP transfers, affordable rates",
+             fr: "Majesty Car Rental : votre voiture vous attend dès l'atterrissage à Sint Maarten. Accueil aéroport, transferts VIP, prix abordables" }
     }
     // Advertise flyer and Triple R removed from the side columns 2026-12-02 (user); rail pictures kept in /ads/.
     // Tchala Plus left out: its pictures are wide, the box is tall (only the middle would show).
