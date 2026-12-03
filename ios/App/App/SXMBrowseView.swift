@@ -1593,7 +1593,12 @@ struct SXMListingDetail: View {
                 gallery
                 VStack(alignment: .leading, spacing: 8) {
                     Text(listing.displayTitle(french: fr)).font(.title2.weight(.bold)).foregroundColor(ink)
-                    if let price = listing.priceLabel { Text(price + (listing.category == "locvoit" ? (fr ? " / jour" : " / day") : "")).font(.title3.weight(.heavy)).foregroundColor(sea) }
+                    if let price = listing.priceLabel {
+                        Text(price + (listing.category == "locvoit" ? (fr ? " / jour" : " / day") : "")).font(.title3.weight(.heavy)).foregroundColor(sea)
+                    } else {
+                        // No price: say so in the price spot, like the cards and the website.
+                        Text(fr ? "Prix sur demande" : "Price on Request").font(.title3.weight(.heavy)).foregroundColor(sea)
+                    }
                     if let weekly = listing.weeklyRateLabel(french: fr) { Text(weekly).font(.subheadline).foregroundColor(sea) }
                     HStack(spacing: 6) {
                         Label(listing.place, systemImage: "mappin.and.ellipse")
@@ -2052,9 +2057,8 @@ struct SXMZoomView: View {
 
             VStack(alignment: .leading, spacing: 4) {
                 Text(title).font(.headline).foregroundColor(.white).lineLimit(2)
-                if let price = price {
-                    Text(price).font(.title3.weight(.heavy)).foregroundColor(Color(red: 140 / 255, green: 214 / 255, blue: 226 / 255))
-                }
+                Text(price ?? (french ? "Prix sur demande" : "Price on Request"))
+                    .font(.title3.weight(.heavy)).foregroundColor(Color(red: 140 / 255, green: 214 / 255, blue: 226 / 255))
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal)

@@ -1646,9 +1646,9 @@ final class SXMBrowseScreen extends ScrollView {
         TextView title = label(displayTitle(l, french), 22, true); content.addView(title);
         content.addView(locationLabel(l, 14));
         String amount = price(l);
-        if (!amount.isEmpty()) {
-            TextView value = label(amount, 20, true); value.setTextColor(SEA); content.addView(value);
-        }
+        // No price: "Price on Request" in the price spot, like the cards and the website.
+        TextView value = label(amount.isEmpty() ? (french ? "Prix sur demande" : "Price on Request") : amount, 20, true);
+        value.setTextColor(SEA); content.addView(value);
         if (!weeklyRate(l).isEmpty()) content.addView(label(weeklyRate(l), 15, false));
         String descText = l.optString("description").trim();
         if (!descText.isEmpty()) {
@@ -1749,11 +1749,9 @@ final class SXMBrowseScreen extends ScrollView {
         name.setMaxLines(2);
         bottom.addView(name);
         String amount = price(l);
-        if (!amount.isEmpty()) {
-            TextView value = label(amount, 18, true);
-            value.setTextColor(Color.rgb(140, 214, 226));
-            bottom.addView(value);
-        }
+        TextView value = label(amount.isEmpty() ? (french ? "Prix sur demande" : "Price on Request") : amount, 18, true);
+        value.setTextColor(Color.rgb(140, 214, 226));
+        bottom.addView(value);
         AdView ad = viewerAd(bottom);
         root.addView(bottom, new LinearLayout.LayoutParams(-1, -2));
         viewer.setOnDismissListener(d -> { if (ad != null) ad.destroy(); });
