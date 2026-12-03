@@ -1,0 +1,13 @@
+FRANÇAIS
+Nouvelles fiches d'annonces : lieu en badge, lignes alignées, nombre de photos.
+« Prix sur demande » quand une annonce n'a pas de prix.
+Boulangeries, plats et traiteurs : le prix est maintenant facultatif.
+Description de l'annonce dans un encadré plus lisible.
+Corrections de bugs et amélioration de la stabilité.
+
+ENGLISH
+New listing cards: location badge, aligned rows, photo count.
+"Price on Request" when a listing has no price.
+Bakeries, meals and catering: price is now optional.
+Listing description in an easier-to-read box.
+Bug fixes and stability improvements.
