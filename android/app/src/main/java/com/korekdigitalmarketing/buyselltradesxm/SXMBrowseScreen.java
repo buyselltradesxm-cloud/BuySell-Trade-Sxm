@@ -1039,7 +1039,6 @@ final class SXMBrowseScreen extends ScrollView {
         }
         int width = getResources().getDisplayMetrics().widthPixels;
         boolean twoColumns = width >= dp(300);
-        int adAfter = shown.size() <= 4 ? 2 : shown.size() <= 12 ? 4 : 8;
         for (int i = 0; i < Math.min(shown.size(), visibleLimit); i += twoColumns ? 2 : 1) {
             LinearLayout row = new LinearLayout(getContext());
             LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-1, -2); rp.bottomMargin = dp(16);
@@ -1054,9 +1053,11 @@ final class SXMBrowseScreen extends ScrollView {
                     LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(0, 1, 1); sp.leftMargin = dp(14); row.addView(spacer, sp);
                 }
             }
+            // Order (owner, 2026-12-03, same as the website and iOS): 2 posts, the Google ad,
+            // 2 posts, the sponsor box (Majesty), small banners after posts 8 and 20, restaurant after 16.
             int posts = i + (twoColumns ? 2 : 1); // posts drawn so far
-            if (!savedOnly && shown.size() > posts && (posts == adAfter / 2 || posts == adAfter + 4)) {
-                View banner = smallAd(posts == adAfter / 2 ? 0 : 1);
+            if (!savedOnly && shown.size() > posts && (posts == 8 || posts == 20)) {
+                View banner = smallAd(posts == 8 ? 0 : 1);
                 if (banner != null) {
                     if (banner.getParent() != null) ((ViewGroup) banner.getParent()).removeView(banner);
                     LinearLayout.LayoutParams smallParams = new LinearLayout.LayoutParams(-1, -2);
@@ -1064,19 +1065,17 @@ final class SXMBrowseScreen extends ScrollView {
                     grid.addView(banner, smallParams);
                 }
             }
-            if (i + (twoColumns ? 2 : 1) == adAfter && shown.size() > adAfter) {
-                if (!savedOnly) {
-                    int previousHeight = sponsoredFeed.getLayoutParams() == null ? 1 : sponsoredFeed.getLayoutParams().height;
-                    grid.addView(sponsoredFeed, new LinearLayout.LayoutParams(-1, previousHeight));
-                    if (sponsoredFeed.getUrl() == null) sponsoredFeed.loadCampaign(french);
-                    sponsoredFeed.post(sponsoredFeed::refreshVisibility);
-                }
-                if (!savedOnly) {
-                    LinearLayout.LayoutParams adParams = new LinearLayout.LayoutParams(-1, -2);
-                    adParams.topMargin = dp(6);
-                    adParams.bottomMargin = dp(18);
-                    grid.addView(adContainer, adParams);
-                }
+            if (!savedOnly && posts == 2 && shown.size() > 2) {
+                LinearLayout.LayoutParams adParams = new LinearLayout.LayoutParams(-1, -2);
+                adParams.topMargin = dp(6);
+                adParams.bottomMargin = dp(18);
+                grid.addView(adContainer, adParams);
+            }
+            if (!savedOnly && posts == 4 && shown.size() > 4) {
+                int previousHeight = sponsoredFeed.getLayoutParams() == null ? 1 : sponsoredFeed.getLayoutParams().height;
+                grid.addView(sponsoredFeed, new LinearLayout.LayoutParams(-1, previousHeight));
+                if (sponsoredFeed.getUrl() == null) sponsoredFeed.loadCampaign(french);
+                sponsoredFeed.post(sponsoredFeed::refreshVisibility);
             }
             if (!savedOnly && i + (twoColumns ? 2 : 1) == 16 && shown.size() > 16) {
                 int previousHeight = sponsoredRestaurant.getLayoutParams() == null ? 1 : sponsoredRestaurant.getLayoutParams().height;

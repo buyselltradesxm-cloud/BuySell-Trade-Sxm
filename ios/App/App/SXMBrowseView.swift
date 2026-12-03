@@ -1062,9 +1062,8 @@ struct SXMListingGrid: View {
     @ObservedObject var model: SXMBrowseModel
     var sponsoredRevision: Int? = nil
     @Environment(\.sizeCategory) private var sizeCategory
-    private var adAfter: Int { listings.count <= 4 ? 2 : listings.count <= 12 ? 4 : 8 }
-    /// Two small AdMob banners between posts, on Discover only. They sit a row or two away from the
-    /// larger ad block (after `adAfter` posts) so two Google ads never touch.
+    /// Two small AdMob banners between posts, on Discover only. They sit rows away from the
+    /// larger ad block (after post 2) so two Google ads never touch.
     /// The rows are split by the data only, so showing or hiding a banner never rebuilds them
     /// (a rebuild would close a listing that is open).
     @ViewBuilder
@@ -1080,24 +1079,29 @@ struct SXMListingGrid: View {
         }
     }
 
+    /// Order (owner, 2026-12-03, same as the website): 2 posts, the Google ad, 2 posts, the
+    /// sponsor box (Majesty), then small banners after post 8 and post 20, restaurant after 16.
     var body: some View {
         VStack(spacing: 20) {
-            rowsWithSmallBanner(Array(listings.prefix(adAfter)), after: adAfter / 2)
+            listingRows(Array(listings.prefix(2)))
+            // Saved already has the pinned bottom banner (bottomAd): one Google ad per screen.
+            if listings.count > 2 && model.adsAllowed && !model.showingSaved {
+                SXMInlineAdSection(french: model.french, unit: SXMAdUnit.homeFeedRect)
+            }
+            if listings.count > 2 {
+                listingRows(Array(listings.prefix(4).dropFirst(2)))
+            }
             if sponsoredRevision != nil, !model.showingSaved && model.discoverVisible {
                 SXMSponsoredSection(origin: model.sponsoredOrigin, placement: "feed", french: model.french)
             }
-            // Saved already has the pinned bottom banner (bottomAd): one Google ad per screen.
-            if listings.count > adAfter && model.adsAllowed && !model.showingSaved {
-                SXMInlineAdSection(french: model.french, unit: SXMAdUnit.homeFeedRect)
-            }
             if listings.count > 16 && sponsoredRevision != nil && !model.showingSaved {
-                rowsWithSmallBanner(Array(listings[adAfter..<16]), after: 4)
+                rowsWithSmallBanner(Array(listings[4..<16]), after: 4)
                 if model.discoverVisible {
                     SXMSponsoredSection(origin: model.sponsoredOrigin, placement: "restaurant", french: model.french)
                 }
-                listingRows(Array(listings.dropFirst(16)))
-            } else if listings.count > adAfter {
-                rowsWithSmallBanner(Array(listings.dropFirst(adAfter)), after: 4)
+                rowsWithSmallBanner(Array(listings.dropFirst(16)), after: 4)
+            } else if listings.count > 4 {
+                rowsWithSmallBanner(Array(listings.dropFirst(4)), after: 4)
             }
         }.padding(.horizontal, 16)
     }
