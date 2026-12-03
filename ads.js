@@ -699,7 +699,8 @@
   // Desktop side columns (.ad-rail left/right, shown from 1500px wide).
   // Both sides take turns through AdsConfig.rails.ads: left shows ad N, right ad N+1,
   // so the two sides never show the same ad. No ads -> the page's placeholder cards stay.
-  var railStep = 0, railTimer = null;
+  // random start: each visit picks which ad shows first (and on which side)
+  var railStep = Math.floor(Math.random() * 1000), railTimer = null;
   function fillRails() {
     var ads = ((CFG.rails && CFG.rails.ads) || []).filter(function (c) {
       return c && safeHttpUrl(c.url) && safeImageSrc(L(c.image));
@@ -719,7 +720,7 @@
       box.style.minHeight = c.aspect ? "0" : "";
       box.classList.add("ad-rail-filled");
     });
-    if (ads.length > 2) {
+    if (ads.length > 1) {   // two ads: they swap sides
       clearTimeout(railTimer);
       railTimer = setTimeout(function next() {
         // wait while the tab is hidden or the visitor is pointing at a side ad

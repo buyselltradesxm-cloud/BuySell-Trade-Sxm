@@ -217,18 +217,20 @@ window.AdsConfig = {
   rails: {
     rotateSeconds: 8,
     ads: [
-    // 2026-12-03 (owner): only the Majesty arrival flyer, on both sides (listed twice: left + right).
-    // The Majesty video and the smaller airport flyer were removed from the side columns.
+    // 2026-12-03 (owner): the Majesty video and the arrival flyer, one per side, in a random
+    // order on each visit, swapping sides every time the longest one has played (ads.js fillRails).
     {
-      id: "majesty-arrival",
+      id: "majesty-car-rental",
       sponsor: "Majesty Car Rental",
       url: "https://wa.me/17215503417",
-      image: "/ads/majesty-arrival-rail.webp",           // 724 x 2172 flyer
-      fit: "contain",                                    // flyer with text: show it whole, never cut the edges
-      aspect: "724 / 2172",                              // box takes the flyer's shape: no black bars
-      // no headline/text: the flyer carries its own words
-      alt: { en: "Majesty Car Rental: that feeling when you land in Sint Maarten and your car is already waiting. Airport pick-up, VIP transfers, affordable rates",
-             fr: "Majesty Car Rental : votre voiture vous attend dès l'atterrissage à Sint Maarten. Accueil aéroport, transferts VIP, prix abordables" }
+      video: "/ads/majesty-experience.mp4?v=small",   // the Majesty Experience (Tahoe), plays muted
+      image: "/ads/majesty-video-poster.webp",          // shown until the video starts
+      seconds: 25,                                       // stays longer than the photos (8 s)
+      imagePosition: "80% 50%",                          // shows more of the right side (handle, letter board)
+      alt: { en: "Majesty Car Rental: the Majesty Experience, black Chevy Tahoe, 7 seats, airport transfers and VIP rides",
+             fr: "Majesty Car Rental : la Majesty Experience, Chevy Tahoe noir, 7 places, transferts aéroport et VIP" },
+      headline: { en: "The Majesty Experience", fr: "La Majesty Experience" },
+      text: { en: "Black Chevy Tahoe, 7 seats. Get a quote on WhatsApp.", fr: "Chevy Tahoe noir, 7 places. Devis sur WhatsApp." }
     },
     {
       id: "majesty-arrival",
