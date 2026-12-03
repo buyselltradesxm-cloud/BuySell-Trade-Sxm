@@ -1,0 +1,7 @@
+Please check:
+
+1. Home: 2 posts, then a Google ad, then 2 posts, then the Majesty Car Rental box.
+2. Listing cards: teal location badge, aligned rows, camera icon with the photo count.
+3. A post with no price shows "Price on Request" on the card, the listing page and the photo viewer.
+4. Food & Drinks (bakery, meals, catering): you can post without a price.
+5. Listing page: the description sits in a tinted box.
