@@ -28,9 +28,14 @@ const CATS = [
   {id:"tourism", fr:"Excursions & activités", en:"Tours & activities"},
   {id:"transport", fr:"Taxis & transferts", en:"Taxis & transfers"},
   {id:"pro",  fr:"Matériel pro",            en:"Business gear"},
-  {id:"bonplan", fr:"Bons plans",           en:"Deals"},
   {id:"autres", fr:"Plus",                  en:"More"}
 ];
+// Categories in alphabetical order of the shown language: "All" first, "More" last.
+// Sorted in place, so every list built from CATS (rail, filters, post form, apps) follows.
+function sortCats(lang){
+  const pinned = {all:-1, autres:1};
+  CATS.sort((a, b) => (pinned[a.id] || 0) - (pinned[b.id] || 0) || a[lang].localeCompare(b[lang], lang));
+}
 
 const CONDS = [
   {id:"neuf",  fr:"Neuf",           en:"New"},
@@ -43,8 +48,7 @@ const CONDS = [
 const SUBCATS = {
   dining:{fr:"Restaurants, bars & sorties",en:"Restaurants, bars & nightlife",groups:[
     {fr:"Manger & boire",en:"Food & drink venues",items:[
-      {id:"restaurants",fr:"Restaurants",en:"Restaurants"},
-      {id:"bars",fr:"Bars & pubs",en:"Bars & pubs"},
+      {id:"restaurants",fr:"Restaurants / Bars",en:"Restaurants / Bars"},
       {id:"beach-clubs",fr:"Beach bars & clubs de plage",en:"Beach bars & beach clubs"},
       {id:"cafes",fr:"Cafés & salons de thé",en:"Cafés & tea rooms"},
       {id:"snack-food-trucks",fr:"Snacks & food trucks",en:"Snack bars & food trucks"},
@@ -140,7 +144,6 @@ const SUBCATS = {
         {id:"car-sale", fr:"Voitures", en:"Cars"},
         {id:"van-sale", fr:"Fourgons et fourgonnettes", en:"Vans"},
         {id:"truck-sale", fr:"Trucks / utilitaires", en:"Trucks"},
-        {id:"atv-sale", fr:"Quads & buggys", en:"ATVs & buggies"},
         {id:"vehicle-trailers", fr:"Remorques", en:"Trailers"},
         {id:"dealer-inventory", fr:"Inventaire concessionnaire", en:"Dealer inventory"},
         {id:"vehicle-other", fr:"Autre véhicule", en:"Other vehicle"}
@@ -172,7 +175,6 @@ const SUBCATS = {
       ]},
       {fr:"Pièces & équipements", en:"Parts & equipment", items:[
         {id:"motorbike-parts", fr:"Pièces moto & scooter", en:"Motorbike & scooter parts"},
-        {id:"bike-equipment", fr:"Équipements vélo", en:"Bike equipment"},
         {id:"helmets-gear", fr:"Casques & protections", en:"Helmets & riding gear"}
       ]},
       {fr:"Services", en:"Services", items:[
@@ -1098,7 +1100,7 @@ const L = [
   {id:26,t:"Cours de français & anglais, particuliers",       cat:"serv",  side:"fr", area:"Marigot",       cond:"neuf", cur:"eur", eur:0, usd:0, ph:17, pics:1, pro:false, urgent:false, salary:true},
   {id:27,t:"Hyundai i10 automatique à louer - journée ou semaine", cat:"locvoit", side:"nl", area:"Maho", cond:"tbe", cur:"usd", eur:42, usd:45, ph:2, pics:7, pro:true, urgent:false, delivery:"pickup"},
   {id:28,t:"2 billets concert local samedi soir",             cat:"billet",side:"fr", area:"Marigot",       cond:"neuf", cur:"eur", eur:35, usd:38, ph:6, pics:2, pro:false, urgent:true},
-  {id:29,t:"Bon plan: lot parasol + 2 chaises plage",         cat:"bonplan",side:"nl", area:"Mullet Bay",   cond:"bon",  cur:"usd", eur:55, usd:60, ph:10, pics:4, pro:false, urgent:false},
+  {id:29,t:"Bon plan: lot parasol + 2 chaises plage",         cat:"lois",  side:"nl", area:"Mullet Bay",   cond:"bon",  cur:"usd", eur:55, usd:60, ph:10, pics:4, pro:false, urgent:false},
   {id:30,t:"Cartons de déménagement propres, lot complet",    cat:"autres",side:"fr", area:"Concordia",     cond:"bon",  cur:"eur", eur:20, usd:22, ph:13, pics:3, pro:false, urgent:false},
   {id:31,t:"Colombo de poulet maison - portion à emporter", te:"Homemade chicken colombo - takeaway portion", cat:"food", sub:"prepared-food", side:"fr", area:"Marigot", cond:"neuf", cur:"eur", eur:12, usd:13, ph:2, pics:3, pro:true, urgent:false, feat:true, delivery:"pickup", desc:"Préparé le jour même. Commande avant 11 h et retrait à Marigot entre 12 h et 14 h.", desce:"Prepared the same day. Order before 11 a.m. and collect in Marigot between noon and 2 p.m."},
   {id:32,t:"Panier de fruits et légumes locaux", te:"Local fruit and vegetable box", cat:"food", sub:"fresh-produce", side:"nl", area:"Philipsburg", cond:"neuf", cur:"usd", eur:23, usd:25, ph:4, pics:5, pro:true, urgent:false, delivery:"delivery", desc:"Produits locaux de saison. Réservez votre panier dans le chat et récupérez-le à Philipsburg.", desce:"Seasonal local produce. Reserve your box in chat and collect it in Philipsburg."},
@@ -3641,6 +3643,7 @@ function updateTermsConsentLabel(el){
 function setLang(lang, remember = true){
   if(!I18N[lang]) lang = "en";
   state.lang = lang;
+  sortCats(lang);
   if(remember) state.langExplicit = true;
   try { localStorage.setItem("bst_lang", lang); } catch(e) {}
   document.documentElement.lang = lang;
@@ -7288,6 +7291,20 @@ function setPostOptionVisibility(optionId, controlId, visible){
   if(control) control.disabled = !visible;
 }
 
+// "Price on request" for listings whose price is optional (barber, hairdresser, services, jobs…):
+// ticking it empties the price, so the listing shows "Price on Request".
+function syncPriceRequest(allowed){
+  const option = document.getElementById("postPriceRequestOption");
+  const box = document.getElementById("newPriceRequest");
+  const price = document.getElementById("newPrice");
+  if(!option || !box || !price) return;
+  option.hidden = !allowed;
+  if(!allowed) box.checked = false;
+  const text = option.querySelector("span");
+  if(text) text.textContent = state.lang === "fr" ? "Prix sur demande" : "Price on request";
+  if(box.checked) price.value = "";
+  price.disabled = box.checked;
+}
 function applyPostFieldProfile(){
   const cat = document.getElementById("newCat")?.value || "";
   const sub = document.getElementById("newSubcatField")?.hidden ? "" : document.getElementById("newSubcat")?.value || "";
@@ -7295,6 +7312,7 @@ function applyPostFieldProfile(){
   refreshPostAreasForProfile(profile);
   setPostFieldVisibility("postPhotosField", profile.photos);
   setPostFieldVisibility("postPriceField", profile.price, profile.priceRequired === false ? null : "newPrice");
+  syncPriceRequest(profile.price && profile.priceRequired === false);
   const optional = state.lang === "fr" ? " (facultatif)" : " (optional)";
   const photosLabel = document.querySelector("#postPhotosField > label");
   if(photosLabel) photosLabel.textContent = t().photosLabel + (profile.photosRequired ? "" : optional);
@@ -7698,11 +7716,11 @@ const CAT_SHORT = {
   all:{fr:"Tout",en:"All"}, voit:{fr:"Véhi\u00ADcules",en:"Vehicles"}, immo:{fr:"Immo\u00ADbilier",en:"Property"},
   elec:{fr:"Électro\u00ADnique",en:"Elec\u00ADtronics"}, meub:{fr:"Maison",en:"Home"}, mode:{fr:"Mode",en:"Fashion"},
   job:{fr:"Emploi",en:"Jobs"}, serv:{fr:"Services",en:"Services"}, pets:{fr:"Animaux",en:"Pets"},
-  bat:{fr:"Bateaux",en:"Boats"}, gaming:{fr:"Gaming",en:"Gaming"}, beauty:{fr:"Beauté",en:"Beauty"},
-  scoot:{fr:"Motos & vélos",en:"Bikes"}, locvoit:{fr:"Location auto",en:"Car rental"}, menag:{fr:"Électro\u00ADménager",en:"House\u00ADhold"},
-  dining:{fr:"Restaurants & bars",en:"Dining & bars"}, tourism:{fr:"Excursions",en:"Activities"}, transport:{fr:"Taxis",en:"Transfers"},
+  bat:{fr:"Bateaux",en:"Boats"}, gaming:{fr:"Jeux vidéo",en:"Gaming"}, beauty:{fr:"Beauté",en:"Beauty"},
+  scoot:{fr:"Motos & vélos",en:"Motorbikes"}, locvoit:{fr:"Location auto",en:"Car rental"}, menag:{fr:"Électro\u00ADménager",en:"House\u00ADhold"},
+  dining:{fr:"Restaurants & bars",en:"Restaurants"}, tourism:{fr:"Excursions",en:"Tours"}, transport:{fr:"Taxis",en:"Taxis"},
   food:{fr:"Alimen\u00ADtation",en:"Food"}, lois:{fr:"Loisirs",en:"Leisure"}, billet:{fr:"Billet\u00ADterie",en:"Tickets"},
-  pro:{fr:"Matériel pro",en:"Pro gear"}, bonplan:{fr:"Bons plans",en:"Deals"}, autres:{fr:"Plus",en:"More"}
+  pro:{fr:"Matériel pro",en:"Business gear"}, autres:{fr:"Plus",en:"More"}
 };
 const catPhoneLayout = window.matchMedia("(max-width:620px)");
 

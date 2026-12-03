@@ -392,9 +392,20 @@ enum SXMCategories {
         ("tourism", "Excursions & activités", "Tours & activities", "binoculars"),
         ("transport", "Taxis & transferts", "Taxis & transfers", "bus"),
         ("pro", "Matériel pro", "Business gear", "hammer"),
-        ("bonplan", "Bons plans", "Deals", "tag"),
         ("autres", "Plus", "More", "ellipsis.circle")
     ]
+    /// A-Z in the shown language, "More" last (same order as the website).
+    static func sorted(french: Bool) -> [(id: String, fr: String, en: String, symbol: String)] {
+        let locale = Locale(identifier: french ? "fr" : "en")
+        let rest = all.filter { $0.id != "autres" }
+        let ordered = rest.sorted { a, b in
+            let left = french ? a.fr : a.en
+            let right = french ? b.fr : b.en
+            return left.compare(right, options: [.caseInsensitive, .diacriticInsensitive], locale: locale) == .orderedAscending
+        }
+        let more = all.filter { $0.id == "autres" }
+        return ordered + more
+    }
     static func name(_ id: String?, french: Bool) -> String? {
         all.first { $0.id == id }.map { french ? $0.fr : $0.en }
     }
@@ -1034,7 +1045,7 @@ struct SXMBrowseView: View {
                 Section(header: Text(fr ? "Catégorie" : "Category")) {
                     Picker(fr ? "Catégorie" : "Category", selection: $category) {
                         Text(fr ? "Toutes les catégories" : "All categories").tag(String?.none)
-                        ForEach(SXMCategories.all, id: \.id) { c in Text(fr ? c.fr : c.en).tag(String?.some(c.id)) }
+                        ForEach(SXMCategories.sorted(french: fr), id: \.id) { c in Text(fr ? c.fr : c.en).tag(String?.some(c.id)) }
                     }.pickerStyle(.inline).labelsHidden()
                 }
                 Button(fr ? "Tout effacer" : "Clear all") { category = nil; side = nil; area = nil; query = "" }

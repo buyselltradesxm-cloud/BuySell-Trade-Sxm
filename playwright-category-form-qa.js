@@ -6,11 +6,11 @@ const base = process.env.APP_QA_BASE_URL || "http://localhost:5173";
 // condition, options and vehicle fields.
 const cases = [
   {cat:"dining",sub:"restaurants",visible:["postPhotosField"],hidden:["postPriceField","postCurrencyField","postConditionField","postOptionsField","vehicleFields"],noPrice:true},
-  {cat:"dining",sub:"bars",visible:["postPhotosField"],hidden:["postPriceField","postCurrencyField"],noPrice:true},
+  {cat:"dining",sub:"restaurants",visible:["postPhotosField"],hidden:["postPriceField","postCurrencyField"],noPrice:true},
   {cat:"tourism",sub:"boat-trips",visible:["postPhotosField","postPriceField","postCurrencyField"],optional:true},
   {cat:"transport",sub:"airport-transfer",visible:["postPhotosField","postPriceField","postCurrencyField"],optional:true},
   { cat:"serv", sub:"plumber", visible:["postPhotosField","postPriceField","postCurrencyField"], hidden:["postConditionField","postOptionsField","vehicleFields"], optional:true },
-  { cat:"job", sub:"hiring", visible:["postPhotosField","postPriceField","postCurrencyField"], hidden:["postConditionField","postOptionsField","vehicleFields"], optional:true },
+  { cat:"job", sub:"hospitality", visible:["postPhotosField","postPriceField","postCurrencyField"], hidden:["postConditionField","postOptionsField","vehicleFields"], optional:true },
   { cat:"voit", sub:"car-sale", visible:["postPhotosField","postPriceField","postCurrencyField","postConditionField","postOptionsField","vehicleFields"] },
   { cat:"voit", sub:"auto-parts", visible:["postPhotosField","postPriceField","postConditionField"], hidden:["vehicleFields"] },
   { cat:"immo", sub:"sale-house", visible:["postPhotosField","postPriceField","postCurrencyField","postOptionsField"], hidden:["postConditionField","vehicleFields"] },

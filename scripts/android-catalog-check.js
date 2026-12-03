@@ -22,7 +22,14 @@ const base = process.env.QA_BASE || "http://127.0.0.1:5173";
     await page.addScriptTag({ url: "/native-ios.js" });
     await page.waitForFunction(() => window.__catalogs.length > 0, null, { timeout: 10000 });
     const first = await page.evaluate(() => window.__catalogs[window.__catalogs.length - 1]);
-    assert.deepEqual(first.cats.slice(0, 3).map((c) => c[0]), ["voit", "scoot", "locvoit"], "the website's order");
+    // A-Z in the shown language, "More" (autres) last, Deals gone (2026-12-03).
+    const sortedAZ = (cats, l) => {
+      const names = cats.filter((c) => c[0] !== "autres").map((c) => c[1]);
+      assert.deepEqual(names, [...names].sort((a, b) => a.localeCompare(b, l)), `the website's A-Z order (${l})`);
+      assert.equal(cats[cats.length - 1][0], "autres", "More stays last");
+    };
+    sortedAZ(first.cats, await page.evaluate(() => state.lang));
+    assert.ok(!first.cats.some((c) => c[0] === "bonplan"), "Deals removed");
     assert.ok(first.subs.voit.some(([id]) => id === "auto-body-repair"), "subcategories travel with it");
     assert.ok(first.subs.scoot.some(([id]) => id === "bicycle-sale"));
     const lang = await page.evaluate(() => state.lang);
@@ -31,6 +38,7 @@ const base = process.env.QA_BASE || "http://127.0.0.1:5173";
     const after = await page.evaluate(() => window.__catalogs[window.__catalogs.length - 1]);
     const voit = after.cats.find((c) => c[0] === "voit")[1];
     assert.equal(voit, lang === "fr" ? "Vehicles" : "Véhicules", "names follow a language change");
+    sortedAZ(after.cats, lang === "fr" ? "en" : "fr");
     assert.deepEqual(errors, []);
     console.log("Android category list: website order, subcategories, language change passed");
   } finally { await browser.close(); }

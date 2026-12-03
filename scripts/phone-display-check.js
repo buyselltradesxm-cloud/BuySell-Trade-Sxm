@@ -19,7 +19,8 @@ const cases = [
 ];
 
 for (const file of ["app-index.js", "app-marketplace.js"]) {
-  const src = fs.readFileSync(path.join(__dirname, "..", file), "utf8");
+  // Windows checkouts have CRLF line endings; the function lookup below expects \n.
+  const src = fs.readFileSync(path.join(__dirname, "..", file), "utf8").replace(/\r\n/g, "\n");
   const grab = (name) => {
     const m = src.match(new RegExp(`function ${name}\\(phone\\)\\{[\\s\\S]*?\\n\\}\\n`));
     assert(m, `${file}: ${name} not found`);

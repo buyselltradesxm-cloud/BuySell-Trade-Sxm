@@ -19,3 +19,8 @@
 #postForm #postSubmitBtn{background:#15803D;border-color:#15803D;color:#fff;font-weight:800}
 @media (hover:hover){#postForm #postSubmitBtn:hover{background:#166534;border-color:#166534}}
 #postForm #postSubmitBtn:focus-visible{outline:3px solid #15803D;outline-offset:3px}
+
+/* "Price on request" under the price field (optional prices: barber, services, jobs…). */
+.price-request-option{display:flex;align-items:center;gap:8px;margin-top:8px;min-height:44px;font-weight:700;cursor:pointer}
+.price-request-option input{width:20px;height:20px;margin:0;accent-color:var(--sea)}
+#newPrice:disabled{opacity:.5}

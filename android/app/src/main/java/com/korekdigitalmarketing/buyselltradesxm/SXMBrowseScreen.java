@@ -78,7 +78,6 @@ final class SXMBrowseScreen extends ScrollView {
             {"lois", "loisirs leisure"},
             {"billet", "billetterie tickets"},
             {"pro", "materiel pro business gear"},
-            {"bonplan", "bons plans deals"},
             {"scooter-sale", "scooter scooters moto motos motorcycle motorcycles motorbike motorbikes bike bikes"},
             {"motorbike-sale", "scooter scooters moto motos motorcycle motorcycles motorbike motorbikes bike bikes"},
             {"motorbike-parts", "scooter scooters moto motos motorcycle motorcycles motorbike motorbikes bike bikes"},
@@ -651,15 +650,15 @@ final class SXMBrowseScreen extends ScrollView {
         } else {
             String[] ids = {"voit", "scoot", "locvoit", "immo", "elec", "meub", "menag", "mode", "job", "serv",
                 "beauty", "pets", "bat", "gaming", "lois", "billet", "food", "dining", "tourism", "transport",
-                "pro", "bonplan", "autres"};
+                "pro", "autres"};
             String[] fr = {"Véhicules", "Motos, scooters & vélos", "Location de voitures", "Immobilier", "Électronique",
                 "Maison & meubles", "Électroménager", "Mode", "Emploi", "Services", "Beauté", "Animaux", "Bateaux",
                 "Jeux vidéo", "Loisirs & sport", "Billetterie", "Alimentation", "Restaurants & bars",
-                "Excursions & activités", "Taxis & transferts", "Matériel pro", "Bons plans", "Plus"};
+                "Excursions & activités", "Taxis & transferts", "Matériel pro", "Plus"};
             String[] en = {"Vehicles", "Motorbikes, scooters & bikes", "Car rentals", "Property", "Electronics",
                 "Home & furniture", "Household equipment", "Fashion", "Jobs", "Services", "Beauty", "Pets", "Boats",
                 "Gaming", "Leisure & sport", "Tickets", "Food & drinks", "Restaurants & bars", "Tours & activities",
-                "Taxis & transfers", "Business gear", "Deals", "More"};
+                "Taxis & transfers", "Business gear", "More"};
             for (int i = 0; i < ids.length; i++) { idList.add(ids[i]); nameList.add(french ? fr[i] : en[i]); }
         }
         new android.app.AlertDialog.Builder(getContext())
