@@ -184,14 +184,14 @@ window.AdsConfig = {
       feedSlot: "feed-after-10",  // only the 3rd feed box (Majesty keeps the 1st)
       weight: 1,
       sponsor: "Buy Sell Trade SXM",
-      url: "https://wa.me/17215841555?text=" + encodeURIComponent("Hi, I want to advertise my business on Buy Sell Trade SXM."),
-      image: "/ads/bst-advertise-en.webp",
+      url: "mailto:buyselltradesxm@gmail.com?subject=" + encodeURIComponent("Advertise my business on Buy Sell Trade SXM"),
+      image: "/ads/bst-advertise-video-poster.webp",   // the video plays instead (campaignReels below)
       alt: { en: "Advertise your business on Buy Sell Trade SXM: first month free, from $25/month",
              fr: "Faites la pub de votre commerce sur Buy Sell Trade SXM : 1er mois offert, dès 25 $/mois" },
       headline: { en: "Advertise your business here", fr: "Votre commerce ici" },
       text: { en: "First month free. From $25/month, Pro members save 20%.",
               fr: "1er mois offert. Dès 25 $/mois, -20 % pour les membres Pro." },
-      cta: { en: "Ask us on WhatsApp", fr: "Écrivez-nous sur WhatsApp" }
+      cta: { en: "Email us: buyselltradesxm@gmail.com", fr: "Écrivez-nous : buyselltradesxm@gmail.com" }
     },
     {
       id: "example-disabled",
@@ -266,6 +266,12 @@ window.AdsConfig = {
   },
 
   campaignReels: {
+    "bst-advertise": {
+      videoOnly: true,   // no flyer slides: only the video, played again and again
+      aspect: "9/16",    // vertical video: tall frame so it fills the box
+      video: "/ads/bst-advertise-video.mp4",          // 480 px, 3.3 MB
+      videoPoster: "/ads/bst-advertise-video-poster.webp"
+    },
     "tchala-plus": {
       placement: "content-1",
       cover: "/ads/tchala-plus-all-in-one.webp",

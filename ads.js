@@ -130,6 +130,10 @@
   function safeHttpUrl(u) {
     return typeof u === "string" && /^https?:\/\//i.test(u) ? u : "";
   }
+  // Ad links may also be an email address (mailto:), never javascript: or other schemes.
+  function safeAdLink(u) {
+    return safeHttpUrl(u) || (typeof u === "string" && /^mailto:[^\s"<>]+@[^\s"<>]+$/i.test(u) ? u : "");
+  }
   // Images may also be a same-origin repo path (e.g. "/ads/foo.jpg", per
   // ADS_SETUP.md) — allow a single leading slash, but not "//host/..."
   // (protocol-relative, i.e. an off-site URL in disguise).
@@ -141,7 +145,7 @@
   // ---- pickers -----------------------------------------------------
   function pickCampaign(key, container) {
     var list = (CFG.campaigns || []).filter(function (c) {
-      if (!c || !safeHttpUrl(c.url)) return false;
+      if (!c || !safeAdLink(c.url)) return false;
       if (!(c.placements || []).some(function (p) { return p === key; })) return false;
       var reel = CFG.campaignReels && CFG.campaignReels[c.id];
       if (key === "feed" && reel && reel.onceInFeed &&
@@ -346,13 +350,14 @@
     // byLanguage: the visitor's language flyer first, the other one last
     var own = reel.byLanguage && reel.byLanguage[lang() === "fr" ? "fr" : "en"], other = reel.byLanguage && reel.byLanguage[lang() === "fr" ? "en" : "fr"];
     // cover: a fixed first slide; the language flyers then follow it
-    var images = [reel.cover || own || cover].concat(reel.flyers || [], reel.cover && own ? [own] : [], other ? [other] : []).map(safeImageSrc).filter(Boolean);
+    var images = reel.videoOnly ? [] : [reel.cover || own || cover].concat(reel.flyers || [], reel.cover && own ? [own] : [], other ? [other] : []).map(safeImageSrc).filter(Boolean);
     var place = Math.min(images.length, Math.max(0, (reel.videoPosition || images.length + 1) - 1));
-    var show = renderReel(images, reel.video, place, safeImageSrc(reel.videoPoster), reel.firstMs);
+    var show = renderReel(images, reel.video, place, safeImageSrc(reel.videoPoster) || cover, reel.firstMs);
+    if (/^\d+\/\d+$/.test(reel.aspect || "")) show.stage.style.aspectRatio = reel.aspect;
     function link(cls) {
       var a = el("a", cls);
       a.href = href;
-      a.target = "_blank";
+      if (!/^mailto:/i.test(href)) a.target = "_blank";   // email opens the mail app, no empty tab
       a.rel = "sponsored noopener nofollow";
       a.addEventListener("click", function () { track("ad_click", { slot: key, type: "campaign", id: c.id }); });
       return a;
@@ -379,7 +384,7 @@
   }
 
   function renderCampaign(container, key, c) {
-    var href = safeHttpUrl(c.url);
+    var href = safeAdLink(c.url);
     var note = key === "content-1" && CFG.campaignDownloadNotes && CFG.campaignDownloadNotes[c.id];
     var downloadUrl = note && safeHttpUrl(note.url);
     if (downloadUrl) href = downloadUrl;
