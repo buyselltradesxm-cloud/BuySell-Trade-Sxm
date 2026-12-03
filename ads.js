@@ -713,6 +713,10 @@
       var c = ads[(railStep + i) % ads.length];
       wait = Math.max(wait, c.seconds || base);
       box.replaceChildren(railLink(c, side));
+      // aspect: the box takes the picture's shape (still capped by the screen height in CSS)
+      box.style.aspectRatio = c.aspect || "";
+      box.style.height = c.aspect ? "auto" : "";
+      box.style.minHeight = c.aspect ? "0" : "";
       box.classList.add("ad-rail-filled");
     });
     if (ads.length > 2) {
@@ -840,7 +844,7 @@
       ".ad-managed{border:0!important;background:none!important;padding:0!important;}",
       /* side columns: as tall as the screen below the sticky header (top:118px) */
       /* side columns: same tall box as the page's placeholder cards, the ad fills it edge to edge */
-      ".ad-rail.ad-rail-filled{width:100%;max-width:280px;height:min(620px,calc(100vh - 136px));min-height:420px;background:#132a2e;}",
+      ".ad-rail.ad-rail-filled{width:100%;max-width:280px;height:min(620px,calc(100vh - 136px));min-height:420px;max-height:calc(100vh - 136px);background:#132a2e;}",
       ".ad-rail-link{position:relative;display:block;height:100%;color:#fff;text-decoration:none;animation:ad-rail-in .5s ease;}",
       "@keyframes ad-rail-in{from{opacity:0}to{opacity:1}}",
       "@media(prefers-reduced-motion:reduce){.ad-rail-link{animation:none;}}",
