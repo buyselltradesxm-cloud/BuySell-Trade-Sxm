@@ -2892,13 +2892,20 @@ function gridCardsHTML(from, to){
   // listing (Google AdSense's ad-density policy can get a whole account
   // suspended for pages that read as mostly ads), but tight enough to
   // maximize impressions within that limit.
-  const FEED_AD_INTERVAL = 3;
+  // Order (owner, 2026-12-03): 2 posts, the Google box (content-2), 2 posts, then the
+  // first feed box (Majesty's sponsor reel claims it), then a feed box every 3 posts.
+  const FEED_AD_INTERVAL = 3, GOOGLE_AFTER = 2, FIRST_FEED_AFTER = 4;
   let html = "";
   for(let idx = from; idx < to; idx++){
     html += cardHTML(gridList[idx], false);
-    if(idx + 1 === 16 && idx + 1 < gridList.length){
+    const n = idx + 1;
+    if(n === GOOGLE_AFTER && n < gridList.length){
+      html += `<aside class="feed-ad content-ad" aria-label="${state.lang==="fr" ? "Publicité" : "Sponsored"}" data-ad-placement="content-2"></aside>`;
+    } else if(n < FIRST_FEED_AFTER || (n - FIRST_FEED_AFTER) % FEED_AD_INTERVAL !== 0){
+      continue;
+    } else if(n === 16 && n < gridList.length){
       html += `<aside class="feed-ad content-ad" aria-label="Triple R Bar &amp; Restaurant" data-ad-placement="restaurant" data-ad-feed-slot="restaurant-after-16"></aside>`;
-    } else if((idx + 1) % FEED_AD_INTERVAL === 0 && idx + 1 < gridList.length){
+    } else if(n < gridList.length){
       html += mobileAdHTML("feed-after-" + (idx + 1));
     }
   }

@@ -14,7 +14,7 @@
  *  Slot keys used across the site:
  *    "desktop-leaderboard"  big banner, top of page, desktop only
  *    "content-1"            band between the featured board and the grid (all sizes)
- *    "content-2"            band under the subcategory panel, before the main layout (all sizes)
+ *    "content-2"            box after the 2nd listing in the results grid (all sizes)
  *    "content-3"            band under the grid, before the mobile nav (all sizes)
  *    "home-top"             mobile banner in the home flow
  *    "feed"                 in-grid card, repeats down the results grid (all sizes)
@@ -46,7 +46,7 @@ window.AdsConfig = {
     slots: {
       "desktop-leaderboard": "5151891881",   // top band, desktop
       "content-1": "9916686290",             // between featured board and the grid (desktop + mobile)
-      "content-2": "6536666291",             // under the subcategory panel, before the main layout (desktop + mobile)
+      "content-2": "6536666291",             // after the 2nd listing in the grid (desktop + mobile)
       "content-3": "6189315386",             // under the grid, before the mobile nav (BST content-3)
       "home-top": "8398011482",              // mobile banner in the home flow
       "feed": "3399826517",                  // repeats inside the results grid (desktop + mobile)
@@ -181,7 +181,7 @@ window.AdsConfig = {
     {
       id: "bst-advertise",
       placements: ["feed"],
-      feedSlot: "feed-after-9",   // only the 3rd feed box (Majesty keeps the 1st)
+      feedSlot: "feed-after-10",  // only the 3rd feed box (Majesty keeps the 1st)
       weight: 1,
       sponsor: "Buy Sell Trade SXM",
       url: "https://wa.me/17215841555?text=" + encodeURIComponent("Hi, I want to advertise my business on Buy Sell Trade SXM."),

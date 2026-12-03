@@ -52,7 +52,7 @@ body{background:var(--paper);color:var(--ink)}
 .card .fav{top:5px;right:5px;width:44px;min-width:44px;height:44px;background:radial-gradient(circle,#fff 55%,transparent 57%);border:0;color:var(--ink);font-size:25px;box-shadow:none;z-index:2}
 .card .share-card{display:none}
 .card .gallery{font-size:11px;border:0}
-.grid{gap:26px 18px}
+.grid{gap:26px 18px;grid-auto-flow:row dense}
 .results-head{margin-top:6px;margin-bottom:16px;gap:10px;flex-wrap:wrap}
 .results-head .controls{gap:8px;flex-wrap:wrap}
 .results-head select{max-width:100%}
