@@ -6,14 +6,10 @@
   // iPad Safari can identify itself as a Mac when requesting desktop sites.
   var isAppleMobile = /iPhone|iPad|iPod/i.test(agent) ||
     (/Mac/i.test(platform) && navigator.maxTouchPoints > 1);
-  var store = isAndroid || isAppleMobile
-    ? document.getElementById(isAndroid ? "google-play" : "app-store")
-    : null;
-  var video = document.getElementById("app-preview");
-  if (store) store.classList.add("store-suggested");
+  if (isAndroid || isAppleMobile) {
+    document.querySelectorAll(isAndroid ? ".google-play" : ".app-store")
+      .forEach(function (store) { store.classList.add("store-suggested"); });
+  }
   if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  if (store) video.addEventListener("ended", function () {
-    window.location.replace(store.href);
-  }, { once: true });
-  video.play().catch(function () {});
+  document.getElementById("promo").play().catch(function () {});
 }());
