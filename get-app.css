@@ -100,3 +100,5 @@
   .get-app .button { animation: none; box-shadow: 0 0 10px var(--glow); }
   .get-app .button::after { display: none; }
 }
+
+.get-app .site-url { font-size: 20px; font-weight: 700; margin: 20px 0 0; overflow-wrap: anywhere; }
