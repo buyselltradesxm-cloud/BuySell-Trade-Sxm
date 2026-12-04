@@ -11,5 +11,25 @@
       .forEach(function (store) { store.classList.add("store-suggested"); });
   }
   if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  document.getElementById("promo").play().catch(function () {});
+  var video = document.getElementById("promo");
+  var button = document.getElementById("sound");
+  // Browsers refuse sound before the visitor touches the page: then play muted until the first tap.
+  function withSound(event) {
+    if (event.type === "keydown" && event.key === "Tab") return;
+    document.removeEventListener("click", withSound);
+    document.removeEventListener("keydown", withSound);
+    button.hidden = true;
+    video.muted = false;
+    video.currentTime = 0;
+    if (event.target === video) event.preventDefault(); // or the same tap pauses it
+    video.play().catch(function () {});
+  }
+  video.muted = false;
+  video.play().catch(function () {
+    video.muted = true;
+    button.hidden = false;
+    document.addEventListener("click", withSound);
+    document.addEventListener("keydown", withSound);
+    video.play().catch(function () {});
+  });
 }());
