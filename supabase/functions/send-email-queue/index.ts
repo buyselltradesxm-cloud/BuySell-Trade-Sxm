@@ -183,7 +183,7 @@ async function sendWithResend(row: EmailQueueRow, email: ReturnType<typeof build
       html: email.html,
       text: email.text,
       ...(row.template === "listing-renewal"
-        ? { headers: { "List-Unsubscribe": [unsubscribeUrl(row) && `<${unsubscribeUrl(row)}>`, "<mailto:rxmarketing09@gmail.com?subject=unsubscribe>"].filter(Boolean).join(", ") } }
+        ? { headers: { "List-Unsubscribe": [unsubscribeUrl(row) && `<${unsubscribeUrl(row)}>`, "<mailto:buyselltradesxm@gmail.com?subject=unsubscribe>"].filter(Boolean).join(", ") } }
         : {}),
     }),
   });

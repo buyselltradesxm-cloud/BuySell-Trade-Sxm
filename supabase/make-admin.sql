@@ -18,11 +18,11 @@
 insert into public.profiles (id, role)
 select u.id, 'admin'
 from auth.users u
-where u.email = 'rxmarketing09@gmail.com'      -- <<< your signup email
+where u.email = 'your-admin-email@example.com'      -- <<< your signup email
 on conflict (id) do update set role = 'admin';
 
 -- confirm it worked (should return one row with role = admin)
 select p.id, p.role, u.email
 from public.profiles p
 join auth.users u on u.id = p.id
-where u.email = 'rxmarketing09@gmail.com';      -- <<< same email
+where u.email = 'your-admin-email@example.com';      -- <<< same email

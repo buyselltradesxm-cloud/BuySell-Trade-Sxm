@@ -185,7 +185,7 @@ select
   'admin'
 from auth.users
 where lower(email) in (
-  'rxmarketing09@gmail.com'
+  'your-admin-email@example.com'
 )
 on conflict (id) do update
 set role = 'admin',
@@ -199,6 +199,6 @@ select
 from auth.users u
 left join public.profiles p on p.id = u.id
 where lower(u.email) in (
-  'rxmarketing09@gmail.com'
+  'your-admin-email@example.com'
 )
 order by u.email;

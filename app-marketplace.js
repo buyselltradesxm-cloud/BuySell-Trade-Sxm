@@ -1613,7 +1613,7 @@ function isLocalDevHost(){
   return location.hostname === "localhost" || location.hostname === "127.0.0.1";
 }
 
-function createLocalAdminUser(email="rxmarketing09@gmail.com"){
+function createLocalAdminUser(email="admin@local.test"){
   const name = email.split("@")[0] || "Admin Test";
   return normalizeUser({
     id:`admin-${name}`,
@@ -1630,7 +1630,7 @@ function createLocalAdminUser(email="rxmarketing09@gmail.com"){
 function applyLocalAdminTestMode(){
   const params = new URLSearchParams(location.search || "");
   if(!isLocalDevHost() || !params.has("local") || !params.has("admin")) return;
-  const user = createLocalAdminUser(params.get("email") || "rxmarketing09@gmail.com");
+  const user = createLocalAdminUser(params.get("email") || "admin@local.test");
   state.user = user;
   usersByEmail[user.email.toLowerCase()] = user;
 }
@@ -1948,7 +1948,7 @@ function normalizeUser(user){
     trusted:user.trusted !== false
   };
 }
-const ADMIN_EMAILS = new Set(["rxmarketing09@gmail.com"]);
+const ADMIN_EMAILS = new Set(["admin@local.test"]);
 function isAdminUser(user=state.user){
   const email = (user?.email || "").toLowerCase();
   if(!user) return false;

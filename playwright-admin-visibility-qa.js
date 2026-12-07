@@ -44,7 +44,7 @@ const fileUrl = "http://localhost:5173/";
     window.__bstState.user = {
       id: "admin-user",
       provider: "supabase",
-      email: "rxmarketing09@gmail.com",
+      email: "admin@local.test",
       name: "Buy Sell Trade SXM",
       avatar: "BS",
       role: "admin"

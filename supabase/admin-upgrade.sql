@@ -27,13 +27,13 @@ begin
     new.id,
     coalesce(new.raw_user_meta_data->>'name', split_part(new.email, '@', 1)),
     new.email,
-    case when lower(new.email) = 'rxmarketing09@gmail.com' then 'admin' else 'user' end
+    case when lower(new.email) = 'your-admin-email@example.com' then 'admin' else 'user' end
   )
   on conflict (id) do update
   set name = coalesce(public.profiles.name, excluded.name),
       email = excluded.email,
       role = case
-        when lower(new.email) = 'rxmarketing09@gmail.com' then 'admin'
+        when lower(new.email) = 'your-admin-email@example.com' then 'admin'
         else public.profiles.role
       end;
   return new;
