@@ -2,6 +2,15 @@
 
 > Local online marketplace to buy, sell and trade second-hand items and services across Saint-Martin and Sint Maarten. Prices in euros or US dollars, site and app in English and French.
 
+## Key facts
+- Buy Sell Trade SXM (buyselltradesxm.com) is a local online classifieds marketplace for the island of Saint Martin: both the French side (Saint-Martin) and the Dutch side (Sint Maarten).
+- People use it to buy and sell second-hand items, cars, scooters, boats, furniture, electronics, property and rentals, and to find jobs, local services, restaurants and activities.
+- Free for individuals: an account and up to 5 listings online cost nothing. Businesses can choose optional Pro plans and paid boosts.
+- Each listing shows a price in euros or US dollars, the area of the island and the seller's photos. Buyers contact sellers in the built-in chat and meet in person to pay.
+- Available on the web and as an app on the App Store and Google Play, in English and French.
+- Listings are checked, any listing can be reported, and illegal items and scams are not allowed.
+- Run by Association Korek Digital, a French declared association. Contact: https://buyselltradesxm.com/contact.html
+
 ## Main pages
 - [Marketplace app](https://buyselltradesxm.com/app.html): what the app does, English
 - [Application (français)](https://buyselltradesxm.com/app-fr.html): présentation de l'application
@@ -11,6 +20,7 @@
 ## Guides (English and French)
 - [Where to buy and sell second-hand in Saint Martin / Sint Maarten](https://buyselltradesxm.com/guides/where-to-buy-sell-sxm.html)
 - [How to post a free classified ad](https://buyselltradesxm.com/guides/post-free-ad.html)
+- [Facebook groups or a local marketplace?](https://buyselltradesxm.com/guides/facebook-groups-vs-marketplace.html)
 - [Leaving the island? Sell your things fast](https://buyselltradesxm.com/guides/sell-before-moving.html)
 - [Buy and sell safely](https://buyselltradesxm.com/guides/buy-sell-safely.html)
 - [Avoid scams](https://buyselltradesxm.com/guides/avoid-scams.html)

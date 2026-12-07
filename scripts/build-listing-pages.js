@@ -38,7 +38,8 @@ const STATIC_URLS = [
   { loc: `${SITE}/guides/avoid-scams.html` },
   { loc: `${SITE}/guides/where-to-buy-sell-sxm.html` },
   { loc: `${SITE}/guides/post-free-ad.html` },
-  { loc: `${SITE}/guides/sell-before-moving.html` }
+  { loc: `${SITE}/guides/sell-before-moving.html` },
+  { loc: `${SITE}/guides/facebook-groups-vs-marketplace.html` }
 ];
 const CATEGORIES = {
   voit: "Véhicules", immo: "Immobilier", elec: "Électronique", meub: "Maison & meubles",
@@ -177,6 +178,7 @@ const GUIDES = `<nav class="guides" aria-label="Guides"><h2>Guides</h2><ul>
 <li><a href="/guides/price-used-car.html">Estimer une voiture d'occasion / Price a used car</a></li>
 <li><a href="/guides/where-to-buy-sell-sxm.html">Où acheter et vendre à SXM / Where to buy and sell in SXM</a></li>
 <li><a href="/guides/post-free-ad.html">Publier une annonce gratuite / Post a free ad</a></li>
+<li><a href="/guides/facebook-groups-vs-marketplace.html">Groupes Facebook ou marketplace / Facebook groups or a marketplace</a></li>
 <li><a href="/guides/sell-before-moving.html">Vendre avant de quitter l'île / Sell before you move</a></li>
 </ul></nav>`;
 

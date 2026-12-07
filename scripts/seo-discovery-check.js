@@ -34,7 +34,7 @@ const root = path.join(__dirname, '..');
 for (const file of ['index.html', 'marketplace.html']) {
   assert(fs.readFileSync(path.join(root, file), 'utf8').includes('href="/l/"'), `${file} exposes the directory without JavaScript`);
 }
-for (const guide of ['where-to-buy-sell-sxm', 'post-free-ad', 'sell-before-moving']) {
+for (const guide of ['where-to-buy-sell-sxm', 'post-free-ad', 'sell-before-moving', 'facebook-groups-vs-marketplace']) {
   assert(sitemap.includes(`<loc>https://buyselltradesxm.com/guides/${guide}.html</loc>`), `${guide} is in the sitemap`);
   assert(fs.existsSync(path.join(root, 'guides', guide + '.html')), `${guide} page exists`);
 }
