@@ -26,8 +26,11 @@ create trigger set_message_server_fields_trigger
 
 -- 2. Listing photos must be files in our own storage. Links to other websites
 --    were never shown to the AI moderation (it only reads our files), so any
---    picture could be published that way. Only NEW or CHANGED photo values are
---    checked, so the example listings' existing Unsplash photos keep working.
+--    picture could be published that way. A photo must also sit in the seller's
+--    folder or the writer's own folder (an admin posting for a seller): pointing
+--    at another member's files would let a later delete remove THEIR photos.
+--    Only NEW or CHANGED photo values are checked, so the example listings'
+--    existing Unsplash photos keep working.
 create or replace function public.enforce_listing_photo_origin()
 returns trigger language plpgsql set search_path = public as $$
 declare
@@ -38,7 +41,12 @@ begin
     return new;
   end if;
   foreach u in array coalesce(new.photos, '{}') || coalesce(new.thumb_photos, '{}') loop
-    if u is null or u = '' or left(u, length(prefix)) = prefix then
+    if u is null or u = '' then
+      continue;
+    end if;
+    if position('..' in u) = 0 and position('%' in u) = 0
+       and (left(u, length(prefix) + 37) = prefix || new.seller_id::text || '/'
+            or left(u, length(prefix) + 37) = prefix || auth.uid()::text || '/') then
       continue;
     end if;
     if tg_op = 'UPDATE' and u = any(coalesce(old.photos, '{}') || coalesce(old.thumb_photos, '{}')) then

@@ -511,12 +511,15 @@
       if (!user) return false;
       // Photo files are public by URL: remove them with the listing, or they
       // stay online after the seller deleted it (best effort, after the row).
-      var media = await window.db.from("listings").select("photos, thumb_photos").eq("id", id).maybeSingle();
+      var media = await window.db.from("listings").select("seller_id, photos, thumb_photos").eq("id", id).maybeSingle();
       var urls = media && media.data ? (media.data.photos || []).concat(media.data.thumb_photos || []) : [];
+      // only files inside the seller's own folder: a listing must never make
+      // this session (possibly an admin) delete someone else's photos
+      var sellerFolder = media && media.data && media.data.seller_id ? window.SUPABASE_URL + "/storage/v1/object/public/listing-photos/" + media.data.seller_id + "/" : "";
       var removeFiles = function () {
         var marker = "/storage/v1/object/public/listing-photos/";
-        var paths = urls.filter(function (u) { return typeof u === "string" && u.indexOf(window.SUPABASE_URL + marker) === 0; })
-          .map(function (u) { return decodeURIComponent(u.slice((window.SUPABASE_URL + marker).length).split("?")[0]); });
+        var paths = urls.filter(function (u) { return sellerFolder && typeof u === "string" && u.indexOf(sellerFolder) === 0 && u.indexOf("..") < 0 && u.indexOf("%") < 0; })
+          .map(function (u) { return u.slice((window.SUPABASE_URL + marker).length).split("?")[0]; });
         if (paths.length) window.db.storage.from("listing-photos").remove(paths).catch(function () {});
       };
       var rpc = await window.db.rpc("admin_delete_listing", { listing_id: id });

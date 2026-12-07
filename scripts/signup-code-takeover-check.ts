@@ -70,7 +70,11 @@ const probe = await call({ action: "verify", email: victim, user_id: id, code: "
 assert(probe.status === 400 && probe.body.code === "invalid_or_expired_code", "confirmed account + wrong code = generic error");
 const resend = await call({ action: "resend", email: victim, user_id: id, captcha_token: "t" });
 assert(resend.status === 400 && resend.body.code === "invalid_or_expired_code", "resend on confirmed account = generic error");
-// 7. normal first-time signup still works without a reuse
+// 7. a verify without password is refused even for a first, non-reused signup (no race window)
+const p = await call({ action: "start", email: "solo@x.test", password: "solo-pass-123", captcha_token: "t" });
+const p2 = await call({ action: "verify", email: "solo@x.test", user_id: p.body.user_id, code: mails["solo@x.test"] });
+assert(p2.status === 400 && p2.body.code === "password_required", "verify always needs the password");
+// 8. normal first-time signup still works
 const s = await call({ action: "start", email: "new@x.test", password: "new-pass-123", captcha_token: "t" });
 const s2 = await call({ action: "verify", email: "new@x.test", user_id: s.body.user_id, code: mails["new@x.test"], password: "new-pass-123" });
 assert(s2.status === 200 && users.get(s.body.user_id)!.email_confirmed_at, "plain signup confirms");
