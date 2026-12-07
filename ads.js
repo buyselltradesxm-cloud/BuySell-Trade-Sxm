@@ -928,6 +928,8 @@
       /* no frame or "Sponsored" label until Google actually sends an ad (the unit itself stays in place) */
       ".ad-network:not(.ad-on){border-color:transparent!important;background:none!important;box-shadow:none!important;}",
       ".ad-network:not(.ad-on)>.ad-flag{visibility:hidden;}",
+      /* the sticky phone bar floats over the page: keep it invisible until Google's ad actually arrives */
+      ".mobile-sticky-ad:has(.ad-network:not(.ad-on)){visibility:hidden;pointer-events:none;}",
       /* in-grid card: span the full row of the results grid */
       ".feed-ad{grid-column:1/-1;}",
       /* dismissible sticky bottom banner */
