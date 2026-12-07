@@ -8,14 +8,16 @@ for (const lang of ['en','fr']) {
   const fr = lang === 'fr';
   const file = fr ? 'app-fr.html' : 'app.html';
   const title = fr ? 'Application de petites annonces SXM' : 'The local marketplace app for SXM';
-  const description = fr ? 'Achetez et vendez à Saint-Martin et Sint Maarten. Consultez les annonces, publiez des photos et échangez avec les vendeurs en français ou en anglais.' : 'Buy and sell across Saint-Martin and Sint Maarten. Browse local listings, post photos and message sellers in English or French.';
+  // Search title: the island spelled the way people search it; the visible heading stays `title`.
+  const headTitle = fr ? 'Petites annonces Saint-Martin &amp; Sint Maarten – Application SXM' : 'St Maarten &amp; St Martin Marketplace App (SXM)';
+  const description = fr ? 'Petites annonces à Saint-Martin et Sint Maarten : voitures, locations, emploi, meubles. Consultez les annonces, publiez des photos et échangez avec les vendeurs en français ou en anglais.' : 'Buy and sell in St Maarten and St Martin (Sint Maarten / Saint-Martin): cars, rentals, jobs and more. Browse local listings, post photos and message sellers in English or French.';
   fs.writeFileSync(path.join(root,file), `<!DOCTYPE html>
 <html lang="${lang}"><head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.googletagmanager.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://www.google-analytics.com; connect-src 'self' https://*.google-analytics.com https://www.googletagmanager.com; object-src 'none'; base-uri 'self'; form-action 'none'">
-<title>${title} | Buy Sell Trade SXM</title><meta name="description" content="${description}">
+<title>${headTitle} | Buy Sell Trade SXM</title><meta name="description" content="${description}">
 <link rel="canonical" href="${site}/${file}"><link rel="alternate" hreflang="en" href="${site}/app.html"><link rel="alternate" hreflang="fr" href="${site}/app-fr.html"><link rel="alternate" hreflang="x-default" href="${site}/app.html">
-<meta property="og:title" content="${title} | Buy Sell Trade SXM"><meta property="og:description" content="${description}"><meta property="og:type" content="website"><meta property="og:url" content="${site}/${file}"><meta property="og:image" content="${site}/og-image.jpg">
+<meta property="og:title" content="${headTitle} | Buy Sell Trade SXM"><meta property="og:description" content="${description}"><meta property="og:type" content="website"><meta property="og:url" content="${site}/${file}"><meta property="og:image" content="${site}/og-image.jpg">
 <link rel="icon" href="/icons/favicon-32.png"><link rel="stylesheet" href="/app-download.css">
 <script src="/ads-config.js" defer></script><script src="/consent.js" defer></script><script src="/analytics.js" defer></script>
 </head><body>
