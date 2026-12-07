@@ -1,7 +1,7 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const { directoryFor, pageFor, relatedFor, sitemapFor } = require("./build-listing-pages");
+const { directoryFor, pageFor, relatedFor, sitemapFor, categoryPageFor, CATEGORY_PAGES } = require("./build-listing-pages");
 
 const listings = [
   { id: 57, title: 'Car & trailer <sale>', area: 'Marigot', side: 'fr', category: 'voit', price_eur: 1250, currency: 'eur' },
@@ -38,6 +38,16 @@ for (const guide of ['where-to-buy-sell-sxm', 'post-free-ad', 'sell-before-movin
   assert(sitemap.includes(`<loc>https://buyselltradesxm.com/guides/${guide}.html</loc>`), `${guide} is in the sitemap`);
   assert(fs.existsSync(path.join(root, 'guides', guide + '.html')), `${guide} page exists`);
 }
+// category pages: every category code has a page, pages list their own listings, escape titles, survive empty
+const codes = new Set(CATEGORY_PAGES.flatMap(c => c.codes));
+for (const code of ['voit', 'immo', 'elec', 'meub', 'mode', 'job', 'serv', 'pets', 'bat', 'gaming', 'beauty', 'scoot', 'locvoit', 'menag', 'food', 'lois', 'billet', 'pro', 'bonplan', 'autres']) assert(codes.has(code), `category ${code} has a page`);
+const cars = categoryPageFor(CATEGORY_PAGES.find(c => c.slug === 'cars-for-sale'), listings);
+assert(cars.includes('href="/l/57.html"') && !cars.includes('href="/l/rental-test.html"'), 'Car page lists cars only');
+assert(cars.includes('Car &amp; trailer &lt;sale&gt;') && !cars.includes('<sale>'), 'Category pages escape titles');
+assert(cars.includes('<link rel="canonical" href="https://buyselltradesxm.com/c/cars-for-sale.html">'));
+assert(categoryPageFor(CATEGORY_PAGES[0], []).includes('No listings in this category right now'), 'Empty category still renders');
+assert(sitemap.includes('<loc>https://buyselltradesxm.com/c/property.html</loc>') && directory.includes('href="/c/jobs.html"'), 'Category pages are in the sitemap and linked from the directory');
+JSON.parse(/ld\+json">([\s\S]*?)<\/script>/.exec(cars)[1]);
 const { urlsFrom } = require('./indexnow-ping');
 assert.deepEqual(urlsFrom('<loc>https://buyselltradesxm.com/a</loc><loc> https://evil.test/b </loc>'), ['https://buyselltradesxm.com/a'], 'IndexNow only sends our own URLs');
 const key = /const KEY = "([0-9a-f]{32})"/.exec(fs.readFileSync(path.join(__dirname, 'indexnow-ping.js'), 'utf8'))[1];

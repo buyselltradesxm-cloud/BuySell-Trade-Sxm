@@ -17,6 +17,20 @@
 - [All listings](https://buyselltradesxm.com/l/): current listings, one page per listing
 - [Home](https://buyselltradesxm.com/): search and browse listings, post an ad
 
+## Listings by category
+- [Cars for sale in St Maarten / St Martin](https://buyselltradesxm.com/c/cars-for-sale.html): used cars, trucks and vans
+- [Car rentals in St Maarten / St Martin](https://buyselltradesxm.com/c/car-rentals.html): car rentals by the day or week
+- [Scooters & motorbikes in St Maarten / St Martin](https://buyselltradesxm.com/c/scooters-motorbikes.html): scooters, motorbikes and quads
+- [Boats in St Maarten / St Martin](https://buyselltradesxm.com/c/boats.html): boats, jet skis and marine gear
+- [Property for rent & sale in St Maarten / St Martin](https://buyselltradesxm.com/c/property.html): apartments, houses, rooms and land for rent or sale
+- [Furniture & home appliances in St Maarten / St Martin](https://buyselltradesxm.com/c/furniture-home.html): furniture, fridges, washing machines and air conditioners
+- [Electronics & gaming in St Maarten / St Martin](https://buyselltradesxm.com/c/electronics.html): phones, laptops, TVs and game consoles
+- [Jobs in St Maarten / St Martin](https://buyselltradesxm.com/c/jobs.html): job offers and people looking for work
+- [Local services in St Maarten / St Martin](https://buyselltradesxm.com/c/services.html): transport, repairs, cleaning, beauty and other local services
+- [Fashion & beauty in St Maarten / St Martin](https://buyselltradesxm.com/c/fashion-beauty.html): clothes, shoes, bags and beauty products
+- [Restaurants, leisure & tickets in St Maarten / St Martin](https://buyselltradesxm.com/c/restaurants-leisure.html): restaurants, bars, outings, activities and event tickets
+- [Pets, pro equipment & more in St Maarten / St Martin](https://buyselltradesxm.com/c/other.html): pets, professional equipment and everything else
+
 ## Guides (English and French)
 - [Where to buy and sell second-hand in Saint Martin / Sint Maarten](https://buyselltradesxm.com/guides/where-to-buy-sell-sxm.html)
 - [How to post a free classified ad](https://buyselltradesxm.com/guides/post-free-ad.html)

@@ -57,4 +57,5 @@ android/app/google-services.json
 # Built at deploy time by deploy-pages.yml (never committed: public repo history)
 /l/
 /s/
+/c/
 /sitemap.xml

@@ -82,6 +82,7 @@ jobs:
           test -f _site/app.html
           test -f _site/app-fr.html
           test -f _site/l/index.html
+          test -f _site/c/cars-for-sale.html
           test -f _site/sitemap.xml
           test -f _site/.well-known/assetlinks.json
           test -f _site/.well-known/apple-app-site-association

@@ -248,8 +248,70 @@ ${GUIDES}
 `;
 }
 
+// Permanent category pages (c/<slug>.html): what people ask search engines and AI tools
+// ("used cars for sale in St Maarten"). Built every deploy; a page stays even when empty.
+const CATEGORY_PAGES = [
+  { slug: "cars-for-sale", codes: ["voit"], en: "Cars for sale", fr: "Voitures à vendre", about: "used cars, trucks and vans" },
+  { slug: "car-rentals", codes: ["locvoit"], en: "Car rentals", fr: "Location de voitures", about: "car rentals by the day or week" },
+  { slug: "scooters-motorbikes", codes: ["scoot"], en: "Scooters & motorbikes", fr: "Scooters & motos", about: "scooters, motorbikes and quads" },
+  { slug: "boats", codes: ["bat"], en: "Boats", fr: "Bateaux", about: "boats, jet skis and marine gear" },
+  { slug: "property", codes: ["immo"], en: "Property for rent & sale", fr: "Immobilier : location & vente", about: "apartments, houses, rooms and land for rent or sale" },
+  { slug: "furniture-home", codes: ["meub", "menag"], en: "Furniture & home appliances", fr: "Meubles & électroménager", about: "furniture, fridges, washing machines and air conditioners" },
+  { slug: "electronics", codes: ["elec", "gaming"], en: "Electronics & gaming", fr: "Électronique & jeux vidéo", about: "phones, laptops, TVs and game consoles" },
+  { slug: "jobs", codes: ["job"], en: "Jobs", fr: "Emplois", about: "job offers and people looking for work" },
+  { slug: "services", codes: ["serv"], en: "Local services", fr: "Services locaux", about: "transport, repairs, cleaning, beauty and other local services" },
+  { slug: "fashion-beauty", codes: ["mode", "beauty"], en: "Fashion & beauty", fr: "Mode & beauté", about: "clothes, shoes, bags and beauty products" },
+  { slug: "restaurants-leisure", codes: ["food", "lois", "billet"], en: "Restaurants, leisure & tickets", fr: "Restaurants, loisirs & billetterie", about: "restaurants, bars, outings, activities and event tickets" },
+  { slug: "other", codes: ["pets", "pro", "bonplan", "autres"], en: "Pets, pro equipment & more", fr: "Animaux, matériel pro & divers", about: "pets, professional equipment and everything else" }
+];
+
+const CATEGORY_NAV = `<nav class="guides" aria-label="Categories"><h2>Categories</h2><ul>
+${CATEGORY_PAGES.map(c => `<li><a href="/c/${c.slug}.html">${esc(c.en)} / ${esc(c.fr)}</a></li>`).join("\n")}
+</ul></nav>`;
+
+function categoryPageFor(cat, listings) {
+  const mine = listings.filter(l => cat.codes.includes(l.category)).sort((a, b) => Number(b.id) - Number(a.id));
+  const pageUrl = `${SITE}/c/${cat.slug}.html`;
+  const title = `${cat.en} in St Maarten / St Martin | Buy Sell Trade SXM`;
+  const count = mine.length ? `${mine.length} listing${mine.length > 1 ? "s" : ""} right now` : "no listings right now";
+  const description = `${cat.en} in Saint-Martin and Sint Maarten: ${cat.about}, from local sellers on both sides of the island. Prices in dollars or euros, ${count}.`;
+  const ld = {
+    "@context": "https://schema.org", "@type": "CollectionPage", name: `${cat.en} in St Maarten / St Martin`, url: pageUrl,
+    isPartOf: { "@id": `${SITE}/#website` },
+    mainEntity: { "@type": "ItemList", numberOfItems: mine.length,
+      itemListElement: mine.slice(0, 100).map((l, i) => ({ "@type": "ListItem", position: i + 1, url: `${SITE}/l/${l.id}.html`, name: l.title })) }
+  };
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>${esc(title)}</title>
+<meta name="description" content="${esc(description)}">
+<link rel="canonical" href="${esc(pageUrl)}">
+<link rel="stylesheet" href="/listing-page.css">
+<link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png">
+<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, "\\u003c")}</script>
+</head>
+<body>
+<header><a href="/">Buy Sell Trade SXM</a></header>
+<main>
+<h1>${esc(cat.en)} in St Maarten / St Martin</h1>
+<p>${esc(cat.en)} on Buy Sell Trade SXM, the free local marketplace for Saint-Martin and Sint Maarten: ${esc(cat.about)}, from sellers on the French side and the Dutch side. Every listing shows its price in US dollars or euros and its area of the island; open one for photos and details, then contact the seller in the chat. There ${mine.length === 1 ? "is" : "are"} ${esc(count.replace(" right now", ""))} at the moment.</p>
+<p lang="fr">${esc(cat.fr)} à Saint-Martin et Sint Maarten sur Buy Sell Trade SXM, la marketplace locale gratuite : annonces des deux côtés de l'île, prix en euros ou en dollars, quartier indiqué.</p>
+${mine.length ? `<ul class="listing-directory">${mine.map(l => itemFor(l)).join("\n")}</ul>` : `<p>No listings in this category right now. <a href="/#browse">See all listings</a> or <a href="/guides/post-free-ad.html">post a free ad</a>.</p>`}
+<p class="more"><a href="/#browse">Search and filter the marketplace</a> · <a href="/l/">All listings</a></p>
+${CATEGORY_NAV}
+${GUIDES}
+</main>
+</body>
+</html>
+`;
+}
+
 function sitemapFor(listings) {
-  const entries = STATIC_URLS.concat(listings.map(l => ({
+  const entries = STATIC_URLS.concat(CATEGORY_PAGES.map(c => ({ loc: `${SITE}/c/${c.slug}.html` })), listings.map(l => ({
     loc: `${SITE}/l/${l.id}.html`,
     lastmod: l.created_at ? String(l.created_at).slice(0, 10) : undefined
   })));
@@ -280,6 +342,7 @@ function directoryFor(listings) {
 <p lang="fr">Petites annonces de Saint-Martin et Sint Maarten : consultez les photos et les détails, puis contactez le vendeur sur la marketplace.</p>
 ${items ? `<ul class="listing-directory">${items}</ul>` : "<p>No listings available at the moment. Please check back soon.</p>"}
 <p class="more"><a href="/#browse">Search and filter the marketplace</a></p>
+${CATEGORY_NAV}
 ${GUIDES}
 </main>
 </body>
@@ -326,14 +389,17 @@ async function main() {
     fs.writeFileSync(path.join(shareDir, `${l.id}.html`), sharePageFor(l, shareImg || photo || `${SITE}/og-image.jpg`));
   }
   fs.writeFileSync(path.join(dir, "index.html"), directoryFor(listings));
+  const catDir = path.join(outRoot, "c");
+  fs.mkdirSync(catDir, { recursive: true });
+  for (const cat of CATEGORY_PAGES) fs.writeFileSync(path.join(catDir, `${cat.slug}.html`), categoryPageFor(cat, listings));
   // Git does not track an empty folder; don't leave one behind.
   for (const d of [dir, shareDir]) if (!fs.readdirSync(d).length) fs.rmdirSync(d);
 
   fs.writeFileSync(path.join(outRoot, "sitemap.xml"), sitemapFor(listings));
-  console.log(`${listings.length} listing page(s) written (${branded} share image(s)), ${removed} removed, sitemap has ${STATIC_URLS.length + listings.length} URLs`);
+  console.log(`${listings.length} listing page(s) written (${branded} share image(s)), ${removed} removed, ${CATEGORY_PAGES.length} category pages, sitemap has ${STATIC_URLS.length + CATEGORY_PAGES.length + listings.length} URLs`);
 }
 
-module.exports = { directoryFor, pageFor, relatedFor, sitemapFor };
+module.exports = { directoryFor, pageFor, relatedFor, sitemapFor, categoryPageFor, CATEGORY_PAGES };
 
 if (require.main === module) main().catch(err => {
   console.error(err.message || err);
