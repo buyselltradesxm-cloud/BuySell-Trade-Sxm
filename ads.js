@@ -969,7 +969,7 @@
       ".ad-slide.ad-reel-leaving{transform:translateX(100%);visibility:visible;transition:transform .5s ease;}",
       "@media(prefers-reduced-motion:reduce){.ad-slide{transition:none!important;}}",
       ".ad-reel-bar{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;min-height:36px;padding:3px 10px 0;}",
-      ".ad-reel-bar .ad-flag{justify-self:start;}",
+      ".ad-reel-bar .ad-flag{justify-self:start;position:static;}", /* not the corner pin of the desktop content band */
       ".ad-reel-nav{grid-column:2;display:flex;}",
       ".ad-reel-nav button{display:grid;place-items:center;width:28px;height:30px;padding:0;border:0;background:none;color:var(--ink,#132a2e);cursor:pointer;}",
       ".ad-reel-nav button::before{content:'';width:8px;height:8px;border-radius:50%;background:rgba(19,42,46,.25);}",

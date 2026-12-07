@@ -4,7 +4,7 @@ const assert = require("assert"), fs = require("fs"), path = require("path");
 const { chromium } = require("playwright");
 const root = path.join(__dirname, "..");
 const types = { ".js": "text/javascript; charset=utf-8", ".webp": "image/webp", ".jpeg": "image/jpeg", ".mp4": "video/mp4" };
-const campaign = { id: "majesty-car-rental", active: true, placements: ["feed"], weight: 1, sponsor: "Majesty Car Rental", url: "https://wa.me/17215503417", image: "/ads/majesty-rental-wide.webp",
+const campaign = { id: "majesty-car-rental", active: true, placements: ["feed", "content-1"], weight: 1, sponsor: "Majesty Car Rental", url: "https://wa.me/17215503417", image: "/ads/majesty-rental-wide.webp",
   headline_fr: "Louez votre voiture à SXM", headline_en: "Rent your car in SXM", text_fr: "Véhicules 5 ou 7 places selon le modèle. Demandez tarifs et disponibilités sur WhatsApp.",
   text_en: "5- or 7-seat vehicles, depending on the model. Ask for rates and availability on WhatsApp.", cta_fr: "Demander un devis sur WhatsApp", cta_en: "Get a quote on WhatsApp" };
 const order = ["majesty-rental-wide.webp", "majesty-arrival-square.webp", "video", "majesty-rental-flyer.webp"];
@@ -27,10 +27,11 @@ function serve(route) {
     const page = await browser.newPage({ viewport: { width, height: 900 }, reducedMotion });
     await page.route("**/*", serve);
     await page.goto("http://ads.test/fixture");
+    // wide screens: the content band the home page uses there
     // appWithoutVisibility: the store apps' ad view when the app never reports it as visible
-    await page.setContent(`<html lang="${lang}" ${appWithoutVisibility ? "data-native-sponsored" : ""}><meta charset="utf-8"><style>*{box-sizing:border-box}body{font-family:Arial;background:#fbf7ef;margin:0;padding:12px}</style><body><section class="feed-ad" data-ad-placement="feed"></section></body></html>`);
+    await page.setContent(`<html lang="${lang}" ${appWithoutVisibility ? "data-native-sponsored" : ""}><meta charset="utf-8"><style>*{box-sizing:border-box}body{font-family:Arial;background:#fbf7ef;margin:0;padding:12px}</style><body>${width >= 900 ? `<aside class="content-ad" data-ad-placement="content-1"></aside>` : `<section class="feed-ad" data-ad-placement="feed"></section>`}</body></html>`);
     await page.addScriptTag({ url: "/ads-config.js" });
-    await page.evaluate((row) => { AdsConfig.adsense.pageLevel = false; AdsConfig.analytics = {}; window.SB = { enabled: () => true, fetchAdCampaigns: async () => [row] }; }, campaign);
+    await page.evaluate((row) => { AdsConfig.adsense.pageLevel = false; AdsConfig.analytics = {}; if (innerWidth >= 900) AdsConfig.campaignReels["majesty-car-rental"].placement = "content-1"; window.SB = { enabled: () => true, fetchAdCampaigns: async () => [row] }; }, campaign);
     await page.addScriptTag({ url: "/ads.js" });
     if (!appWithoutVisibility) await page.evaluate(() => Ads.refresh());
     const dots = page.locator(".ad-reel-nav button");
@@ -48,12 +49,13 @@ function serve(route) {
       const stage = box(".ad-reel"), back = box(".ad-reel-current .ad-slide-bg");
       return { card: Math.round(box(".ad-reel-card").height), width: Math.round(box(".ad-reel-card").width), ratio: stage.width / stage.height,
         filled: back.left <= stage.left && back.right >= stage.right && back.top <= stage.top && back.bottom >= stage.bottom,
-        overflow: document.documentElement.scrollWidth > innerWidth };
+        overflow: document.documentElement.scrollWidth > innerWidth,
+        flagInside: (() => { const c = box(".ad-reel-card"), l = box(".ad-reel-card .ad-flag"); return l.top >= c.top && l.bottom <= c.bottom && l.left >= c.left && l.right <= c.right; })() };
     });
     // phones: a compact card; wide screens (>= 900px): a banner, slideshow left, text right
     if (width >= 900) assert(size.width <= 900 && size.card <= 400, "banner too big: " + JSON.stringify(size));
     else assert(size.width <= 360 && size.card <= 400, "section too big: " + JSON.stringify(size));
-    assert(Math.abs(size.ratio - 4 / 3) < 0.02 && size.filled && !size.overflow, JSON.stringify(size));
+    assert(Math.abs(size.ratio - 4 / 3) < 0.02 && size.filled && !size.overflow && size.flagInside, JSON.stringify(size));
     assert.strictEqual(await current(), order[0]);
     assert.strictEqual(await sound.isVisible(), false, "no sound button on a photo");
 
