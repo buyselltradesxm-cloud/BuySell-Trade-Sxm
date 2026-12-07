@@ -3,7 +3,7 @@
 // Usage: node scripts/indexnow-ping.js [--dry]
 // shortcut: sends the whole sitemap each run (~50 URLs, every 6 h); send only changed URLs if the site grows past a few thousand.
 const SITE = "https://buyselltradesxm.com";
-const KEY = "a6700768e77b4be1575f4f79a5b46422"; // public by design: the same value is served at /<key>.txt
+const KEY = "227504f82a05e2e14c4ab26c33b15ecc"; // public by design: the same value is served at /<key>.txt
 
 function urlsFrom(xml) {
   return [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1].trim()).filter((u) => u.startsWith(SITE + "/"));
