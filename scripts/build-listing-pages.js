@@ -28,6 +28,7 @@ const STATIC_URLS = [
   { loc: `${SITE}/l/` },
   { loc: `${SITE}/app.html` },
   { loc: `${SITE}/app-fr.html` },
+  { loc: `${SITE}/get-app.html` },
   { loc: `${SITE}/privacy.html` },
   { loc: `${SITE}/terms.html` },
   { loc: `${SITE}/about.html` },
