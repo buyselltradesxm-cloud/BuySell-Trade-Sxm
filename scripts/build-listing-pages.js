@@ -35,7 +35,10 @@ const STATIC_URLS = [
   { loc: `${SITE}/contact.html` },
   { loc: `${SITE}/guides/buy-sell-safely.html` },
   { loc: `${SITE}/guides/price-used-car.html` },
-  { loc: `${SITE}/guides/avoid-scams.html` }
+  { loc: `${SITE}/guides/avoid-scams.html` },
+  { loc: `${SITE}/guides/where-to-buy-sell-sxm.html` },
+  { loc: `${SITE}/guides/post-free-ad.html` },
+  { loc: `${SITE}/guides/sell-before-moving.html` }
 ];
 const CATEGORIES = {
   voit: "Véhicules", immo: "Immobilier", elec: "Électronique", meub: "Maison & meubles",
@@ -172,6 +175,9 @@ const GUIDES = `<nav class="guides" aria-label="Guides"><h2>Guides</h2><ul>
 <li><a href="/guides/buy-sell-safely.html">Acheter et vendre en sécurité / Buy and sell safely</a></li>
 <li><a href="/guides/avoid-scams.html">Éviter les arnaques / Avoid scams</a></li>
 <li><a href="/guides/price-used-car.html">Estimer une voiture d'occasion / Price a used car</a></li>
+<li><a href="/guides/where-to-buy-sell-sxm.html">Où acheter et vendre à SXM / Where to buy and sell in SXM</a></li>
+<li><a href="/guides/post-free-ad.html">Publier une annonce gratuite / Post a free ad</a></li>
+<li><a href="/guides/sell-before-moving.html">Vendre avant de quitter l'île / Sell before you move</a></li>
 </ul></nav>`;
 
 function pageFor(l, shareImg, related = []) {

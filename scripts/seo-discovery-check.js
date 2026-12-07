@@ -34,4 +34,12 @@ const root = path.join(__dirname, '..');
 for (const file of ['index.html', 'marketplace.html']) {
   assert(fs.readFileSync(path.join(root, file), 'utf8').includes('href="/l/"'), `${file} exposes the directory without JavaScript`);
 }
+for (const guide of ['where-to-buy-sell-sxm', 'post-free-ad', 'sell-before-moving']) {
+  assert(sitemap.includes(`<loc>https://buyselltradesxm.com/guides/${guide}.html</loc>`), `${guide} is in the sitemap`);
+  assert(fs.existsSync(path.join(root, 'guides', guide + '.html')), `${guide} page exists`);
+}
+const { urlsFrom } = require('./indexnow-ping');
+assert.deepEqual(urlsFrom('<loc>https://buyselltradesxm.com/a</loc><loc> https://evil.test/b </loc>'), ['https://buyselltradesxm.com/a'], 'IndexNow only sends our own URLs');
+const key = /const KEY = "([0-9a-f]{32})"/.exec(fs.readFileSync(path.join(__dirname, 'indexnow-ping.js'), 'utf8'))[1];
+assert.equal(fs.readFileSync(path.join(root, key + '.txt'), 'utf8').trim(), key, 'IndexNow key file is served with the key');
 console.log('SEO discovery checks passed: homepage → directory → listings; escaping, currencies, rental units, empty state and sitemap.');
