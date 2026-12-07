@@ -3512,7 +3512,8 @@ async function handleListingRenewalActionFromUrl(){
   }
   let saved = false;
   if(pending.action === "keep") saved = await confirmListingAvailable(l.id);
-  if(pending.action === "sold") saved = await markSoldAndRemove(l.id);
+  // a link must never remove a listing on its own: anyone can send one to the seller
+  if(pending.action === "sold" && window.confirm(state.lang==="fr" ? "Marquer cette annonce comme vendue et la retirer ?" : "Mark this listing as sold and remove it?")) saved = await markSoldAndRemove(l.id);
   if(pending.action === "delete") saved = await deleteOwnListing(l.id);
   if(saved) clearRenewalActionFromUrl();
 }
@@ -5248,6 +5249,11 @@ async function openAdmin(){
   }
   if(canUseSupabaseAdmin()){
     const adminOwner = state.user.id;
+    // phone code first: the database refuses admin actions on a password-only session
+    if(!(await SB.ensureAdminMfa(state.lang))){
+      showToast(state.lang==="fr" ? "Code de sécurité requis pour l'admin." : "Security code required for admin.");
+      return;
+    }
     await Promise.all([loadSupabaseAdminData(), window.AdminConsole?.load()]);
     if(state.user?.id !== adminOwner || !isAdminUser()) return;
   }else ensureAdminReports();

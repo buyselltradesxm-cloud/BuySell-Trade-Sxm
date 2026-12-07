@@ -22,7 +22,7 @@ const secretPatterns = {
 };
 // The Turnstile SITE key shares the 0x4AAAAAAA prefix but is shorter; secret keys are longer.
 const jwtPattern = /eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/g;
-const forbiddenFile = /\.(?:md|map|sql|env|jks|keystore|p8|p12|pem|key|ps1|toml|lock|log)$|(?:^|\/)\.env|service-account.*\.json$/i;
+const forbiddenFile = /\.(?:md|map|sql|env|jks|keystore|p8|p12|pem|key|ps1|toml|lock|log|zip|apk|aab|ipa|csv|gz|tgz|dump|sqlite|db|bak|ya?ml)$|(?:^|\/)\.env|service-account.*\.json$/i;
 
 function jwtRole(token) {
   try {

@@ -75,8 +75,5 @@ exclude:
   - google-play-assets
   - appstore-shot-test.png
   - BuySellTradeSxm.Logo.English.png
-  - BuySellTradeSXM_6.5inch_1284x2778.zip
-  - BuySellTradeSXM_AppStore_2796x1290.zip
-  - BuySellTradeSXM_iPhone_6.9_1290x2796.zip
-  - iPad_13_portrait_2064x2752.zip
+  - "*.zip"
   - buy-sell-landing-page_1.html

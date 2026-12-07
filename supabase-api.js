@@ -1170,6 +1170,78 @@
       return res.data;
     },
 
+    // Admin powers require a phone code (TOTP, session level aal2): the
+    // database's is_admin() refuses aal1 sessions. Resolves true once the
+    // session is aal2; first time it enrols a factor and shows the QR code.
+    ensureAdminMfa: async function (lang) {
+      if (!window.db || !window.db.auth.mfa) return false;
+      var mfa = window.db.auth.mfa;
+      var fr = lang === "fr";
+      var aal = await mfa.getAuthenticatorAssuranceLevel();
+      if (aal.error) return false;
+      if (aal.data.currentLevel === "aal2") return true;
+      var list = await mfa.listFactors();
+      if (list.error) return false;
+      var factor = (list.data.totp || []).find(function (f) { return f.status === "verified"; });
+      var enrol = null;
+      if (!factor) {
+        // drop half-finished enrolments so a retry can enrol again
+        for (var f of (list.data.all || [])) {
+          if (f.status === "unverified") await mfa.unenroll({ factorId: f.id });
+        }
+        enrol = await mfa.enroll({ factorType: "totp", friendlyName: "Admin phone", issuer: "Buy Sell Trade SXM" });
+        if (enrol.error) return false;
+        factor = enrol.data;
+      }
+      return new Promise(function (resolve) {
+        var box = document.createElement("div");
+        box.setAttribute("role", "dialog");
+        box.setAttribute("aria-modal", "true");
+        box.setAttribute("aria-labelledby", "mfaTitle");
+        box.style.cssText = "position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:16px";
+        box.innerHTML =
+          '<form style="background:#fff;color:#111;border-radius:14px;max-width:360px;width:100%;padding:20px;font:15px/1.4 system-ui,sans-serif;text-align:center">' +
+          '<h2 id="mfaTitle" style="margin:0 0 8px;font-size:18px"></h2><p data-help style="margin:0 0 12px"></p>' +
+          '<img data-qr alt="" style="display:none;width:200px;height:200px;margin:0 auto 8px">' +
+          '<p data-secret style="display:none;font:13px monospace;word-break:break-all;margin:0 0 12px"></p>' +
+          '<label for="mfaCode" data-label style="display:block;margin-bottom:6px"></label>' +
+          '<input id="mfaCode" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required style="font-size:22px;letter-spacing:6px;text-align:center;width:160px;padding:8px;border:1px solid #999;border-radius:8px">' +
+          '<p data-err role="alert" style="color:#b00020;min-height:1.4em;margin:8px 0"></p>' +
+          '<div style="display:flex;gap:8px;justify-content:center"><button type="button" data-cancel style="padding:10px 16px"></button>' +
+          '<button type="submit" style="padding:10px 16px;font-weight:600"></button></div></form>';
+        var q = function (s) { return box.querySelector(s); };
+        q("#mfaTitle").textContent = fr ? "Code de sécurité admin" : "Admin security code";
+        q("[data-help]").textContent = enrol
+          ? (fr ? "Première fois : scannez ce QR code avec Google Authenticator (ou une appli similaire), puis entrez le code à 6 chiffres." : "First time: scan this QR code with Google Authenticator (or a similar app), then enter the 6-digit code.")
+          : (fr ? "Entrez le code à 6 chiffres de votre appli d'authentification." : "Enter the 6-digit code from your authenticator app.");
+        if (enrol) {
+          q("[data-qr]").src = enrol.data.totp.qr_code;
+          q("[data-qr]").alt = fr ? "QR code à scanner" : "QR code to scan";
+          q("[data-qr]").style.display = "block";
+          q("[data-secret]").textContent = enrol.data.totp.secret;
+          q("[data-secret]").style.display = "block";
+        }
+        q("[data-label]").textContent = fr ? "Code à 6 chiffres" : "6-digit code";
+        q("[data-cancel]").textContent = fr ? "Annuler" : "Cancel";
+        q("button[type=submit]").textContent = fr ? "Valider" : "Verify";
+        var done = function (ok) { box.remove(); resolve(ok); };
+        q("[data-cancel]").onclick = function () { done(false); };
+        q("form").onsubmit = async function (e) {
+          e.preventDefault();
+          var code = q("#mfaCode").value.replace(/\D/g, "");
+          var res = await mfa.challengeAndVerify({ factorId: factor.id, code: code });
+          if (res.error) {
+            q("[data-err]").textContent = fr ? "Code incorrect ou expiré. Réessayez." : "Wrong or expired code. Try again.";
+            q("#mfaCode").select();
+            return;
+          }
+          done(true);
+        };
+        document.body.appendChild(box);
+        q("#mfaCode").focus();
+      });
+    },
+
     // session courante (ou null) — synchrone côté cache du client
     currentSession: async function () {
       if (!window.db) return null;

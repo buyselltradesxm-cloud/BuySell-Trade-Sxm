@@ -47,3 +47,9 @@ scripts/artifacts/
 # Firebase: client config is written by CI from a secret; service account keys are secrets.
 android/app/google-services.json
 *firebase-adminsdk*.json
+
+# Local copies and work folders: never commit (repo is public, Pages publishes the repo root)
+/Buy Sell Trade Sxm-release-*/
+/bst-studio-pro/
+/bst-guides-preview/
+/BuySellTradeSxm-pubs/

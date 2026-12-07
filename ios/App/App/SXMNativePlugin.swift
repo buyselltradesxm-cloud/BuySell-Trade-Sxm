@@ -63,6 +63,21 @@ public class SXMNativePlugin: CAPPlugin, CAPBridgedPlugin, ASWebAuthenticationPr
         CAPPluginMethod(name: "manageSubscriptions", returnType: CAPPluginReturnPromise)
     ]
     private var authSession: ASWebAuthenticationSession?
+
+    // Capacitor keeps any URL that merely STARTS WITH the server URL in the app,
+    // so "https://buyselltradesxm.com.evil.tld" would load with the native bridge.
+    // Send such look-alikes to Safari; everything else keeps Capacitor's rule.
+    override public func shouldOverrideLoad(_ navigationAction: WKNavigationAction) -> NSNumber? {
+        guard navigationAction.targetFrame?.isMainFrame != false else { return nil }
+        guard let url = navigationAction.request.url else { return nil }
+        let text = url.absoluteString.lowercased()
+        guard text.hasPrefix("https://buyselltradesxm.com") || text.hasPrefix("http://buyselltradesxm.com") else { return nil }
+        let host = url.host?.lowercased() ?? ""
+        if host == "buyselltradesxm.com" && url.user == nil && url.password == nil { return nil }
+        DispatchQueue.main.async { UIApplication.shared.open(url, options: [:], completionHandler: nil) }
+        return true
+    }
+
     @objc func requestReview(_ call: CAPPluginCall) {
         DispatchQueue.main.async { [weak self] in
             let requested = SXMReview.recordSuccess(in: self?.bridge?.viewController?.view.window?.windowScene)

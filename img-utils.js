@@ -23,7 +23,6 @@
     maxEdge: 1600,          // longest side, px — plenty for a full-screen detail view
     quality: 0.82,          // JPEG quality
     mime: 'image/jpeg',
-    skipBelowBytes: 320 * 1024,  // don't bother re-encoding an already-small photo
     thumbMinEdge: 480,      // SHORTEST side, px: cards crop to fill (object-fit:cover), so the short side is what shows; 480 stays sharp on a 3x phone card
     thumbMaxEdge: 960,      // longest side cap, so a panorama thumb stays light
     thumbQuality: 0.7,
@@ -120,24 +119,14 @@
       var sw = src.width, sh = src.height;
       var target = fitWithin(sw, sh, o.maxEdge);
       var thumbTarget = thumbSize(sw, sh, o.thumbMinEdge, o.thumbMaxEdge);
-      var sameSize = target.w === sw && target.h === sh;
 
-      var fullPromise;
-      if (sameSize && file.size <= o.skipBelowBytes) {
-        // Already small and no resize needed — ship it as-is.
-        fullPromise = blobToDataUrl(file).then(function (dataUrl) {
-          return { blob: file, dataUrl: dataUrl, width: sw, height: sh, bytes: file.size, optimized: false, keepOriginal: true };
+      // Always re-encode: the redraw drops camera metadata (GPS location,
+      // device, date) that an original file would publish with the photo.
+      var fullPromise = drawnBlob(src, target, o.mime, o.quality).then(function (blob) {
+        return blobToDataUrl(blob).then(function (dataUrl) {
+          return { blob: blob, dataUrl: dataUrl, width: target.w, height: target.h, bytes: blob.size, optimized: true, keepOriginal: false };
         });
-      } else {
-        fullPromise = drawnBlob(src, target, o.mime, o.quality).then(function (blob) {
-          // If re-encoding didn't actually help (small already-JPEG), keep original.
-          var keepOriginal = sameSize && blob.size >= file.size;
-          var finalBlob = keepOriginal ? file : blob;
-          return blobToDataUrl(finalBlob).then(function (dataUrl) {
-            return { blob: finalBlob, dataUrl: dataUrl, width: target.w, height: target.h, bytes: finalBlob.size, optimized: !keepOriginal, keepOriginal: keepOriginal };
-          });
-        });
-      }
+      });
 
       // Thumb is always a fresh small render — there's no "ship as-is" case.
       var thumbPromise = thumbBlob(src, thumbTarget, o).then(function (blob) {
