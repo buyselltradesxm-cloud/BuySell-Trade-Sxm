@@ -509,8 +509,18 @@
       if (!window.db || !id) return false;
       var user = await SB.currentUser();
       if (!user) return false;
+      // Photo files are public by URL: remove them with the listing, or they
+      // stay online after the seller deleted it (best effort, after the row).
+      var media = await window.db.from("listings").select("photos, thumb_photos").eq("id", id).maybeSingle();
+      var urls = media && media.data ? (media.data.photos || []).concat(media.data.thumb_photos || []) : [];
+      var removeFiles = function () {
+        var marker = "/storage/v1/object/public/listing-photos/";
+        var paths = urls.filter(function (u) { return typeof u === "string" && u.indexOf(window.SUPABASE_URL + marker) === 0; })
+          .map(function (u) { return decodeURIComponent(u.slice((window.SUPABASE_URL + marker).length).split("?")[0]); });
+        if (paths.length) window.db.storage.from("listing-photos").remove(paths).catch(function () {});
+      };
       var rpc = await window.db.rpc("admin_delete_listing", { listing_id: id });
-      if (!rpc.error) return !!rpc.data;
+      if (!rpc.error) { if (rpc.data) removeFiles(); return !!rpc.data; }
       var res = await window.db
         .from("listings")
         .delete()
@@ -522,7 +532,9 @@
       }
       // RLS can silently affect zero rows. HTTP success alone is not proof
       // that this seller's listing was deleted.
-      return Array.isArray(res.data) && res.data.length === 1;
+      var deleted = Array.isArray(res.data) && res.data.length === 1;
+      if (deleted) removeFiles();
+      return deleted;
     },
 
     adminSetListingStatus: async function (id, status) {
@@ -614,8 +626,9 @@
       return window.db.auth.verifyOtp({ email: email, token: token, type: "signup" });
     },
 
-    verifySignupCode: async function (email, userId, token) {
-      var response = await fetch(window.SUPABASE_URL + "/functions/v1/signup-code", { method: "POST", headers: { "Content-Type": "application/json", apikey: window.SUPABASE_ANON_KEY || "" }, body: JSON.stringify({ action: "verify", email: email, user_id: userId, code: token }) });
+    verifySignupCode: async function (email, userId, token, password) {
+      // the password travels with the code so the inbox owner sets it, not whoever started the signup first
+      var response = await fetch(window.SUPABASE_URL + "/functions/v1/signup-code", { method: "POST", headers: { "Content-Type": "application/json", apikey: window.SUPABASE_ANON_KEY || "" }, body: JSON.stringify({ action: "verify", email: email, user_id: userId, code: token, password: password || undefined }) });
       var data = await response.json().catch(function () { return {}; });
       return response.ok ? { data: data, error: null } : { data: null, error: { message: data.error || "Invalid or expired code", code: data.code || "", status: response.status } };
     },

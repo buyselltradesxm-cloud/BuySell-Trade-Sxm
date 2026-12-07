@@ -5,8 +5,8 @@
 //
 // Self-service account deletion (GDPR "right to erasure"). Deletes the
 // CALLER's own auth.users row (and, via FK cascades, their profile).
-// Their listings keep existing (seller_id -> null, so they show with the
-// "Example" badge instead of vanishing), their messages are deleted
+// Their listings and their photo/avatar files are erased first
+// (_shared/purgeUser.ts), their messages are deleted
 // (messages.sender_id/recipient_id -> cascade) -- same cascade behavior
 // as admin-delete-user, just always targeting the caller, never anyone
 // else. This intentionally does NOT reuse admin-delete-user: that
@@ -22,6 +22,8 @@
 //   supabase functions deploy delete-my-account
 // No extra secrets needed — SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are
 // already provided to every Edge Function automatically.
+
+import { purgeUserContent } from "../_shared/purgeUser.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") || "";
 const STRIPE_KEY = Deno.env.get("STRIPE_SECRET_KEY") || "";
@@ -110,6 +112,9 @@ Deno.serve(async (req) => {
   if ((await cancelStripeSubscription(userId)) === "failed") {
     return json({ error: "subscription_cancel_failed" }, 409, cors);
   }
+
+  try { await purgeUserContent(SUPABASE_URL, SERVICE_KEY, userId); }
+  catch (_e) { return json({ error: "content_purge_failed" }, 502, cors); }
 
   const delRes = await fetch(`${SUPABASE_URL}/auth/v1/admin/users/${userId}`, {
     method: "DELETE",

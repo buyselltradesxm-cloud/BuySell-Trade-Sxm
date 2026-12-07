@@ -59,9 +59,11 @@ Deno.serve(async (req) => {
         const existing = await findUserByEmail(email);
         if (existing && !existing.email_confirmed_at && !existing.confirmed_at) {
           const retryValue = code();
-          const retryMeta = { ...(existing.user_metadata || {}), signup_code_hash:await digest(email + ":" + retryValue), signup_code_expires_at:new Date(Date.now() + CODE_TTL_SECONDS * 1000).toISOString(), signup_code_attempts:0 };
+          // Someone else may have started this signup: drop their details and password. The password
+          // that counts is the one sent with the correct code (verify), i.e. by whoever reads the inbox.
+          const retryMeta = { ...userMetadata, signup_code_hash:await digest(email + ":" + retryValue), signup_reused:true };
           let refreshed: Response;
-          try { refreshed = await auth(`/admin/users/${encodeURIComponent(existing.id)}`, { method:"PUT", body:JSON.stringify({ user_metadata:retryMeta, email_confirm:false }) }); } catch (_) { return json({ error:"signup unavailable", code:"service_unavailable" }, 503, h); }
+          try { refreshed = await auth(`/admin/users/${encodeURIComponent(existing.id)}`, { method:"PUT", body:JSON.stringify({ user_metadata:retryMeta, password, email_confirm:false }) }); } catch (_) { return json({ error:"signup unavailable", code:"service_unavailable" }, 503, h); }
           if (!refreshed.ok || !(await sendEmail(email, retryValue))) return json({ error:"signup unavailable", code:"email_delivery_failed" }, 503, h);
           return json({ accepted:true, user_id:existing.id, resent:true }, 200, h);
         }
@@ -75,13 +77,17 @@ Deno.serve(async (req) => {
   }
   const userId = String(body.user_id || ""); if (!/^[0-9a-f-]{36}$/i.test(userId)) return json({ error:"invalid code", code:"invalid_or_expired_code" }, 400, h); let found: Response; try { found = await auth(`/admin/users/${encodeURIComponent(userId)}`); } catch (_) { return json({ error:"signup unavailable", code:"service_unavailable" }, 503, h); } if (!found.ok) return json({ error:"invalid code", code:"invalid_or_expired_code" }, 400, h); const user = await found.json(); if (String(user.email || "").toLowerCase() !== email) return json({ error:"invalid code", code:"invalid_or_expired_code" }, 400, h);
   const alreadyConfirmed = Boolean(user.email_confirmed_at || user.confirmed_at);
-  if (alreadyConfirmed && action === "verify") return json({ confirmed:true, already_confirmed:true }, 200, h);
-  if (alreadyConfirmed) return json({ error:"email already confirmed", code:"already_confirmed" }, 409, h);
+  // Only the holder of the code that confirmed the account hears "confirmed": anyone else gets the
+  // same answer as a wrong code, so this endpoint cannot reveal which email belongs to which account.
+  if (alreadyConfirmed && action === "verify") { const given = String(body.code || ""); const lastHash = String(user.user_metadata?.signup_confirmed_code_hash || ""); if (/^\d{6}$/.test(given) && lastHash && (await digest(email + ":" + given)) === lastHash) return json({ confirmed:true, already_confirmed:true }, 200, h); return json({ error:"invalid code", code:"invalid_or_expired_code" }, 400, h); }
+  if (alreadyConfirmed) return json({ error:"invalid code", code:"invalid_or_expired_code" }, 400, h);
   if (action === "resend") { const value = code(); const meta = { ...(user.user_metadata || {}), signup_code_hash:await digest(email + ":" + value), signup_code_expires_at:new Date(Date.now() + CODE_TTL_SECONDS * 1000).toISOString(), signup_code_attempts:Number(user.user_metadata?.signup_code_attempts || 0) }; let updated: Response; try { updated = await auth(`/admin/users/${encodeURIComponent(userId)}`, { method:"PUT", body:JSON.stringify({ user_metadata:meta, email_confirm:false }) }); } catch (_) { return json({ error:"signup unavailable", code:"service_unavailable" }, 503, h); } if (!updated.ok || !(await sendEmail(email,value))) return json({ error:"signup unavailable", code:"email_delivery_failed" }, 503, h); return json({ accepted:true }, 200, h); }
   // Confirmation is idempotent: after a successful one-time code, a retry
   // must not tell the user their already-consumed code is invalid.
   const value = String(body.code || ""); const meta = user.user_metadata || {}; const attempts = Number(meta.signup_code_attempts || 0); const expires = Date.parse(String(meta.signup_code_expires_at || ""));
   if (attempts >= 10) return json({ error:"too many attempts", code:"verification_rate_limited" }, 429, h);
   if (!/^\d{6}$/.test(value) || !expires || expires < Date.now() || (await digest(email + ":" + value)) !== meta.signup_code_hash) { try { await auth(`/admin/users/${encodeURIComponent(userId)}`, { method:"PUT", body:JSON.stringify({ user_metadata:{ ...meta, signup_code_attempts:attempts + 1 } }) }); } catch (_) { /* best effort */ } return json({ error:"invalid or expired code", code:"invalid_or_expired_code" }, 400, h); }
-  const clean = { ...meta }; delete clean.signup_code_hash; delete clean.signup_code_expires_at; delete clean.signup_code_attempts; let confirmed: Response; try { confirmed = await auth(`/admin/users/${encodeURIComponent(userId)}`, { method:"PUT", body:JSON.stringify({ email_confirm:true, user_metadata:clean }) }); } catch (_) { return json({ error:"confirmation unavailable", code:"confirmation_unavailable" }, 503, h); } if (!confirmed.ok) return json({ error:"confirmation unavailable", code:"confirmation_unavailable" }, 503, h); return json({ confirmed:true }, 200, h);
+  const newPassword = String(body.password || ""); if (newPassword && (newPassword.length < 8 || newPassword.length > 256)) return json({ error:"invalid signup", code:"password_rejected" }, 400, h);
+  if (meta.signup_reused && !newPassword) return json({ error:"password required", code:"password_required" }, 400, h);
+  const clean = { ...meta, signup_confirmed_code_hash:meta.signup_code_hash }; delete clean.signup_code_hash; delete clean.signup_code_expires_at; delete clean.signup_code_attempts; delete clean.signup_reused; let confirmed: Response; try { confirmed = await auth(`/admin/users/${encodeURIComponent(userId)}`, { method:"PUT", body:JSON.stringify({ email_confirm:true, user_metadata:clean, ...(newPassword ? { password:newPassword } : {}) }) }); } catch (_) { return json({ error:"confirmation unavailable", code:"confirmation_unavailable" }, 503, h); } if (!confirmed.ok) return json({ error:"confirmation unavailable", code:"confirmation_unavailable" }, 503, h); return json({ confirmed:true }, 200, h);
 });

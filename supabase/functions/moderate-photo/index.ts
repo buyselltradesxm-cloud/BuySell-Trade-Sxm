@@ -32,6 +32,8 @@ import {
   // deno-lint-ignore no-import-prefix
 } from "npm:@aws-sdk/client-rekognition@3";
 
+import { callerIsAdmin as sharedCallerIsAdmin } from "../_shared/purgeUser.ts";
+
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") || "";
 const AWS_REGION = Deno.env.get("AWS_REGION") || "us-east-1";
 const AWS_ACCESS_KEY_ID = Deno.env.get("AWS_ACCESS_KEY_ID") || "";
@@ -80,20 +82,7 @@ function json(body: unknown, status: number, cors: Record<string, string>) {
 }
 
 async function callerIsAdmin(bearer: string): Promise<boolean> {
-  if (!bearer) return false;
-  const userRes = await fetch(`${SUPABASE_URL}/auth/v1/user`, {
-    headers: { Authorization: `Bearer ${bearer}`, apikey: SERVICE_KEY },
-  });
-  if (!userRes.ok) return false;
-  const user = await userRes.json();
-  if (!user?.id) return false;
-  const profRes = await fetch(
-    `${SUPABASE_URL}/rest/v1/profiles?id=eq.${user.id}&select=role`,
-    { headers: { apikey: SERVICE_KEY, Authorization: `Bearer ${SERVICE_KEY}` } }
-  );
-  if (!profRes.ok) return false;
-  const rows = await profRes.json();
-  return rows?.[0]?.role === "admin";
+  return (await sharedCallerIsAdmin(SUPABASE_URL, SERVICE_KEY, bearer)).ok;
 }
 
 Deno.serve(async (req) => {

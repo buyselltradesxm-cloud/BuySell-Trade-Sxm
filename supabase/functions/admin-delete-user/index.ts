@@ -17,6 +17,8 @@
 // No extra secrets needed — SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are
 // already provided to every Edge Function automatically.
 
+import { callerIsAdmin as sharedCallerIsAdmin, purgeUserContent } from "../_shared/purgeUser.ts";
+
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") || "";
 const STRIPE_KEY = Deno.env.get("STRIPE_SECRET_KEY") || "";
 
@@ -62,22 +64,8 @@ function json(body: unknown, status: number, cors: Record<string, string>) {
   });
 }
 
-async function callerIsAdmin(bearer: string): Promise<{ ok: boolean; id?: string }> {
-  if (!bearer) return { ok: false };
-  const userRes = await fetch(`${SUPABASE_URL}/auth/v1/user`, {
-    headers: { Authorization: `Bearer ${bearer}`, apikey: SERVICE_KEY },
-  });
-  if (!userRes.ok) return { ok: false };
-  const user = await userRes.json();
-  if (!user?.id) return { ok: false };
-
-  const profRes = await fetch(
-    `${SUPABASE_URL}/rest/v1/profiles?id=eq.${user.id}&select=role`,
-    { headers: { apikey: SERVICE_KEY, Authorization: `Bearer ${SERVICE_KEY}` } }
-  );
-  if (!profRes.ok) return { ok: false };
-  const rows = await profRes.json();
-  return { ok: rows?.[0]?.role === "admin", id: user.id };
+function callerIsAdmin(bearer: string): Promise<{ ok: boolean; id?: string }> {
+  return sharedCallerIsAdmin(SUPABASE_URL, SERVICE_KEY, bearer);
 }
 
 Deno.serve(async (req) => {
@@ -125,6 +113,9 @@ Deno.serve(async (req) => {
       return json({ error: "subscription_cancel_failed" }, 409, cors);
     }
   }
+
+  try { await purgeUserContent(SUPABASE_URL, SERVICE_KEY, targetId); }
+  catch (_e) { return json({ error: "content_purge_failed" }, 502, cors); }
 
   const delRes = await fetch(`${SUPABASE_URL}/auth/v1/admin/users/${targetId}`, {
     method: "DELETE",
