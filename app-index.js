@@ -5251,7 +5251,8 @@ async function openAdmin(){
     const adminOwner = state.user.id;
     // phone code first: the database refuses admin actions on a password-only session
     if(!(await SB.ensureAdminMfa(state.lang))){
-      showToast(state.lang==="fr" ? "Code de sécurité requis pour l'admin." : "Security code required for admin.");
+      showToast((state.lang==="fr" ? "Code de sécurité requis pour l'admin." : "Security code required for admin.") + (SB.lastMfaError ? " (" + SB.lastMfaError + ")" : ""));
+      SB.lastMfaError = "";
       return;
     }
     await Promise.all([loadSupabaseAdminData(), window.AdminConsole?.load()]);

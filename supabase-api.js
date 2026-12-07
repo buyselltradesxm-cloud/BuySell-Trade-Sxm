@@ -1189,7 +1189,16 @@
     // Admin powers require a phone code (TOTP, session level aal2): the
     // database's is_admin() refuses aal1 sessions. Resolves true once the
     // session is aal2; first time it enrols a factor and shows the QR code.
-    ensureAdminMfa: async function (lang) {
+    ensureAdminMfa: function (lang) {
+      // One dialog at a time: a second call (URL auto-open + a click) would
+      // enrol again and silently kill the QR code already on screen.
+      if (!SB._mfaPending) {
+        SB._mfaPending = SB._ensureAdminMfa(lang).finally(function () { SB._mfaPending = null; });
+      }
+      return SB._mfaPending;
+    },
+    _mfaPending: null,
+    _ensureAdminMfa: async function (lang) {
       if (!window.db || !window.db.auth.mfa) return false;
       var mfa = window.db.auth.mfa;
       var fr = lang === "fr";
@@ -1205,8 +1214,9 @@
         for (var f of (list.data.all || [])) {
           if (f.status === "unverified") await mfa.unenroll({ factorId: f.id });
         }
-        enrol = await mfa.enroll({ factorType: "totp", friendlyName: "Admin phone", issuer: "Buy Sell Trade SXM" });
-        if (enrol.error) return false;
+        // unique name: a leftover factor with the same name would make enrol fail
+        enrol = await mfa.enroll({ factorType: "totp", friendlyName: "Admin phone " + new Date().toISOString().slice(0, 16), issuer: "Buy Sell Trade SXM" });
+        if (enrol.error) { SB.lastMfaError = enrol.error.message || "enrol failed"; console.warn("[SB] mfa enroll:", enrol.error); return false; }
         factor = enrol.data;
       }
       return new Promise(function (resolve) {
@@ -1247,7 +1257,8 @@
           var code = q("#mfaCode").value.replace(/\D/g, "");
           var res = await mfa.challengeAndVerify({ factorId: factor.id, code: code });
           if (res.error) {
-            q("[data-err]").textContent = fr ? "Code incorrect ou expiré. Réessayez." : "Wrong or expired code. Try again.";
+            console.warn("[SB] mfa verify:", res.error);
+            q("[data-err]").textContent = (fr ? "Code refusé. Réessayez avec le code affiché maintenant. " : "Code refused. Try again with the code shown now. ") + "(" + (res.error.message || res.error.code || "error") + ")";
             q("#mfaCode").select();
             return;
           }
