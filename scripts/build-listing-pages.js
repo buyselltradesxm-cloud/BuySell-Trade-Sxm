@@ -32,6 +32,7 @@ const STATIC_URLS = [
   { loc: `${SITE}/privacy.html` },
   { loc: `${SITE}/terms.html` },
   { loc: `${SITE}/about.html` },
+  { loc: `${SITE}/press.html` },
   { loc: `${SITE}/contact.html` },
   { loc: `${SITE}/guides/buy-sell-safely.html` },
   { loc: `${SITE}/guides/price-used-car.html` },
