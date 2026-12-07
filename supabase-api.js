@@ -1198,6 +1198,9 @@
       return SB._mfaPending;
     },
     _mfaPending: null,
+    // false until supabase/admin-mfa.sql is applied: the code is offered, and
+    // "Later" still opens the admin panel. Set true together with that SQL.
+    adminMfaRequired: false,
     // RFC 6238 code for a base32 secret at a given 30-s step (SHA-1, 6 digits).
     totpAt: async function (secret, step) {
       var alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567", bits = "", bytes = [];
@@ -1227,6 +1230,8 @@
       var aal = await mfa.getAuthenticatorAssuranceLevel();
       if (aal.error) return false;
       if (aal.data.currentLevel === "aal2") return true;
+      // not required yet and already postponed in this tab: do not ask again
+      if (!SB.adminMfaRequired && SB._mfaLater) return true;
       var list = await mfa.listFactors();
       if (list.error) return false;
       var factor = (list.data.totp || []).find(function (f) { return f.status === "verified"; });
@@ -1272,10 +1277,10 @@
           q("[data-secret]").style.display = "block";
         }
         q("[data-label]").textContent = fr ? "Code à 6 chiffres" : "6-digit code";
-        q("[data-cancel]").textContent = fr ? "Annuler" : "Cancel";
+        q("[data-cancel]").textContent = SB.adminMfaRequired ? (fr ? "Annuler" : "Cancel") : (fr ? "Plus tard" : "Later");
         q("button[type=submit]").textContent = fr ? "Valider" : "Verify";
         var done = function (ok) { box.remove(); resolve(ok); };
-        q("[data-cancel]").onclick = function () { done(false); };
+        q("[data-cancel]").onclick = function () { SB._mfaLater = true; done(!SB.adminMfaRequired); };
         q("form").onsubmit = async function (e) {
           e.preventDefault();
           var code = q("#mfaCode").value.replace(/\D/g, "");
