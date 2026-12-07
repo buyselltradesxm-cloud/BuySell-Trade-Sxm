@@ -40,7 +40,8 @@ const STATIC_URLS = [
   { loc: `${SITE}/guides/where-to-buy-sell-sxm.html` },
   { loc: `${SITE}/guides/post-free-ad.html` },
   { loc: `${SITE}/guides/sell-before-moving.html` },
-  { loc: `${SITE}/guides/facebook-groups-vs-marketplace.html` }
+  { loc: `${SITE}/guides/facebook-groups-vs-marketplace.html` },
+  { loc: `${SITE}/guides/business-for-sale.html` }
 ];
 const CATEGORIES = {
   voit: "Véhicules", immo: "Immobilier", elec: "Électronique", meub: "Maison & meubles",
@@ -181,6 +182,7 @@ const GUIDES = `<nav class="guides" aria-label="Guides"><h2>Guides</h2><ul>
 <li><a href="/guides/post-free-ad.html">Publier une annonce gratuite / Post a free ad</a></li>
 <li><a href="/guides/facebook-groups-vs-marketplace.html">Groupes Facebook ou marketplace / Facebook groups or a marketplace</a></li>
 <li><a href="/guides/sell-before-moving.html">Vendre avant de quitter l'île / Sell before you move</a></li>
+<li><a href="/guides/business-for-sale.html">Commerce à vendre / Business for sale in SXM</a></li>
 </ul></nav>`;
 
 function pageFor(l, shareImg, related = []) {
