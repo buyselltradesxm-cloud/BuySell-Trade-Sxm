@@ -1198,9 +1198,9 @@
       return SB._mfaPending;
     },
     _mfaPending: null,
-    // false until supabase/admin-mfa.sql is applied: the code is offered, and
-    // "Later" still opens the admin panel. Set true together with that SQL.
-    adminMfaRequired: false,
+    // true since supabase/admin-mfa.sql is live (2026-12-07): no "Later", the
+    // database refuses admin powers without the code. false = optional again.
+    adminMfaRequired: true,
     // RFC 6238 code for a base32 secret at a given 30-s step (SHA-1, 6 digits).
     totpAt: async function (secret, step) {
       var alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567", bits = "", bytes = [];
