@@ -1198,6 +1198,28 @@
       return SB._mfaPending;
     },
     _mfaPending: null,
+    // RFC 6238 code for a base32 secret at a given 30-s step (SHA-1, 6 digits).
+    totpAt: async function (secret, step) {
+      var alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567", bits = "", bytes = [];
+      secret.replace(/=+$/, "").toUpperCase().split("").forEach(function (c) { var v = alphabet.indexOf(c); if (v >= 0) bits += ("00000" + v.toString(2)).slice(-5); });
+      for (var i = 0; i + 8 <= bits.length; i += 8) bytes.push(parseInt(bits.slice(i, i + 8), 2));
+      var msg = new Uint8Array(8), s = step;
+      for (var j = 7; j >= 0; j--) { msg[j] = s & 0xff; s = Math.floor(s / 256); }
+      var key = await crypto.subtle.importKey("raw", new Uint8Array(bytes), { name: "HMAC", hash: "SHA-1" }, false, ["sign"]);
+      var h = new Uint8Array(await crypto.subtle.sign("HMAC", key, msg)), o = h[19] & 15;
+      var n = ((h[o] & 127) << 24 | h[o + 1] << 16 | h[o + 2] << 8 | h[o + 3]) % 1000000;
+      return ("000000" + n).slice(-6);
+    },
+    // Seconds between this device's clock and the clock that made `code`
+    // (searched ±1 h); 0 = right code, null = code from a different secret.
+    totpDrift: async function (secret, code, nowMs) {
+      var now = Math.floor((nowMs || Date.now()) / 30000);
+      for (var d = 0; d <= 120; d++) {
+        if (await SB.totpAt(secret, now - d) === code) return -d * 30;
+        if (d && await SB.totpAt(secret, now + d) === code) return d * 30;
+      }
+      return null;
+    },
     _ensureAdminMfa: async function (lang) {
       if (!window.db || !window.db.auth.mfa) return false;
       var mfa = window.db.auth.mfa;
@@ -1216,7 +1238,7 @@
         }
         // unique name: a leftover factor with the same name would make enrol fail
         // the setup time in the issuer makes the NEW entry easy to tell apart in the app
-        var label = "BST Admin " + new Date().toTimeString().slice(0, 5);
+        var label = "BST Admin " + new Date().toTimeString().slice(0, 5).replace(":", "h");
         enrol = await mfa.enroll({ factorType: "totp", friendlyName: "Admin phone " + new Date().toISOString().slice(0, 16), issuer: label });
         if (enrol.error) { SB.lastMfaError = enrol.error.message || "enrol failed"; console.warn("[SB] mfa enroll:", enrol.error); return false; }
         factor = enrol.data;
@@ -1260,7 +1282,18 @@
           var res = await mfa.challengeAndVerify({ factorId: factor.id, code: code });
           if (res.error) {
             console.warn("[SB] mfa verify:", res.error);
-            q("[data-err]").textContent = (fr ? "Code refusé. Réessayez avec le code affiché maintenant. " : "Code refused. Try again with the code shown now. ") + "(" + (res.error.message || res.error.code || "error") + ")";
+            // During first setup the page knows the secret: tell WHY the code is wrong
+            // (phone clock off, or a code read from another entry) instead of guessing.
+            var hint = "";
+            if (enrol) {
+              var drift = await SB.totpDrift(enrol.data.totp.secret, code);
+              hint = drift === null
+                ? (fr ? " Ce code ne vient pas de l'entrée de CE QR code : supprimez les autres entrées de l'appli." : " This code does not come from THIS QR code's entry: delete the other entries in the app.")
+                : drift === 0
+                  ? (fr ? " Votre code est juste pour ce QR code mais le serveur l'a refusé : prévenez le support." : " Your code is right for this QR code but the server refused it: tell support.")
+                  : (fr ? " L'horloge de votre téléphone est décalée d'environ " : " Your phone's clock is off by about ") + Math.abs(drift) + (fr ? " s : mettez la date et l'heure en automatique." : " s: set date and time to automatic.");
+            }
+            q("[data-err]").textContent = (fr ? "Code refusé." : "Code refused.") + hint + " (" + (res.error.message || res.error.code || "error") + ")";
             q("#mfaCode").select();
             return;
           }
