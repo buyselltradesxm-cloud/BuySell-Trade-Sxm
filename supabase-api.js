@@ -1190,6 +1190,8 @@
     // database's is_admin() refuses aal1 sessions. Resolves true once the
     // session is aal2; first time it enrols a factor and shows the QR code.
     ensureAdminMfa: function (lang) {
+      // owner paused the phone code (2026-12-07): no prompt until it is required
+      if (!SB.adminMfaRequired) return Promise.resolve(true);
       // One dialog at a time: a second call (URL auto-open + a click) would
       // enrol again and silently kill the QR code already on screen.
       if (!SB._mfaPending) {
