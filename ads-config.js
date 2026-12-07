@@ -286,7 +286,8 @@ window.AdsConfig = {
     },
     "majesty-car-rental": {
       onceInFeed: true,
-      flyers: ["/ads/majesty-tahoe-flyer.webp", "/ads/majesty-rental-flyer.webp"],
+      // 2026-12-07 (owner): arrival flyer replaces the Tahoe flyer (file kept in /ads/)
+      flyers: ["/ads/majesty-arrival-square.webp", "/ads/majesty-rental-flyer.webp"],
       video: "/ads/majesty-experience.mp4?v=small",  // 360 px, 3.6 MB (was 10 MB)
       videoPosition: 3,  // where the video sits among the slides
       firstMs: 5000,     // the price flyer (first slide) stays 5 seconds; other photos 3

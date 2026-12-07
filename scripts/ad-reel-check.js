@@ -7,7 +7,7 @@ const types = { ".js": "text/javascript; charset=utf-8", ".webp": "image/webp", 
 const campaign = { id: "majesty-car-rental", active: true, placements: ["feed"], weight: 1, sponsor: "Majesty Car Rental", url: "https://wa.me/17215503417", image: "/ads/majesty-rental-wide.webp",
   headline_fr: "Louez votre voiture à SXM", headline_en: "Rent your car in SXM", text_fr: "Véhicules 5 ou 7 places selon le modèle. Demandez tarifs et disponibilités sur WhatsApp.",
   text_en: "5- or 7-seat vehicles, depending on the model. Ask for rates and availability on WhatsApp.", cta_fr: "Demander un devis sur WhatsApp", cta_en: "Get a quote on WhatsApp" };
-const order = ["majesty-rental-wide.webp", "majesty-tahoe-flyer.webp", "video", "majesty-rental-flyer.webp"];
+const order = ["majesty-rental-wide.webp", "majesty-arrival-square.webp", "video", "majesty-rental-flyer.webp"];
 
 function serve(route) {
   const file = path.join(root, new URL(route.request().url()).pathname);
