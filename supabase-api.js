@@ -1215,7 +1215,9 @@
           if (f.status === "unverified") await mfa.unenroll({ factorId: f.id });
         }
         // unique name: a leftover factor with the same name would make enrol fail
-        enrol = await mfa.enroll({ factorType: "totp", friendlyName: "Admin phone " + new Date().toISOString().slice(0, 16), issuer: "Buy Sell Trade SXM" });
+        // the setup time in the issuer makes the NEW entry easy to tell apart in the app
+        var label = "BST Admin " + new Date().toTimeString().slice(0, 5);
+        enrol = await mfa.enroll({ factorType: "totp", friendlyName: "Admin phone " + new Date().toISOString().slice(0, 16), issuer: label });
         if (enrol.error) { SB.lastMfaError = enrol.error.message || "enrol failed"; console.warn("[SB] mfa enroll:", enrol.error); return false; }
         factor = enrol.data;
       }
@@ -1244,7 +1246,7 @@
           q("[data-qr]").src = enrol.data.totp.qr_code;
           q("[data-qr]").alt = fr ? "QR code à scanner" : "QR code to scan";
           q("[data-qr]").style.display = "block";
-          q("[data-secret]").textContent = enrol.data.totp.secret;
+          q("[data-secret]").textContent = (fr ? "Dans l'appli, utilisez l'entrée « " : "In the app, use the entry “") + label + (fr ? " ». Clé : " : "”. Key: ") + enrol.data.totp.secret;
           q("[data-secret]").style.display = "block";
         }
         q("[data-label]").textContent = fr ? "Code à 6 chiffres" : "6-digit code";
