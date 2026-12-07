@@ -21,19 +21,19 @@ alter table public.seller_follows enable row level security;
 -- seller's followers (the trigger below reads them as the table owner).
 drop policy if exists "follows: lecture les siens" on public.seller_follows;
 create policy "follows: lecture les siens" on public.seller_follows
-  for select to authenticated using (follower_id = auth.uid());
+  for select to authenticated using (follower_id = (select auth.uid()));
 
 drop policy if exists "follows: ajouter les siens" on public.seller_follows;
 create policy "follows: ajouter les siens" on public.seller_follows
   for insert to authenticated
   with check (
-    follower_id = auth.uid()
-    and (select count(*) from public.seller_follows f where f.follower_id = auth.uid()) < 200
+    follower_id = (select auth.uid())
+    and (select count(*) from public.seller_follows f where f.follower_id = (select auth.uid())) < 200
   );
 
 drop policy if exists "follows: supprimer les siens" on public.seller_follows;
 create policy "follows: supprimer les siens" on public.seller_follows
-  for delete to authenticated using (follower_id = auth.uid());
+  for delete to authenticated using (follower_id = (select auth.uid()));
 
 revoke all on public.seller_follows from public, anon;
 grant select, insert, delete on public.seller_follows to authenticated;
