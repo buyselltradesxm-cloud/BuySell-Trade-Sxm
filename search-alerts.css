@@ -28,3 +28,9 @@
 .follow-seller-btn[aria-pressed="true"]{background:var(--sea);color:#fff}
 .follow-seller-btn:focus-visible{outline:3px solid var(--sea);outline-offset:2px}
 .follow-seller-btn:disabled{opacity:.6;cursor:wait}
+/* "Save this search" call-to-action above the results */
+.results-alert{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:0 0 16px;padding:14px 16px;border:1.5px solid var(--sea);border-radius:14px;background:#eef8f9}
+.results-alert b{flex-basis:100%;font-size:1.05rem}
+.results-alert button{min-height:44px;padding:10px 18px;border:0;border-radius:999px;background:var(--sea);color:#fff;font:inherit;font-weight:700;cursor:pointer}
+.results-alert button:focus-visible{outline:3px solid var(--sea);outline-offset:3px}
+.results-alert small{color:var(--mute,#5b6b6e)}

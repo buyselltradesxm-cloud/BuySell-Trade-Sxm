@@ -3062,6 +3062,7 @@ function render(){
     ? showroomEntry + gridCardsHTML(0, Math.min(gridShown, gridList.length)) + gridMoreHTML()
     : `<div class="no-results"><b>${t().noneT}</b>${t().noneB}</div>${L.length ? "" : categoryGuideHTML()}`;
   watchGridMore();
+  window.SearchAlerts?.renderCta?.(gridList.length);
 
   document.getElementById("count").innerHTML =
     `${t().results(gridList.length)} <small>${state.cat==="all" ? "" : "· " + CATS.find(c=>c.id===state.cat)[state.lang]}</small>`;
@@ -5065,6 +5066,7 @@ function completeAuth(){
   else if(action === "profile") openProfile();
   else if(action === "messages") openMessages();
   else if(action === "search-alerts") window.SearchAlerts?.open();
+  else if(action === "search-alerts-email") window.SearchAlerts?.open({ email: true });
   else if(action === "followed-sellers") window.SellerFollows?.open();
   else if(action?.startsWith("follow:")) window.SellerFollows?.follow(action.slice("follow:".length));
   else if(action?.startsWith("native-contact:")) window.SXM?.openWorkflow?.("messages", action.slice("native-contact:".length));

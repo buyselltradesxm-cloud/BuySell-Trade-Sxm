@@ -5,6 +5,8 @@
   let owner=null,revision=null,rows=[],busy=false,editId=null,returnFocus=null;
   let createId=null;
   let background=[];
+  // true only for the form opened from the results button ("Email me new listings"): that click is the opt-in
+  let wantEmail=false;
   const el=id=>document.getElementById(id);
   const modal=document.createElement('div');
   modal.id='searchAlertsModal';modal.className='modal';
@@ -40,7 +42,7 @@
     el('alertCurrency').value=row?.currency||state.cur||'eur';
     el('alertMin').value=row?.min_price??(row?'':el('pmin')?.value||'');
     el('alertMax').value=row?.max_price??(row?'':el('pmax')?.value||'');
-    el('alertEmail').checked=!!row?.email_enabled;
+    el('alertEmail').checked=row?!!row.email_enabled:wantEmail;
     el('searchAlertSave').textContent=editId?tr('Enregistrer les modifications','Save changes'):tr('Enregistrer cette alerte','Save this alert');
     el('searchAlertNew').hidden=!editId;
     list();
@@ -55,9 +57,10 @@
       rows=result.data||[];list();message('');
     }catch(_){if(current(id,rev)) message(tr('Impossible de charger les alertes. Fermez puis réessayez.','Could not load alerts. Close and try again.'));}
   }
-  async function openSearchAlerts(){
+  async function openSearchAlerts(opts){
     closeNotifPanel();
-    if(!state.user){requireAccount('search-alerts');return;}
+    wantEmail=opts?.email===true;
+    if(!state.user){requireAccount(wantEmail?'search-alerts-email':'search-alerts');return;}
     owner=state.user.id;revision={auth:authIdentityRevision};rows=[];busy=false;editId=null;
     returnFocus=document.activeElement?.getClientRects().length?document.activeElement:
       [...document.querySelectorAll('[data-click="toggleNotifPanel"]')].find(node=>node.getClientRects().length);
@@ -80,7 +83,7 @@
       <p class="search-alert-note">${tr('Les critères ci-dessus définissent votre alerte. Jusqu’à 5 alertes et 20 annonces par résumé. Les envois peuvent être reportés. Désinscription à tout moment dans chaque email.','The criteria above define your alert. Up to 5 alerts and 20 listings per digest. Emails may be delayed. Unsubscribe anytime from any email.')}</p>
       <p id="searchAlertsStatus" role="status" aria-live="polite"></p>
       <div class="search-alert-actions"><button type="submit" id="searchAlertSave"></button><button type="button" id="searchAlertNew" hidden>${tr('Nouvelle alerte','New alert')}</button></div></form></div></section>`;
-    form();openModal(modal.id);
+    form();wantEmail=false;openModal(modal.id);
     if(!background.length)background=[...document.body.children].filter(node=>node!==modal&&node.tagName!=='SCRIPT').map(node=>({node,inert:node.inert}));
     background.forEach(({node})=>node.inert=true);
     el('searchAlertsTitle').tabIndex=-1;el('searchAlertsTitle').focus();
@@ -147,8 +150,26 @@
       else if(!event.shiftKey&&document.activeElement===controls.at(-1)){event.preventDefault();controls[0]?.focus();}
     }
   });
+  // "Save this search" button above the results, shown once the visitor has searched or filtered.
+  // An empty result gets the stronger "be the first to know" wording: that is when people want it most.
+  function renderCta(count){
+    const grid=el('grid');if(!grid)return;
+    let box=el('resultsAlert');
+    const searched=state.cat!=='all'||state.subcat||state.q||state.area||el('pmin')?.value||el('pmax')?.value;
+    const showroom=typeof showroomActive==='function'&&showroomActive();
+    if(!searched||showroom){box?.remove();return;}
+    if(!box){box=document.createElement('div');box.id='resultsAlert';box.className='results-alert';grid.before(box);}
+    box.innerHTML=`${count?'':`<b>${tr('Rien pour l’instant ? Soyez le premier prévenu.','Nothing yet? Be the first to know.')}</b>`}
+      <button type="button" data-results-alert>🔔 ${count?tr('M’alerter des nouvelles annonces par email','Email me new listings like these'):tr('M’alerter par email dès qu’une annonce est publiée','Email me when one is posted')}</button>
+      <small>${tr('Gratuit · un email par jour maximum · désinscription à tout moment','Free · at most one email a day · unsubscribe anytime')}</small>`;
+  }
+  document.addEventListener('click',event=>{
+    if(event.target.closest('[data-results-alert]'))openSearchAlerts({email:true});
+  });
   // Account cleanup also closes this private surface, including late-response invalidation.
-  window.SearchAlerts={open:openSearchAlerts,clear:()=>{if(owner)close();}};
+  window.SearchAlerts={open:openSearchAlerts,clear:()=>{if(owner)close();},renderCta};
+  // the first render ran before this file loaded (deep links like ?cat=voit)
+  if(typeof gridList!=='undefined')renderCta(gridList.length);
   window.openSearchAlerts=openSearchAlerts;
   if(new URLSearchParams(location.search).get('alerts')==='1'){
     const url=new URL(location.href);url.searchParams.delete('alerts');history.replaceState(null,'',url.pathname+url.search+url.hash);
