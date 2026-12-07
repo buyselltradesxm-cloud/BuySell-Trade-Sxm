@@ -53,3 +53,8 @@ android/app/google-services.json
 /bst-studio-pro/
 /bst-guides-preview/
 /BuySellTradeSxm-pubs/
+
+# Built at deploy time by deploy-pages.yml (never committed: public repo history)
+/l/
+/s/
+/sitemap.xml

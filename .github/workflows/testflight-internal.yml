@@ -14,6 +14,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   configure:
+    environment: store
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

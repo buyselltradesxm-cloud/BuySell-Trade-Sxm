@@ -121,6 +121,7 @@ jobs:
           if-no-files-found: warn
 
   app-store-ipa:
+    environment: store
     name: Signed iOS IPA
     if: ${{ github.event.inputs.build_type == 'app-store' }}
     runs-on: xcode-27

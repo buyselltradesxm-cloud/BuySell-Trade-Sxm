@@ -25,6 +25,7 @@ permissions:
 
 jobs:
   android:
+    environment: store
     name: Signed Android App Bundle
     runs-on: ubuntu-latest
     env:

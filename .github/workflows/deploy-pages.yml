@@ -4,10 +4,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
-  # Commits made with GITHUB_TOKEN do not trigger another push workflow.
-  workflow_run:
-    workflows: [Listing pages]
-    types: [completed]
+  # Listing pages (l/, s/) and sitemap.xml are built fresh at every deploy and
+  # never committed: the repo is public, so committed pages kept deleted
+  # listings readable in git history. This schedule refreshes them every 6 h.
+  schedule:
+    - cron: "43 */6 * * *"
 
 permissions:
   contents: read
@@ -18,7 +19,6 @@ concurrency:
 
 jobs:
   build:
-    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -29,6 +29,14 @@ jobs:
           cache: npm
       - name: Install build dependencies
         run: npm ci
+      - name: Install the image tool
+        run: npm install --prefix /tmp/img sharp@0.33.5 --no-audit --no-fund
+      - name: Build listing pages, share pages and sitemap
+        run: |
+          node scripts/seo-discovery-check.js
+          node scripts/build-listing-pages.js
+        env:
+          NODE_PATH: /tmp/img/node_modules
       - uses: actions/configure-pages@v5
       - name: Version app assets to avoid stale CDN releases
         run: |
@@ -73,6 +81,8 @@ jobs:
           test -f _site/search-unsubscribe.html
           test -f _site/app.html
           test -f _site/app-fr.html
+          test -f _site/l/index.html
+          test -f _site/sitemap.xml
           test -f _site/.well-known/assetlinks.json
           test -f _site/.well-known/apple-app-site-association
           test ! -e _site/scripts
