@@ -363,6 +363,7 @@
       return a;
     }
     var card = el("div", "ad-reel-card");
+    if (/^\d+\/\d+$/.test(reel.aspect || "")) card.classList.add("ad-reel-tall");
     card.setAttribute("data-ad-id", c.id || "");
     var picture = link("ad-reel-link");
     picture.tabIndex = -1; // the text link below is the one for keyboards and screen readers
@@ -506,13 +507,19 @@
       if (!ins.isConnected) return;
       if (!ok) { renderHouse(container, key, pickHouse()); return; }
       try { (window.adsbygoogle = window.adsbygoogle || []).push({}); } catch (e) {}
-      // fall back to a house promo if AdSense returns no ad
+      // Google may say "unfilled" late, and leave an empty frame inside: close the box whenever it does
+      if (window.MutationObserver) new MutationObserver(function (m, obs) {
+        if (ins.getAttribute("data-ad-status") === "unfilled") { obs.disconnect(); if (ins.isConnected) collapse(container); }
+      }).observe(ins, { attributes: true, attributeFilter: ["data-ad-status"] });
+      // no ad from AdSense (e.g. site not approved yet): remove the box, never leave an empty "Sponsored" frame.
+      // The unit keeps a ~90px height even when empty, so test the status and the ad iframe, not the size.
       setTimeout(function () {
         if (!ins.isConnected) return;
-        if (ins.getAttribute("data-ad-status") === "unfilled" ||
-            (ins.getBoundingClientRect().height < 8 && ins.getAttribute("data-ad-status") !== "filled")) {
-          renderHouse(container, key, pickHouse());
+        var status = ins.getAttribute("data-ad-status");
+        if (status === "unfilled" || (status !== "filled" && !ins.querySelector("iframe"))) {
+          collapse(container);
         } else {
+          wrap.classList.add("ad-on");
           track("ad_impression", { slot: key, type: "network" });
         }
       }, 4000);
@@ -918,6 +925,9 @@
       ".ad-download-link{color:var(--sea-deep,#0a5a66);font-weight:700;text-decoration:underline;text-underline-offset:2px;}",
       ".ad-network{padding:8px;}",
       ".ad-network .adsbygoogle{min-height:90px;}",
+      /* no frame or "Sponsored" label until Google actually sends an ad (the unit itself stays in place) */
+      ".ad-network:not(.ad-on){border-color:transparent!important;background:none!important;box-shadow:none!important;}",
+      ".ad-network:not(.ad-on)>.ad-flag{visibility:hidden;}",
       /* in-grid card: span the full row of the results grid */
       ".feed-ad{grid-column:1/-1;}",
       /* dismissible sticky bottom banner */
@@ -973,6 +983,17 @@
       ".ad-reel-text strong{font-size:15px;line-height:1.25;}",
       ".ad-reel-text span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-size:12px;line-height:1.35;color:var(--mute,#5b6b6e);}",
       ".ad-reel-text b{font-size:13px;color:var(--sea-deep,#0a5a66);}",
+      /* wide screens: a full-width sponsor banner, slideshow left, text + button right (tall videos keep a narrow frame) */
+      "@media(min-width:900px){",
+      "  .ad-reel-card{max-width:900px;display:grid;grid-template-columns:minmax(0,480px) 1fr;grid-template-rows:auto 1fr;}",
+      "  .ad-reel-card.ad-reel-tall{max-width:640px;grid-template-columns:260px 1fr;}",
+      "  .ad-reel-frame{grid-row:1/3;}",
+      "  .ad-reel-bar{grid-column:2;align-self:start;padding:16px 18px 0;}",
+      "  .ad-reel-text{grid-column:2;justify-content:center;gap:8px;padding:8px 26px 26px;}",
+      "  .ad-reel-text strong{font-size:24px;}",
+      "  .ad-reel-text span{-webkit-line-clamp:4;font-size:15px;}",
+      "  .ad-reel-text b{align-self:start;margin-top:8px;padding:11px 18px;border-radius:999px;background:var(--sea-deep,#0a5a66);color:#fff;font-size:15px;}",
+      "}",
       ".ad-flyers img{grid-area:1/1;display:block;width:100%;height:auto;border-radius:9px;}",
       ".ad-flyers img+img{opacity:0;animation:ad-flyer-switch 10s ease-in-out infinite;}",
       ".ad-flyer-campaign:focus-visible .ad-flyers img+img{animation-play-state:paused;}",

@@ -50,7 +50,9 @@ function serve(route) {
         filled: back.left <= stage.left && back.right >= stage.right && back.top <= stage.top && back.bottom >= stage.bottom,
         overflow: document.documentElement.scrollWidth > innerWidth };
     });
-    assert(size.width <= 360 && size.card <= 400, "section too big: " + JSON.stringify(size));
+    // phones: a compact card; wide screens (>= 900px): a banner, slideshow left, text right
+    if (width >= 900) assert(size.width <= 900 && size.card <= 400, "banner too big: " + JSON.stringify(size));
+    else assert(size.width <= 360 && size.card <= 400, "section too big: " + JSON.stringify(size));
     assert(Math.abs(size.ratio - 4 / 3) < 0.02 && size.filled && !size.overflow, JSON.stringify(size));
     assert.strictEqual(await current(), order[0]);
     assert.strictEqual(await sound.isVisible(), false, "no sound button on a photo");
