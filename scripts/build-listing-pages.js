@@ -183,7 +183,9 @@ function pageFor(l, shareImg, related = []) {
   const place = placeOf(l);
   const description = String(l.description || "").trim();
   const summary = [price?.label, place, description.replace(/\s+/g, " ")].filter(Boolean).join(" · ").slice(0, 160);
-  const title = `${l.title}${price ? ` – ${price.label}` : ""} | Buy Sell Trade SXM`;
+  // The island spelled the way people search it ("st maarten", "st martin").
+  const where = [l.area, l.side === "nl" ? "St Maarten" : "St Martin"].filter(Boolean).join(", ");
+  const title = `${l.title}${price ? ` – ${price.label}` : ""} – ${where} | Buy Sell Trade SXM`;
   const image = shareImg || photo || `${SITE}/og-image.jpg`;
 
   const ld = price ? {
@@ -255,8 +257,8 @@ function directoryFor(listings) {
 <meta charset="UTF-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Marketplace listings in Saint-Martin &amp; Sint Maarten | Buy Sell Trade SXM</title>
-<meta name="description" content="Browse local marketplace listings across Saint-Martin and Sint Maarten. Find second-hand items, vehicles, rentals and services, and contact sellers on Buy Sell Trade SXM.">
+<title>St Maarten &amp; St Martin Classifieds: All Listings | Buy Sell Trade SXM</title>
+<meta name="description" content="All classifieds in St Maarten and St Martin (Sint Maarten / Saint-Martin): cars, rentals, jobs, furniture, services and businesses for sale. Contact sellers on Buy Sell Trade SXM.">
 <link rel="canonical" href="${SITE}/l/">
 <link rel="stylesheet" href="/listing-page.css">
 <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png">
