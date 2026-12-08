@@ -122,7 +122,7 @@ Deno.serve(async (req) => {
         requestId: priceResponse.headers.get("request-id") || null,
       };
       console.error("[create-checkout] Configured Stripe price is unavailable", JSON.stringify(diagnostic));
-      return json({ error: "checkout unavailable", stripe: diagnostic }, 502, headers);
+      return json({ error: "checkout unavailable", stripe: { code: diagnostic.code } }, 502, headers);
     }
   }
 
@@ -189,7 +189,7 @@ Deno.serve(async (req) => {
       requestId: response.headers.get("request-id") || null,
     };
     console.error("[create-checkout] Stripe rejected Checkout Session", JSON.stringify(diagnostic));
-    return json({ error: "checkout unavailable", stripe: diagnostic }, 502, headers);
+    return json({ error: "checkout unavailable", stripe: { code: diagnostic.code } }, 502, headers);
   }
   const session = await response.json();
   return json({ url: session.url }, 200, headers);
