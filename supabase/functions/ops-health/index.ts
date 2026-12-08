@@ -56,5 +56,8 @@ Deno.serve(async (req) => {
   if (health.stripe_events_failed_24h > 0) problems.push(`${health.stripe_events_failed_24h} Stripe webhook event(s) failed in the last 24h`);
   if (health.high_traffic_day) problems.push(`growth signal: ${health.high_traffic_day.visits} visits on ${health.high_traffic_day.day} (>= 2500) — consider the Supabase Pro plan`);
 
+  // Normal pace is ~1-2 sign-ups a day (2026-12); 20 in 6 hours means bots or a viral moment.
+  if (health.signups_6h >= 20) problems.push(`sign-up spike: ${health.signups_6h} new accounts in the last 6 hours (>= 20) — check for bots in Authentication > Users`);
+
   return json({ healthy: problems.length === 0, problems, health }, problems.length ? 503 : 200);
 });

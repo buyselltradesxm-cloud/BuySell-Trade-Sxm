@@ -38,6 +38,9 @@ as $$
         from public.site_daily_stats
        where day = current_date - 1
     ),
+    -- Sign-ups in the last 6 hours (= time between checks); a sudden jump
+    -- usually means bot sign-ups. Threshold lives in the ops-health function.
+    'signups_6h', (select count(*) from auth.users where created_at > now() - interval '6 hours'),
     'checked_at', now()
   );
 $$;
