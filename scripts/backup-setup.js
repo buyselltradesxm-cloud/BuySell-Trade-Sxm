@@ -49,7 +49,7 @@ try {
 } finally {
   fs.rmSync(path.dirname(tmp), {recursive: true, force: true});
 }
-console.log("2/2  Saving the connection as the GitHub secret BACKUP_DB_URL...");
-execFileSync("gh", ["secret", "set", "BACKUP_DB_URL", "--repo", REPO],
+console.log("2/2  Saving the connection as the GitHub secret BACKUP_DB_URL (environment: backup)...");
+execFileSync("gh", ["secret", "set", "BACKUP_DB_URL", "--env", "backup", "--repo", REPO],
   {input: `postgresql://bst_backup.${REF}:${password}@${POOLER}/postgres`, stdio: ["pipe", "inherit", "inherit"]});
 console.log("Done. Start a first backup with:  gh workflow run db-backup.yml");

@@ -6782,8 +6782,8 @@ async function completePasswordReset(e){
   const password = document.getElementById("passwordResetNew").value;
   const confirmation = document.getElementById("passwordResetConfirm").value;
   const message = document.getElementById("passwordResetCompleteError");
-  if(password.length < 12 || password !== confirmation){
-    message.textContent = state.lang === "fr" ? "Utilisez au moins 12 caractères et confirmez le mot de passe." : "Use at least 12 characters and confirm the password.";
+  if(password.length < 8 || password !== confirmation){
+    message.textContent = state.lang === "fr" ? "Utilisez au moins 8 caractères et confirmez le mot de passe." : "Use at least 8 characters and confirm the password.";
     return false;
   }
   let result;
