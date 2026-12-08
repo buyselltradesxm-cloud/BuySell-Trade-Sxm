@@ -1,0 +1,11 @@
+FRANÇAIS
+Alertes de recherche : bouton « M'envoyer les nouvelles annonces » au-dessus des résultats.
+Publicités : plus de cadre vide en bas de l'écran pendant le chargement.
+Sécurité renforcée des comptes et des paiements.
+Corrections de bugs et amélioration de la stabilité.
+
+ENGLISH
+Search alerts: "Email me new listings" button above search results.
+Ads: no more empty box at the bottom of the screen while an ad loads.
+Stronger account and payment security.
+Bug fixes and stability improvements.
