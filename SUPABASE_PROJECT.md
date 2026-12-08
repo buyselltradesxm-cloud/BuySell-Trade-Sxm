@@ -15,11 +15,6 @@ Region: eu-west-1
 Dashboard: https://supabase.com/dashboard/project/szhaxlmronirhnntlwyb
 ```
 
-The previous organization, `tchalaplus1's Org` (id
-`wyuaphqrdonzkaylkxpa`), still holds an older inactive project named
-`buyselltradesxm` (ref `npjkbhkmyfppmosforls`, eu-central-1). That inactive
-project is not used by the app.
-
 ## Supabase CLI login
 
 The CLI keeps one login per machine. Logging in for another project (for

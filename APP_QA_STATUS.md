@@ -92,7 +92,7 @@ each versioned response matches the local source. The report, asset generator an
 database schema return 404 on the production website. Public browsing and login
 UI checks also passed on both app routes at desktop and mobile widths.
 
-The existing Tchala session restored in a fresh browser tab after deployment.
+An existing session restored in a fresh browser tab after deployment.
 The translated photo button and removal of unsupported trust badges are visible
 in the real profile. A second already-signed-in account also survived a reload.
 No listings, messages, reports or payments were created during these checks.
@@ -108,7 +108,7 @@ messaged or purchased. Selecting one applies that category filter so a new user
 has a clear starting point while the marketplace is being populated.
 
 A read-only Supabase query confirmed a recent sign-in for
-`tchalaplus@gmail.com` and a confirmed email. This confirms an existing account's
+an existing account and a confirmed email. This confirms an existing account's
 authentication, not new-account email delivery or the remaining paid journeys.
 
 New local checks pass on both routes: messaging failures/session isolation
