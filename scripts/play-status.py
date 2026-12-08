@@ -21,3 +21,11 @@ try:
             print(f"{track['track']:<12} {r.get('name', '?'):<10} code {','.join(r.get('versionCodes', []))}  {r.get('status')}{share}")
 finally:
     edits.delete(packageName=PACKAGE, editId=edit).execute()
+
+# The API has no review state. The public store page shows what users really get: when it shows the new
+# production version, Google has accepted and published it.
+import re, urllib.request
+page = urllib.request.urlopen(urllib.request.Request(
+    f"https://play.google.com/store/apps/details?id={PACKAGE}&hl=en&gl=us", headers={"User-Agent": "Mozilla/5.0"}), timeout=30).read().decode()
+live = re.search(r'\[\[\["(\d+\.\d+\.\d+)"\]\]', page)
+print("LIVE on Play Store:", live.group(1) if live else "unknown (page layout changed)")
