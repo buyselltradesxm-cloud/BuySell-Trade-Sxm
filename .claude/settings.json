@@ -5,13 +5,9 @@
       "Bash(echo \"IOS: $\\(gh run view 42592824174 --json conclusion --jq .conclusion\\)\")",
       "ClaudeInChromeDomain(worksxm.com)",
       "ClaudeInChromeDomain(www.expat.com)",
-      "ClaudeInChromeDomain(www.reddit.com)",
       "ClaudeInChromeDomain(www.gralon.net)",
-      "ClaudeInChromeDomain(replit.com)",
-      "ClaudeInChromeDomain(www.instagram.com)",
       "ClaudeInChromeDomain(alternativeto.net)",
       "ClaudeInChromeDomain(www.crunchbase.com)",
-      "ClaudeInChromeDomain(medium.com)",
       "ClaudeInChromeDomain(www.lepelican-journal.com)",
       "ClaudeInChromeDomain(127.0.0.1:5191)"
     ]
