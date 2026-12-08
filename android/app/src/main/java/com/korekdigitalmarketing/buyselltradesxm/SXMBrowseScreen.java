@@ -1561,7 +1561,8 @@ final class SXMBrowseScreen extends ScrollView {
     }
     private void loadPhoto(String photoURL, ImageView photo, int currentGeneration) {
         // Thumbnails are already ~480 px: shrinking them 4x made blurry 120 px cards. Full photos (1600 px) still /4.
-        loadPhoto(photoURL, photo, currentGeneration, photoURL.contains("-thumb.") ? 1 : 4);
+        boolean small = photoURL.contains("-thumb.") || photoURL.contains("-card480.");
+        loadPhoto(photoURL, photo, currentGeneration, small ? 1 : 4);
     }
     /** Card picture: the small thumbnail when there is one, else the photo itself (same rule as the iPhone app and the website). */
     static String cardPhoto(JSONObject l) {
@@ -1586,9 +1587,10 @@ final class SXMBrowseScreen extends ScrollView {
             // The list was redrawn or the card reused while this waited: skip, the new card asked again.
             if (generation != currentGeneration || !photoURL.equals(photo.getTag())) return;
             Bitmap bitmap = PHOTOS.get(key); // another card may have fetched it meanwhile
-            // One retry: a slow phone network often fails once, then works.
-            for (int attempt = 0; bitmap == null && attempt < 2; attempt++) {
+            // Three tries with short waits: a phone network often drops for a second, then works.
+            for (int attempt = 0; bitmap == null && attempt < 3; attempt++) {
                 try {
+                    if (attempt > 0) Thread.sleep(attempt * 1500L);
                     HttpURLConnection conn = (HttpURLConnection) new URL(photoURL).openConnection();
                     conn.setConnectTimeout(8000); conn.setReadTimeout(15000);
                     try {
@@ -1598,7 +1600,13 @@ final class SXMBrowseScreen extends ScrollView {
                     } finally { conn.disconnect(); }
                 } catch (Exception | OutOfMemoryError ignored) {} // a huge full-size photo must not crash the app
             }
-            if (bitmap == null) return;
+            if (bitmap == null) {
+                // Still failing (weak signal): try again later while this card is still in the list, instead of leaving it grey for good.
+                // shortcut: retries every 10 s with no cap while the card stays on screen; add a cap if battery use shows up.
+                postDelayed(() -> { if (photo.isAttachedToWindow() && photoURL.equals(photo.getTag()))
+                    loadPhoto(photoURL, photo, generation, sampleSize); }, 10000);
+                return;
+            }
             // Kept even if the screen was redrawn meanwhile: the new card finds it in the cache.
             PHOTOS.put(key, bitmap);
             Bitmap ready = bitmap;

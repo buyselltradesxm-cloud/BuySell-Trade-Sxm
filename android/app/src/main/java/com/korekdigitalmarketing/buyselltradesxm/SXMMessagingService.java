@@ -46,6 +46,8 @@ public class SXMMessagingService extends com.capacitorjs.plugins.pushnotificatio
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setAutoCancel(true)
             .setContentIntent(tap);
+        // Unread count from send-push: the number on the app icon on launchers that show one (Samsung); others show a dot.
+        try { notification.setNumber(Integer.parseInt(data.get("badge"))); } catch (NumberFormatException ignored) {}
         try {
             NotificationManagerCompat.from(this).notify(tag, 0, notification.build());
         } catch (SecurityException ignored) {
