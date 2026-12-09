@@ -740,6 +740,9 @@ struct SXMBrowseView: View {
     @State private var showroomSeller: String?
     /// Subcategory picked in the chip row under the categories (nil = the whole category).
     @State private var subcategory: String?
+    /// One page of the feed, same as the website: it stops here until "Show more listings" is tapped.
+    @State private var visibleLimit = SXMBrowseView.feedPage
+    static let feedPage = 12
     private var fr: Bool { model.french }
     private var showroomMode: SXMShowroomMode? {
         if model.showingSaved { return nil }
@@ -834,7 +837,19 @@ struct SXMBrowseView: View {
                             }
                         }.foregroundColor(ink).frame(maxWidth: .infinity).padding(24)
                     } else {
-                        SXMListingGrid(listings: shown, model: model, sponsoredRevision: sponsoredRevision)
+                        SXMListingGrid(listings: Array(shown.prefix(visibleLimit)), model: model, sponsoredRevision: sponsoredRevision)
+                        if shown.count > visibleLimit {
+                            Button(fr ? "Afficher plus d'annonces" : "Show more listings") {
+                                visibleLimit += SXMBrowseView.feedPage
+                            }
+                            .font(.headline)
+                            .foregroundColor(sea)
+                            .frame(maxWidth: .infinity, minHeight: 48)
+                            .padding(.horizontal, 28)
+                            .overlay(Capsule().stroke(sea, lineWidth: 1))
+                            .padding(.horizontal, 16)
+                            .padding(.top, 10)
+                        }
                     }
                     Button { model.post() } label: {
                         Label(fr ? "Un objet à vendre ? Ajoutez vos photos" : "Selling something? Add your photos", systemImage: "camera")
@@ -858,6 +873,8 @@ struct SXMBrowseView: View {
         .task { await model.loadOnce() }
         .onChange(of: model.showingSaved) { _ in query = ""; category = nil; side = nil; area = nil }
         .onChange(of: category) { _ in dealerShowroom = false; showroomSeller = nil; subcategory = nil }
+        // Any filter or search change gives a different result set: start that list at page one.
+        .onChange(of: shown.count) { _ in visibleLimit = SXMBrowseView.feedPage }
     }
     private var header: some View {
         HStack(spacing: 12) {
@@ -1649,6 +1666,7 @@ struct SXMListingDetail: View {
                     }
                     .padding(.horizontal)
                 }
+                similar
             }
             .padding(.bottom, 24)
         }
@@ -1679,6 +1697,48 @@ struct SXMListingDetail: View {
                         french: fr, adsAllowed: model.adsAllowed)
         }
         .task { await locate() }
+    }
+
+    /// "You may also like": other live listings in the same category, closest first
+    /// (same subcategory before the rest). Same rule as the website.
+    private var similarListings: [SXMListing] {
+        guard let cat = listing.category else { return [] }
+        var sameSub: [SXMListing] = []
+        var sameCat: [SXMListing] = []
+        for l in model.listings {
+            if l.id == listing.id { continue }
+            if l.category != cat { continue }
+            if listing.subcategory != nil && l.subcategory == listing.subcategory {
+                sameSub.append(l)
+            } else {
+                sameCat.append(l)
+            }
+        }
+        let ordered = sameSub + sameCat
+        return Array(ordered.prefix(12))
+    }
+
+    @ViewBuilder
+    private var similar: some View {
+        let picks = similarListings
+        if !picks.isEmpty {
+            VStack(alignment: .leading, spacing: 12) {
+                Divider()
+                Text(fr ? "Ces annonces peuvent vous intéresser" : "You may also like")
+                    .font(.title3.weight(.bold)).foregroundColor(ink)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(alignment: .top, spacing: 14) {
+                        ForEach(picks) { l in
+                            NavigationLink(destination: SXMListingDetail(listing: l, model: model)) {
+                                SXMListingCard(listing: l, french: fr, logo: l.sellerId.flatMap { model.brandLogos[$0] })
+                                    .frame(width: 164)
+                            }.buttonStyle(.plain)
+                        }
+                    }.padding(.horizontal, 16)
+                }
+            }
+            .padding(.top, 14)
+        }
     }
 
     private var gallery: some View {

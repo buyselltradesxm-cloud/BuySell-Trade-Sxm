@@ -202,7 +202,8 @@ final class SXMBrowseScreen extends ScrollView {
     private static final String[] AREAS_NL = {"Philipsburg","Simpson Bay","Cole Bay","Maho","Beacon Hill","Cupecoy","Mullet Bay","Lowlands","Pelican Key","Cay Bay","Cay Hill","Little Bay","Belair","Point Blanche","Guana Bay","Dawn Beach","Oyster Pond","Dutch Quarter","Middle Region","Madame Estate","Sucker Garden","Belvedere","Defiance","St. Peters","Saunders","South Reward","Ebenezer","Cul de Sac","St. John's Estate","Mary's Estate / Mary's Fancy","Sentry Hill","Pond Island","Indigo Bay","Orange Grove","Billy Folly","Point Pirouette"};
     private boolean savedOnly;
     private volatile int generation; // read by the photo threads
-    private int visibleLimit = 40;
+    private static final int FEED_PAGE = 12;
+    private int visibleLimit = FEED_PAGE;
 
     SXMBrowseScreen(Context context, Consumer<String> open, Runnable post, Runnable alerts,
                     Consumer<Boolean> languageChanged, boolean french) {
@@ -420,7 +421,7 @@ final class SXMBrowseScreen extends ScrollView {
     }
 
     private void chooseLocation(String chosenSide, String chosenArea) {
-        side = chosenSide; area = chosenArea; visibleLimit = 40;
+        side = chosenSide; area = chosenArea; visibleLimit = FEED_PAGE;
         updateLocationText();
         render();
     }
@@ -558,7 +559,7 @@ final class SXMBrowseScreen extends ScrollView {
                 category = value;
                 subcategory = "";
                 resetShowroom();
-                visibleLimit = 40;
+                visibleLimit = FEED_PAGE;
                 buildFilters();
                 render();
             });
@@ -583,7 +584,7 @@ final class SXMBrowseScreen extends ScrollView {
             chip.setBackground(outlinedShape(active ? SEA : Color.WHITE, 19, active ? SEA : Color.rgb(219, 229, 226)));
             LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-2, -1);
             cp.rightMargin = dp(8); row.addView(chip, cp);
-            chip.setOnClickListener(v -> { kindFilter = value; visibleLimit = 40; buildFilters(); render(); });
+            chip.setOnClickListener(v -> { kindFilter = value; visibleLimit = FEED_PAGE; buildFilters(); render(); });
         }
     }
     private boolean kindMatches(JSONObject l) {
@@ -631,7 +632,7 @@ final class SXMBrowseScreen extends ScrollView {
             cp.rightMargin = dp(8); row.addView(chip, cp);
             chip.setOnClickListener(v -> {
                 subcategory = subcategory.equals(value) ? "" : value;
-                visibleLimit = 40;
+                visibleLimit = FEED_PAGE;
                 buildFilters();
                 render();
             });
@@ -664,7 +665,7 @@ final class SXMBrowseScreen extends ScrollView {
         new android.app.AlertDialog.Builder(getContext())
             .setTitle(french ? "Catégorie" : "Category")
             .setItems(nameList.toArray(new String[0]), (dialog, which) -> {
-                category = idList.get(which); subcategory = ""; resetShowroom(); visibleLimit = 40; buildFilters(); render();
+                category = idList.get(which); subcategory = ""; resetShowroom(); visibleLimit = FEED_PAGE; buildFilters(); render();
             }).show();
     }
     void showSaved(boolean value) {
@@ -1091,7 +1092,7 @@ final class SXMBrowseScreen extends ScrollView {
         if (shown.size() > visibleLimit) {
             TextView more = button(french ? "Afficher plus d’annonces" : "Show more listings");
             grid.addView(more, new LinearLayout.LayoutParams(-1, dp(50)));
-            more.setOnClickListener(v -> { visibleLimit += 40; render(); });
+            more.setOnClickListener(v -> { visibleLimit += FEED_PAGE; render(); });
         }
     }
     // Saved list: always one banner after the last card, even with only a few favourites.
@@ -1245,7 +1246,7 @@ final class SXMBrowseScreen extends ScrollView {
         action.setBackground(shape(GOLD, 20));
         box.addView(kicker); box.addView(title);
         box.addView(action, new LinearLayout.LayoutParams(-2, -2));
-        box.setOnClickListener(v -> { dealerShowroom = true; showroomSeller = ""; visibleLimit = 40; render(); });
+        box.setOnClickListener(v -> { dealerShowroom = true; showroomSeller = ""; visibleLimit = FEED_PAGE; render(); });
         box.setContentDescription(title.getText() + ". " + go);
         return box;
     }
@@ -1340,7 +1341,7 @@ final class SXMBrowseScreen extends ScrollView {
         } else if (ordered.size() > visibleLimit && showroomSeller.isEmpty()) {
             TextView more = button(french ? "Afficher plus" : "Show more");
             grid.addView(more, new LinearLayout.LayoutParams(-1, dp(50)));
-            more.setOnClickListener(v -> { visibleLimit += 40; render(); });
+            more.setOnClickListener(v -> { visibleLimit += FEED_PAGE; render(); });
         }
     }
 
