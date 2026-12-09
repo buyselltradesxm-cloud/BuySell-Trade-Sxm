@@ -301,9 +301,25 @@ public class MainActivity extends BridgeActivity {
     private int messageCount = 0;
     /** Unread messages, sent by the page; shown as a red number on the Messages tab. */
     void setMessageCount(int count) {
+        // Nothing unread: drop the message notifications too, otherwise the launcher
+        // keeps its dot on the icon (Android has no other way to take a dot away).
+        if (count == 0) clearMessageNotifications();
         if (count == messageCount) return;
         messageCount = Math.max(0, count);
         renderBar();
+    }
+    private void clearMessageNotifications() {
+        try {
+            android.app.NotificationManager manager = getSystemService(android.app.NotificationManager.class);
+            if (manager == null) return;
+            for (android.service.notification.StatusBarNotification shown : manager.getActiveNotifications()) {
+                // SXMMessagingService tags message notifications "msg:<listing>:<sender>".
+                String tag = shown.getTag();
+                if (tag != null && tag.startsWith("msg:")) manager.cancel(tag, shown.getId());
+            }
+        } catch (Exception ignored) {
+            // Some launchers refuse to list active notifications: nothing we can do.
+        }
     }
     private void renderBar() {
         if (bar == null) return;

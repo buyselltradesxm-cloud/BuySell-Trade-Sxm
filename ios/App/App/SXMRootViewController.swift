@@ -1,6 +1,7 @@
 import Capacitor
 import SwiftUI
 import UIKit
+import UserNotifications
 
 /// The app's root screen: a native tab bar under either the native Browse
 /// screen, native posting/messages, or the marketplace account/alerts web view.
@@ -408,6 +409,23 @@ final class SXMRootViewController: UIViewController, UITabBarDelegate {
         for (name, count) in badges {
             guard let tab = Tab(rawValue: name), let index = Tab.allCases.firstIndex(of: tab) else { continue }
             tabBar.items?.first { $0.tag == index }?.badgeValue = count > 0 ? (count > 99 ? "99+" : String(count)) : nil
+            if tab == .messages { setIconBadge(count) }
+        }
+    }
+
+    /// The red number on the app icon follows the unread count the page reports, so
+    /// reading a message takes it away at once instead of waiting for a silent push.
+    private func setIconBadge(_ count: Int) {
+        let center = UNUserNotificationCenter.current()
+        if #available(iOS 16.0, *) { center.setBadgeCount(count) }
+        else { UIApplication.shared.applicationIconBadgeNumber = count }
+        guard count == 0 else { return }
+        // Nothing unread: clear the delivered message notifications too, keeping other kinds.
+        center.getDeliveredNotifications { delivered in
+            let stale = delivered
+                .filter { $0.request.content.threadIdentifier.hasPrefix("msg:") }
+                .map { $0.request.identifier }
+            if !stale.isEmpty { center.removeDeliveredNotifications(withIdentifiers: stale) }
         }
     }
 
