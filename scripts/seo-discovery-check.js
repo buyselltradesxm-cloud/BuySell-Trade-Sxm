@@ -53,3 +53,9 @@ assert.deepEqual(urlsFrom('<loc>https://buyselltradesxm.com/a</loc><loc> https:/
 const key = /const KEY = "([0-9a-f]{32})"/.exec(fs.readFileSync(path.join(__dirname, 'indexnow-ping.js'), 'utf8'))[1];
 assert.equal(fs.readFileSync(path.join(root, key + '.txt'), 'utf8').trim(), key, 'IndexNow key file is served with the key');
 console.log('SEO discovery checks passed: homepage → directory → listings; escaping, currencies, rental units, empty state and sitemap.');
+
+// long seller titles are shortened for search results, short ones keep the brand
+const titleOf = l => pageFor(l).match(/<title>(.*?)<\/title>/)[1];
+const long = titleOf({ id: 1, title: 'Very long seller headline '.repeat(6), area: 'Simpson Bay', side: 'nl', currency: 'usd', price_usd: 1200 });
+assert(long.length <= 70 && long.includes('…') && long.endsWith('St Maarten'), 'Long titles are clipped and keep the island');
+assert(titleOf({ id: 2, title: 'Sofa', side: 'fr' }) === 'Sofa – St Martin | Buy Sell Trade SXM', 'Short titles keep the brand');

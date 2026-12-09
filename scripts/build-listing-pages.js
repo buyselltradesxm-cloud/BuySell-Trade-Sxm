@@ -185,6 +185,18 @@ const GUIDES = `<nav class="guides" aria-label="Guides"><h2>Guides</h2><ul>
 <li><a href="/guides/business-for-sale.html">Commerce à vendre / Business for sale in SXM</a></li>
 </ul></nav>`;
 
+// Google cuts titles near 70 characters: drop the brand, then the area, then shorten the seller's words.
+function searchTitle(name, price, area, side) {
+  const island = side === "nl" ? "St Maarten" : "St Martin";
+  const cost = price ? ` – ${price.label}` : "";
+  const full = `${name}${cost} – ${[area, island].filter(Boolean).join(", ")}`;
+  const short = `${cost} – ${island}`;
+  const fits = [`${full} | Buy Sell Trade SXM`, full, name + short].find(t => t.length <= 70);
+  if (fits) return fits;
+  const cut = name.slice(0, 69 - short.length);
+  return `${cut.slice(0, cut.lastIndexOf(" ") > 20 ? cut.lastIndexOf(" ") : cut.length).replace(/[\s,;:|–-]+$/, "").toWellFormed()}…${short}`;
+}
+
 function pageFor(l, shareImg, related = []) {
   const pageUrl = `${SITE}/l/${l.id}.html`;
   const appUrl = `/?listing=${encodeURIComponent(l.id)}`;
@@ -194,9 +206,7 @@ function pageFor(l, shareImg, related = []) {
   const place = placeOf(l);
   const description = String(l.description || "").trim();
   const summary = [price?.label, place, description.replace(/\s+/g, " ")].filter(Boolean).join(" · ").slice(0, 160);
-  // The island spelled the way people search it ("st maarten", "st martin").
-  const where = [l.area, l.side === "nl" ? "St Maarten" : "St Martin"].filter(Boolean).join(", ");
-  const title = `${l.title}${price ? ` – ${price.label}` : ""} – ${where} | Buy Sell Trade SXM`;
+  const title = searchTitle(l.title, price, l.area, l.side);
   const image = shareImg || photo || `${SITE}/og-image.jpg`;
 
   const ld = price ? {
