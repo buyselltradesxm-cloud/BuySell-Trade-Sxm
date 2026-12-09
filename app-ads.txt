@@ -695,3 +695,14 @@ pubmatic.com, 163754, RESELLER, 5d62403b186f2ace
 smartadserver.com, 4721-OB, RESELLER, 060d053dcf45cbf3
 mobupps.com, c74d97b01eae257e44aa9d5bade97baf5001, RESELLER
 themediagrid.com,IRK975,RESELLER,35d5010d7789b49d
+qntv.io, 72910907, RESELLER
+pubx.ai, 135799867273079, RESELLER
+datacygnal.io, 15361540, RESELLER
+shinka.io, 1000065, RESELLER
+thegermanemedia.com, 1057, RESELLER
+triplelift.com, 14928, RESELLER, 6c33edb13117fd86
+triplelift.com, 14928-EB, RESELLER, 6c33edb13117fd86
+sharethrough.com, 6058, RESELLER, 060d053dcf45cbf3
+multibrain.tech,20888,RESELLER
+anzu.io,6b0c1f154ccbca1ee9632167,RESELLER
+truvid.com, 2831, RESELLER
