@@ -24,6 +24,7 @@
   // ids the signed-in user has blocked; kept in step by fetchBlocks /
   // blockUser / unblockUser so fetchInbox can drop those conversations.
   var blockedIds = {};
+  var userCache = null; // { token, at, user } for currentUser()
 
   // A missing token is not fatal here: Supabase decides. While CAPTCHA
   // protection is off it ignores the token; once on, it answers with a
@@ -856,10 +857,18 @@
       return response.ok && body.url ? { data: body, error: null } : { data: null, error: { message: "Portal unavailable" } };
     },
 
+    // getUser() is a network call; Messages used to make 5-6 of them in a row.
+    // Reuse the answer for 60 s while the session token is the same one.
     currentUser: async function () {
       if (!window.db) return null;
+      var s = await window.db.auth.getSession();
+      var token = s && s.data && s.data.session && s.data.session.access_token;
+      if (!token) { userCache = null; return null; }
+      if (userCache && userCache.token === token && Date.now() - userCache.at < 60000) return userCache.user;
       var res = await window.db.auth.getUser();
-      return (res && res.data && res.data.user) || null;
+      var user = (res && res.data && res.data.user) || null;
+      userCache = user ? { token: token, at: Date.now(), user: user } : null;
+      return user;
     },
 
     // charge le profil (nom, type de compte…) associé à l'utilisateur
@@ -1343,13 +1352,10 @@
       var unread = messages.filter(function (m) {
         return m && !m.read && m.recipient_id === user.id;
       });
+      // All at once, not one after the other: 5 unread = 1 wait, not 5.
+      var saved = await Promise.all(unread.map(function (m) { return SB.markMessageRead(m.id); }));
       var done = 0;
-      for (var i = 0; i < unread.length; i++) {
-        if (await SB.markMessageRead(unread[i].id)) {
-          unread[i].read = true;
-          done++;
-        }
-      }
+      saved.forEach(function (ok, i) { if (ok) { unread[i].read = true; done++; } });
       return done;
     },
 

@@ -4331,6 +4331,10 @@ async function openMessages(){
   openModal("messagesModal");
   const search = document.getElementById("msgrSearch");
   if(search) search.value = inboxSearchTerm;
+  // Show the list already in memory at once; the fresh copy replaces it when it arrives.
+  const rail = document.getElementById("msgrRail");
+  if(inboxConvs.length) renderInboxRail();
+  else if(rail) rail.innerHTML = `<p class="msgr-rail-empty">${state.lang==="fr" ? "Chargement des messages…" : "Loading messages…"}</p>`;
   await loadInbox();
 }
 
@@ -4438,14 +4442,17 @@ function renderInboxRail(){
     return;
   }
   rail.innerHTML = visible.map(c=>`
-    <button type="button" class="msgr-item ${c.key === activeConvKey ? "active" : ""}" data-key="${esc(c.key)}" data-click="openInboxThread" data-click-args='${dataArgs(["__DATA__:key"])}'>
+    <button type="button" class="msgr-item ${c.key === activeConvKey ? "active" : ""} ${c.unread ? "unread" : ""}" data-key="${esc(c.key)}" data-click="openInboxThread" data-click-args='${dataArgs(["__DATA__:key"])}'>
       <span class="msgr-ava">${esc(inboxAvatar(c.who))}</span>
       <span class="msgr-item-main">
-        <b>${esc(c.who)}${c.unread ? `<span class="msgr-dot" aria-label="${c.unread} ${state.lang==="fr" ? "non lus" : "unread"}"></span>` : ""}</b>
+        <b>${esc(c.who)}</b>
         <small>${esc(c.title)}</small>
         <span>${esc(c.preview)}</span>
       </span>
-      <span class="msgr-item-time">${c.at ? new Date(c.at).toLocaleDateString(state.lang==="fr" ? "fr-FR" : "en-US", {day:"2-digit", month:"2-digit"}) : ""}</span>
+      <span class="msgr-item-side">
+        <span class="msgr-item-time">${c.at ? new Date(c.at).toLocaleDateString(state.lang==="fr" ? "fr-FR" : "en-US", {day:"2-digit", month:"2-digit"}) : ""}</span>
+        ${c.unread ? `<span class="msgr-dot" aria-label="${c.unread} ${state.lang==="fr" ? "non lus" : "unread"}">${c.unread > 99 ? "99+" : c.unread}</span>` : ""}
+      </span>
     </button>`).join("");
 }
 

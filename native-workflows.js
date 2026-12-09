@@ -134,10 +134,10 @@
         try { render(); } catch (_) { /* The confirmed write must remain confirmed. */ }
         data = {id:String(saved.id)};
       } else if(action === "inbox") {
-        if(await SB.fetchBlocks() === null) fail("Impossible de charger les conversations.","Could not load conversations.");
-        check();
-        const threads = await SB.fetchInbox(); check();
-        if(threads === null) fail("Impossible de charger les conversations.","Could not load conversations.");
+        // Both requests at once; blocked members are dropped here instead of waiting for the block list first.
+        const [blocks, all] = await Promise.all([SB.fetchBlocks(), SB.fetchInbox()]); check();
+        if(blocks === null || all === null) fail("Impossible de charger les conversations.","Could not load conversations.");
+        const threads = all.filter(t=>!blocks.some(b=>b.id === t.otherId));
         if(typeof refreshMessageBadge === "function") await refreshMessageBadge(threads);
         check();
         data = threads.map(t=>({key:t.key,listingId:t.listingId == null ? null : String(t.listingId),otherId:t.otherId,
@@ -171,8 +171,9 @@
         if(r.error) fail("Impossible de charger les messages.","Could not load messages.");
         data = {messages:(r.data || []).reverse().map(message),hasMore:r.data?.length === 50};
         // The server verifies recipients; update badges only for confirmed reads.
-        let marked = 0;
-        for(const m of (r.data || [])) {check(); if(m.recipient_id===user.id && !m.read && await SB.markMessageRead(m.id)) marked++;}
+        check();
+        const unread = (r.data || []).filter(m=>m.recipient_id===user.id && !m.read);
+        const marked = (await Promise.all(unread.map(m=>SB.markMessageRead(m.id)))).filter(Boolean).length;
         check();
         if(marked && typeof refreshMessageBadge === "function") refreshMessageBadge().catch(()=>{});
       } else if(action === "send") {

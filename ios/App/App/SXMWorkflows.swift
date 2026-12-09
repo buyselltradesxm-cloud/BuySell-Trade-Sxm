@@ -475,20 +475,18 @@ struct SXMInboxView: View {
     var body: some View {
         List {
             if !model.error.isEmpty { Text(model.error).foregroundColor(.red) }
-            if model.loading { ProgressView() }
+            // Spinner only while the list is still empty: the 8-second refresh stays silent.
+            if model.loading && model.threads.isEmpty { ProgressView() }
             if model.threads.isEmpty && !model.loading && model.error.isEmpty {
                 Text(model.text("Contactez un vendeur depuis une annonce pour commencer une conversation.", "Contact a seller from a listing to start a conversation."))
             }
             ForEach(model.threads) { thread in
                 NavigationLink(destination: SXMThreadView(model: model, thread: thread)) {
-                    VStack(alignment: .leading, spacing: 6) {
-                        HStack { Text(thread.otherName).font(.headline); Spacer(); if thread.unread > 0 { Text("\(thread.unread)").font(.caption.bold()).accessibilityLabel(model.text("Messages non lus", "Unread messages") + " \(thread.unread)") } }
-                        Text(thread.title).font(.subheadline)
-                        Text(thread.lastBody).font(.body).foregroundColor(.secondary).lineLimit(2)
-                    }.padding(.vertical, 6)
+                    SXMInboxRow(model: model, thread: thread)
                 }
             }
         }
+        .listStyle(.plain)
         .refreshable { await model.inbox() }
         .task {
             while !Task.isCancelled {
@@ -497,6 +495,56 @@ struct SXMInboxView: View {
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: .sxmMessageArrived)) { _ in Task { await model.inbox() } }
+    }
+}
+
+/// One conversation: round initials, name + listing + last message, and a red count of unread messages.
+/// Simple statements only: long mixed expressions time out in the Swift compiler.
+struct SXMInboxRow: View {
+    @ObservedObject var model: SXMWorkflowModel
+    let thread: SXMThread
+    private var initials: String {
+        let words = thread.otherName.split(separator: " ").prefix(2)
+        let letters = words.compactMap { $0.first }.map { String($0) }.joined()
+        return letters.isEmpty ? "?" : letters.uppercased()
+    }
+    private var countText: String {
+        if thread.unread > 99 { return "99+" }
+        return String(thread.unread)
+    }
+    var body: some View {
+        HStack(alignment: .center, spacing: 12) {
+            Text(initials)
+                .font(.system(size: 16, weight: .bold))
+                .foregroundColor(.white)
+                .frame(width: 48, height: 48)
+                .background(Circle().fill(SXMChatBubble.sea))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(thread.otherName)
+                    .font(.system(size: 16, weight: thread.unread > 0 ? .heavy : .semibold))
+                    .foregroundColor(SXMChatBubble.ink)
+                    .lineLimit(1)
+                Text(thread.title)
+                    .font(.footnote.weight(.semibold))
+                    .foregroundColor(SXMChatBubble.sea)
+                    .lineLimit(1)
+                Text(thread.lastBody)
+                    .font(.subheadline.weight(thread.unread > 0 ? .semibold : .regular))
+                    .foregroundColor(thread.unread > 0 ? SXMChatBubble.ink : Color.secondary)
+                    .lineLimit(1)
+            }
+            Spacer(minLength: 4)
+            if thread.unread > 0 {
+                Text(countText)
+                    .font(.caption.bold())
+                    .foregroundColor(.white)
+                    .padding(.horizontal, 7)
+                    .frame(minWidth: 24, minHeight: 24)
+                    .background(Capsule().fill(Color.red))
+                    .accessibilityLabel(model.text("Messages non lus", "Unread messages") + " \(thread.unread)")
+            }
+        }
+        .padding(.vertical, 6)
     }
 }
 
