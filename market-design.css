@@ -188,3 +188,17 @@ html.sxm-native-tabs body{padding-bottom:0!important}
 @media (prefers-reduced-motion:reduce){.card:active{transform:none}}
 /* Featured strip: same soft card as the grid (the old pinboard hard shadow clashed). */
 .board .card{box-shadow:0 2px 6px #132a2e14}
+
+/* "Show more listings": spans the whole grid so the feed stops here until tapped. */
+.grid-more{grid-column:1/-1;justify-self:center;min-height:48px;margin:10px 0 4px;padding:0 28px;max-width:100%;background:transparent;color:var(--sea);font:inherit;font-weight:600;font-size:16px;border:1px solid var(--sea);border-radius:999px;cursor:pointer}
+.grid-more:hover{background:var(--sea);color:#fff}
+.grid-more:focus-visible{outline:2px solid var(--sun);outline-offset:2px}
+
+/* "You may also like": a sideways rail of same-category listings under the open post. */
+.similar{margin:28px 0 4px;border-top:1px solid var(--line);padding-top:20px}
+.similar h3{margin:0 0 14px;font-size:21px;line-height:1.25;letter-spacing:-.02em;color:var(--ink)}
+.similar-row{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding-bottom:6px}
+.similar-row::-webkit-scrollbar{display:none}
+.similar-row .card{flex:0 0 46%;max-width:230px;scroll-snap-align:start}
+.similar-row .card .share-card{display:none}
+@media (min-width:760px){.similar-row .card{flex-basis:216px}}

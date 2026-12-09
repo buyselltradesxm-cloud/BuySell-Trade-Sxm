@@ -2880,14 +2880,14 @@ function categoryGuideHTML(){
   return `<section class="category-guide" aria-labelledby="categoryGuideTitle"><div class="category-guide-copy"><h3 id="categoryGuideTitle">${title}</h3><p>${text}</p></div><div class="category-guide-grid">${visibleCats.map(c=>`<button type="button" class="category-guide-tile" data-click="filterByCategory" data-click-args='${dataArgs([c.id])}' aria-label="${esc(cta + ': ' + c[state.lang])}"><img src="${esc(G[c.id].img.replace(UNSPLASH_DETAIL_WIDTH, "$1480"))}" alt="${esc(c[state.lang])}" loading="lazy"><span>${esc(c[state.lang])}</span></button>`).join("")}</div></section>`;
 }
 
-// The grid draws GRID_PAGE cards and adds the next page as the visitor nears
-// the end, so a render costs the same with 40 listings or 4,000. gridShown
-// survives re-renders and only resets when the search or filters change.
-const GRID_PAGE = 24;
+// The grid draws GRID_PAGE cards and waits: the next page only appears when
+// the visitor taps "Show more listings", so a render costs the same with 40
+// listings or 4,000. gridShown survives re-renders and only resets when the
+// search or filters change.
+const GRID_PAGE = 12;
 let gridList = [];
 let gridShown = GRID_PAGE;
 let gridFilterKey = "";
-let gridMoreObserver = null;
 
 function gridCardsHTML(from, to){
   // One ad slot every FEED_AD_INTERVAL listings -- deliberately not every
@@ -2926,18 +2926,6 @@ function showMoreListings(){
   const more = document.getElementById("gridMore");
   if(more) more.remove();
   document.getElementById("grid").insertAdjacentHTML("beforeend", gridCardsHTML(from, gridShown) + gridMoreHTML());
-  watchGridMore();
-}
-
-function watchGridMore(){
-  if(gridMoreObserver) gridMoreObserver.disconnect();
-  gridMoreObserver = null;
-  const more = document.getElementById("gridMore");
-  if(!more || !("IntersectionObserver" in window)) return;
-  gridMoreObserver = new IntersectionObserver(entries=>{
-    if(entries.some(entry=>entry.isIntersecting)) showMoreListings();
-  }, {rootMargin:"800px 0px"});
-  gridMoreObserver.observe(more);
 }
 
 /* ---------------- FEATURED BOARD CAROUSEL ----------------
@@ -3061,7 +3049,6 @@ function render(){
   grid.innerHTML = showroom ? showroomHTML(gridList) : gridList.length
     ? showroomEntry + gridCardsHTML(0, Math.min(gridShown, gridList.length)) + gridMoreHTML()
     : `<div class="no-results"><b>${t().noneT}</b>${t().noneB}</div>${L.length ? "" : categoryGuideHTML()}`;
-  watchGridMore();
   window.SearchAlerts?.renderCta?.(gridList.length);
 
   document.getElementById("count").innerHTML =
@@ -3816,6 +3803,36 @@ function syncListingToUrl(id){
   window.history.replaceState({bstOverlay:true, listing:id}, "", url);
 }
 
+// "You may also like": other live listings from the same category, closest
+// first (same subcategory before the rest), shown under the open listing.
+// Hidden entirely when nothing matches -- an empty heading reads as a bug.
+const SIMILAR_MAX = 12;
+
+function similarListings(current){
+  if(!current || !current.cat) return [];
+  const demoOk = demoListingsAllowed();
+  const sameSub = [];
+  const sameCat = [];
+  for(const l of L){
+    if(String(l.id) === String(current.id)) continue;
+    if(l.cat !== current.cat) continue;
+    if(!demoOk && !l.sellerId) continue;          // same gate openListing uses
+    if(listingIsSold(l) || listingIsExpired(l)) continue;
+    (current.sub && l.sub === current.sub ? sameSub : sameCat).push(l);
+  }
+  return sameSub.concat(sameCat).slice(0, SIMILAR_MAX);
+}
+
+function similarListingsHTML(current){
+  const picks = similarListings(current);
+  if(!picks.length) return "";
+  const title = state.lang === "fr" ? "Ces annonces peuvent vous int\u00e9resser" : "You may also like";
+  return `<section class="similar" aria-labelledby="similarTitle">
+      <h3 id="similarTitle">${esc(title)}</h3>
+      <div class="similar-row">${picks.map(l=>cardHTML(l, false)).join("")}</div>
+    </section>`;
+}
+
 function openListing(id, syncUrl = true){
   restoreListingsIfNeeded();
   const l = isAdminUser() ? findAdminListing(id) : L.find(x=>String(x.id)===String(id));
@@ -3872,6 +3889,7 @@ function openListing(id, syncUrl = true){
           </div>
         </div>
         <aside class="listing-detail-ad" aria-label="Publicité" data-ad-placement="listing-detail"></aside>
+        ${similarListingsHTML(l)}
       </div>
       ${profile.photos ? `<div class="detail-media">
         <button type="button" class="detail-photo" data-click="openPhotoViewer" data-click-args='${dataArgs([l.id])}' aria-label="${state.lang==="fr"?"Voir la photo en grand":"View photo full screen"}"><img id="mainPhoto-${l.id}" src="${esc(media.img)}" alt="${esc(media.alt)}"></button>
@@ -3879,6 +3897,7 @@ function openListing(id, syncUrl = true){
       </div>` : ""}
     </div>`;
   openModal("detailModal");
+  detail.scrollTop = 0;   // opening a suggestion must start at the new listing's top
   setTimeout(()=>scrollChatToBottom(l.id), 0);
   // Annonce d'un vendeur réel : on remplace la conversation simulée par l'historique Supabase.
   if(window.SB && SB.enabled() && state.user && state.user.provider === "supabase" && l.sellerId && l.sellerId !== state.user.id){
