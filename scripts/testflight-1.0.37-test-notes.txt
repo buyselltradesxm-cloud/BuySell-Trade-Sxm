@@ -1,0 +1,1 @@
+1.0.37: seller stars and Trusted seller badge on the listing screen (only for sellers rated in the admin panel). Open a listing of a rated seller and check under the seller name.
