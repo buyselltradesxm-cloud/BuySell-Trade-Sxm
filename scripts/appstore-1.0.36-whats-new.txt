@@ -1,0 +1,15 @@
+FRANÇAIS
+Messages : nouvelle présentation, avec le nombre de messages non lus sur chaque conversation.
+Messages : chargement plus rapide.
+La pastille sur l'icône de l'application disparaît une fois les messages lus.
+Annonces : suggestions d'annonces de la même catégorie.
+Améliorations de l'affichage des publicités.
+Nouveau bouton pour voir plus d’annonces.
+
+ENGLISH
+Messages: new look, with the number of unread messages on each conversation.
+Messages: faster loading.
+The badge on the app icon now clears once you have read your messages.
+Listings: suggestions from the same category.
+Improvements to how ads load.
+New button to see more listings.

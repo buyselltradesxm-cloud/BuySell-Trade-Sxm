@@ -834,16 +834,9 @@ struct SXMBrowseView: View {
                     } else {
                         SXMListingGrid(listings: Array(shown.prefix(visibleLimit)), model: model, sponsoredRevision: sponsoredRevision)
                         if shown.count > visibleLimit {
-                            Button(fr ? "Afficher plus d'annonces" : "Show more listings") {
+                            SXMMoreButton(french: fr) {
                                 visibleLimit += SXMBrowseView.feedPage
                             }
-                            .font(.headline)
-                            .foregroundColor(sea)
-                            .frame(maxWidth: .infinity, minHeight: 48)
-                            .padding(.horizontal, 28)
-                            .overlay(Capsule().stroke(sea, lineWidth: 1))
-                            .padding(.horizontal, 16)
-                            .padding(.top, 10)
                         }
                     }
                     if !model.showingSaved && model.discoverVisible {
@@ -1141,6 +1134,40 @@ struct SXMListingGrid: View {
                 }
             }
         }
+    }
+}
+
+private struct SXMMoreButton: View {
+    let french: Bool
+    let action: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var pulse = false
+
+    private var title: String {
+        french ? "👉 Cliquez pour voir plus d'annonces 👈" : "👉 Click to show more listings 👈"
+    }
+    private var waiting: String {
+        french ? "▼ D'autres vous attendent ▼" : "▼ More waiting for you ▼"
+    }
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 4) {
+                Text(title).font(.headline)
+                Text(waiting).font(.subheadline.weight(.semibold))
+            }
+            .multilineTextAlignment(.center)
+            .foregroundColor(.white)
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 14)
+            .background(RoundedRectangle(cornerRadius: 18).fill(Color(red: 201 / 255, green: 63 / 255, blue: 35 / 255)))
+        }
+        .scaleEffect(pulse ? 1.03 : 1)
+        .animation(.easeInOut(duration: 0.8).repeatForever(autoreverses: true), value: pulse)
+        .padding(.horizontal, 20)
+        .padding(.top, 10)
+        .onAppear { pulse = !reduceMotion }
     }
 }
 

@@ -1090,8 +1090,21 @@ final class SXMBrowseScreen extends ScrollView {
         }
         if (savedOnly) addSavedAd();
         if (shown.size() > visibleLimit) {
-            TextView more = button(french ? "Afficher plus d’annonces" : "Show more listings");
-            grid.addView(more, new LinearLayout.LayoutParams(-1, dp(50)));
+            String waiting = french ? "▼ D’autres vous attendent ▼" : "▼ More waiting for you ▼";
+            TextView more = button((french ? "👉 Cliquez pour voir plus d’annonces 👈" : "👉 Click to show more listings 👈") + "\n" + waiting);
+            more.setTextSize(16);
+            more.setBackground(shape(Color.rgb(201, 63, 35), 18));
+            more.setPadding(dp(12), dp(14), dp(12), dp(14));
+            LinearLayout.LayoutParams moreParams = new LinearLayout.LayoutParams(-1, -2);
+            moreParams.setMargins(dp(8), dp(12), dp(8), dp(8));
+            grid.addView(more, moreParams);
+            // View animation: it stops with the view, and the phone's "no animations" setting turns it off.
+            android.view.animation.ScaleAnimation pulse = new android.view.animation.ScaleAnimation(1f, 1.03f, 1f, 1.03f,
+                android.view.animation.Animation.RELATIVE_TO_SELF, 0.5f, android.view.animation.Animation.RELATIVE_TO_SELF, 0.5f);
+            pulse.setDuration(800);
+            pulse.setRepeatMode(android.view.animation.Animation.REVERSE);
+            pulse.setRepeatCount(android.view.animation.Animation.INFINITE);
+            more.startAnimation(pulse);
             more.setOnClickListener(v -> { visibleLimit += FEED_PAGE; render(); });
         }
     }
