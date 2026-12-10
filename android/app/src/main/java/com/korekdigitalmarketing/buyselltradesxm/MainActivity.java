@@ -40,6 +40,9 @@ public class MainActivity extends BridgeActivity {
         sg.bigo.ads.BigoAdSdk.setUserConsent(this, sg.bigo.ads.ConsentOptions.CCPA, false);
         com.google.ads.mediation.pangle.PangleMediationAdapter.setPAConsent(0);
         com.vungle.ads.VunglePrivacySettings.setCCPAStatus(false); // Liftoff: false = opted out
+        com.unity3d.ads.metadata.MetaData unityPrivacy = new com.unity3d.ads.metadata.MetaData(this);
+        unityPrivacy.set("privacy.consent", false);
+        unityPrivacy.commit();
         registerPlugin(PlayBillingPlugin.class);
         registerPlugin(SXMSharePlugin.class);
         registerPlugin(SXMLayoutPlugin.class);

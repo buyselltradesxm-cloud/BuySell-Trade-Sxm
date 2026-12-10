@@ -73,6 +73,8 @@ dependencies {
     implementation "com.google.ads.mediation:bigo:6.2.0.1"
     implementation "com.google.ads.mediation:pangle:8.4.0.5.0"
     implementation "com.google.ads.mediation:vungle:7.8.0.0"
+    implementation "com.google.ads.mediation:unity:4.21.0.0"
+    implementation "com.unity3d.ads:unity-ads:4.21.0"
     implementation "com.google.android.ump:user-messaging-platform:4.0.0"
     // SXMMessagingService draws notifications with the logo: same Firebase version as @capacitor/push-notifications.
     implementation "com.google.firebase:firebase-messaging:25.0.1"

@@ -3,6 +3,7 @@ import Capacitor
 import BigoADS
 import PangleAdapter
 import VungleAdsSDK
+import UnityAds
 
 @UIApplicationMain
 class AppDelegate: UIResponder, UIApplicationDelegate {
@@ -17,6 +18,9 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         BigoAdSdk.setUserConsentWithOption(BigoConsentOptionsCCPA, consent: false)
         GADMediationAdapterPangle.setPAConsent(0)
         VunglePrivacySettings.setCCPAStatus(false) // Liftoff: false = opted out
+        let unityPrivacy = UADSMetaData()
+        unityPrivacy.set("privacy.consent", value: false)
+        unityPrivacy.commit()
         return true
     }
 
