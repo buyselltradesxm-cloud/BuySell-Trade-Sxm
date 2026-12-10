@@ -1613,6 +1613,31 @@ struct SXMSellerListings: View {
     }
 }
 
+struct SXMSellerTrust {
+    var stars = 0
+    var trusted = false
+
+    static func load(_ sellerId: String?) async -> SXMSellerTrust {
+        var result = SXMSellerTrust()
+        guard let sellerId = sellerId,
+              let url = URL(string: SXMBrowseModel.supabaseURL + "/rest/v1/rpc/seller_trust") else { return result }
+        var request = URLRequest(url: url, timeoutInterval: 15)
+        request.httpMethod = "POST"
+        request.setValue(SXMBrowseModel.anonKey, forHTTPHeaderField: "apikey")
+        request.setValue("Bearer " + SXMBrowseModel.anonKey, forHTTPHeaderField: "Authorization")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        let body: [String: Any] = ["p_ids": [sellerId]]
+        request.httpBody = try? JSONSerialization.data(withJSONObject: body)
+        guard let (data, _) = try? await URLSession.shared.data(for: request),
+              let rows = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]],
+              let row = rows.first else { return result }
+        let stars = row["stars"] as? Int ?? 0
+        result.stars = min(max(stars, 0), 5)
+        result.trusted = row["trusted"] as? Bool ?? false
+        return result
+    }
+}
+
 struct SXMListingDetail: View {
     let listing: SXMListing
     @ObservedObject var model: SXMBrowseModel
@@ -1624,6 +1649,8 @@ struct SXMListingDetail: View {
     @State private var following: Bool? = false
     @State private var followBusy = false
     @State private var followNote = ""
+    /// Stars and "Trusted seller", set by the admin (seller_trust). Nothing is shown until judged.
+    @State private var trust = SXMSellerTrust()
     @State private var descriptionOpen = false
     /// Learned from the signed-in web session (follow bridge); the contact button waits for it.
     @State private var ownListing = false
@@ -1699,6 +1726,7 @@ struct SXMListingDetail: View {
         }
         .background(paper.ignoresSafeArea())
         .task(id: listing.id) { await loadFollow() }
+        .task(id: listing.id) { trust = await SXMSellerTrust.load(listing.sellerId) }
         .onDisappear { model.detailClosed() }
         // Pinned, so it shows while the buyer looks at the photos and reads the description,
         // not only after scrolling past the map. One Google ad on this screen.
@@ -1902,10 +1930,42 @@ struct SXMListingDetail: View {
             } else {
                 sellerCard(chevron: false)
             }
+            trustLine
             followButton
         }
         .padding(.horizontal)
     }
+
+    @ViewBuilder private var trustLine: some View {
+        if trust.stars > 0 || trust.trusted {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 10) {
+                    if trust.stars > 0 {
+                        HStack(spacing: 2) {
+                            ForEach(1...5, id: \.self) { n in
+                                Image(systemName: "star.fill").foregroundColor(n <= trust.stars ? Self.starGold : ink.opacity(0.18))
+                            }
+                        }
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel("\(trust.stars)/5")
+                    }
+                    if trust.trusted {
+                        Text(fr ? "✓ Vendeur de confiance" : "✓ Trusted seller")
+                            .font(.footnote.weight(.bold)).foregroundColor(Self.trustText)
+                            .padding(.horizontal, 10).padding(.vertical, 4)
+                            .background(Capsule().fill(Self.trustFill))
+                    }
+                }
+                Text(fr ? "Évalué par Buy Sell Trade SXM" : "Rated by Buy Sell Trade SXM")
+                    .font(.footnote).foregroundColor(ink.opacity(0.65))
+            }
+        }
+    }
+
+    // Website colours #F2B705, #075663 and #E2F1EE.
+    private static let starGold = Color(red: 242.0 / 255, green: 183.0 / 255, blue: 5.0 / 255)
+    private static let trustText = Color(red: 7.0 / 255, green: 86.0 / 255, blue: 99.0 / 255)
+    private static let trustFill = Color(red: 226.0 / 255, green: 241.0 / 255, blue: 238.0 / 255)
 
     private func sellerCard(chevron: Bool) -> some View {
         let name = sellerDisplayName
