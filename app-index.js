@@ -5543,6 +5543,7 @@ function adminUserRows(list){
     return `<div class="admin-row no-img">
       <div><b>${esc(u.businessName || u.name || u.email)}</b><br><small>${esc(u.email || "")} · ${esc(u.accountType || "personal")}${esc(adminPlanLabel(u))} · ${u.listings || 0} listings · ${banned ? "Banned" : "Active"}${u.role === "admin" ? " · Admin" : ""}</small></div>
       <div class="admin-actions">
+        <button type="button" class="primary" data-click="openSellerTrust" data-click-args='${dataArgs([String(u.id), u.businessName || u.name || u.email])}' ${canUseSupabaseAdmin() && isUuid(u.id) ? "" : "disabled"}>${state.lang==="fr" ? "Étoiles / Confiance" : "Stars / Trusted"}</button>
         ${adminGrantButtonHTML(u)}
         <button type="button" data-click="toggleAdminRole" data-click-args='${dataArgs([String(u.id)])}' ${canManage ? "" : "disabled"}>${u.role === "admin" ? (state.lang==="fr" ? "Retirer les droits admin" : "Remove admin role") : (state.lang==="fr" ? "Donner les droits admin" : "Grant admin role")}</button>
         <button type="button" class="danger" data-click="toggleBanUser" data-click-args='${dataArgs([String(u.id)])}' ${canManage ? "" : "disabled"}>${banned ? (state.lang==="fr" ? "Débloquer" : "Unban") : (state.lang==="fr" ? "Bannir" : "Ban")}</button>

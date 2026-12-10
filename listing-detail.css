@@ -47,3 +47,16 @@ button.ld-seller-main{cursor:pointer}
 .ld-wa-share{justify-self:start;align-self:flex-start;display:inline-flex;align-items:center;min-height:44px}
 /* Description in its own tinted box so it stands apart from the other listing info. */
 .ld-section.ld-desc{border-top:0;padding:16px;border-radius:16px;background:#EAF4F5;border:1.5px solid rgba(11,110,127,.22)}
+
+/* Seller stars and Trusted badge (decided by the admin) */
+.seller-trust-line{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px}
+.seller-trust-line:empty{display:none}
+.seller-trust-line small{flex-basis:100%;color:#5C6B6A}
+.trust-stars{color:#F2B705;font-size:20px;letter-spacing:2px}
+.trust-stars .off{color:#d8d2c4}
+.trust-badge{background:#e2f1ee;color:#075663;border-radius:20px;padding:3px 10px;font-weight:700;font-size:13px}
+.trust-edit{margin-top:8px;background:none;border:1px dashed #0B6E7F;color:#0B6E7F;border-radius:10px;padding:8px 12px;cursor:pointer;font:inherit}
+.trust-dialog form{display:flex;flex-direction:column;gap:14px}
+.trust-dialog fieldset{border:1px solid #e3ded2;border-radius:14px;margin:0;padding:12px;display:flex;flex-direction:column;gap:10px}
+.trust-dialog label{display:flex;align-items:center;gap:10px}
+.trust-dialog select{margin-left:auto;padding:8px;border-radius:10px;font:inherit}

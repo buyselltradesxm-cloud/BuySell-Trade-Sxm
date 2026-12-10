@@ -25,6 +25,7 @@
     return `<section class="ld-seller" aria-label="${tr('Vendu par','Sold by')}">
       <h3 class="ld-heading">${tr('Vendu par','Sold by')}</h3>
       ${head}
+      ${window.SellerTrust?.cardHTML(l)||''}
       <div class="ld-seller-actions">${window.SellerFollows?.buttonHTML(l)||''}${sellerPhoneHTML(l).replace(/^<br>/,'')}</div>
       ${sellerTrustHTML(l)}
     </section>`;
