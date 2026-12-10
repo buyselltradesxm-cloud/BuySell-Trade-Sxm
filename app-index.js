@@ -2884,7 +2884,8 @@ function categoryGuideHTML(){
 // the visitor taps "Show more listings", so a render costs the same with 40
 // listings or 4,000. gridShown survives re-renders and only resets when the
 // search or filters change.
-const GRID_PAGE = 12;
+// Website: no button, every listing is drawn. The apps keep the 12-at-a-time page.
+const GRID_PAGE = document.documentElement.classList.contains("native-app") ? 12 : 1e6;
 let gridList = [];
 let gridShown = GRID_PAGE;
 let gridFilterKey = "";
