@@ -1672,6 +1672,7 @@ final class SXMBrowseScreen extends ScrollView {
         TextView value = label(amount.isEmpty() ? (french ? "Prix sur demande" : "Price on Request") : amount, 20, true);
         value.setTextColor(SEA); content.addView(value);
         if (!weeklyRate(l).isEmpty()) content.addView(label(weeklyRate(l), 15, false));
+        addSellerTrust(content, l.optString("seller_id"));
         String descText = l.optString("description").trim();
         if (!descText.isEmpty()) {
             // Own tinted box so the description stands apart (website colours #EAF4F5, rgba(11,110,127,.22)).
@@ -1728,6 +1729,55 @@ final class SXMBrowseScreen extends ScrollView {
         }, PREVIEW_MS);
     }
     private static final long PREVIEW_MS = 3000;
+    /** Stars and "Trusted seller", set by the admin (seller_trust). Stays hidden for a seller not judged yet. */
+    private void addSellerTrust(LinearLayout content, String sellerId) {
+        TextView line = label("", 15, true);
+        line.setVisibility(View.GONE);
+        content.addView(line);
+        if (sellerId.isEmpty()) return;
+        io.execute(() -> {
+            try {
+                HttpURLConnection connection = (HttpURLConnection) new URL("https://szhaxlmronirhnntlwyb.supabase.co/rest/v1/rpc/seller_trust").openConnection();
+                connection.setConnectTimeout(12000); connection.setReadTimeout(12000);
+                connection.setRequestMethod("POST"); connection.setDoOutput(true);
+                connection.setRequestProperty("apikey", PUBLIC_KEY);
+                connection.setRequestProperty("Authorization", "Bearer " + PUBLIC_KEY);
+                connection.setRequestProperty("Content-Type", "application/json");
+                try {
+                    JSONObject ask = new JSONObject().put("p_ids", new JSONArray().put(sellerId));
+                    connection.getOutputStream().write(ask.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                    if (connection.getResponseCode() != 200) return;
+                    BufferedReader reader = new BufferedReader(new InputStreamReader(connection.getInputStream(), java.nio.charset.StandardCharsets.UTF_8));
+                    StringBuilder body = new StringBuilder();
+                    String part;
+                    while ((part = reader.readLine()) != null) body.append(part);
+                    JSONObject mark = new JSONArray(body.toString()).optJSONObject(0);
+                    if (mark == null) return;
+                    int stars = Math.max(0, Math.min(5, mark.optInt("stars", 0)));
+                    boolean trusted = mark.optBoolean("trusted", false);
+                    if (stars == 0 && !trusted) return;
+                    post(() -> showSellerTrust(line, stars, trusted));
+                } finally { connection.disconnect(); }
+            } catch (Exception ignored) { /* no stars: the preview stays as it is */ }
+        });
+    }
+    private void showSellerTrust(TextView line, int stars, boolean trusted) {
+        android.text.SpannableStringBuilder text = new android.text.SpannableStringBuilder();
+        if (stars > 0) {
+            text.append("\u2605\u2605\u2605\u2605\u2605");
+            text.setSpan(new android.text.style.ForegroundColorSpan(Color.rgb(242, 183, 5)), 0, stars, 0);
+            text.setSpan(new android.text.style.ForegroundColorSpan(Color.rgb(216, 210, 196)), stars, 5, 0);
+            text.append("  ");
+        }
+        String badge = trusted ? (french ? "\u2713 Vendeur de confiance" : "\u2713 Trusted seller") : "";
+        text.append(badge);
+        text.append(french ? "\nÉvalué par Buy Sell Trade SXM" : "\nRated by Buy Sell Trade SXM");
+        line.setTextColor(Color.rgb(7, 86, 99));
+        line.setText(text);
+        String spoken = (stars > 0 ? stars + "/5. " : "") + badge;
+        line.setContentDescription(spoken);
+        line.setVisibility(View.VISIBLE);
+    }
     /** Full-screen black viewer: full-quality photo, ◀ ▶ between photos, tap the photo or ✕ to close.
      *  The listing title, price and one small banner fill the space under the photo (same as iOS). */
     private void showPhotoViewer(JSONObject l, JSONArray gallery, int start) {
