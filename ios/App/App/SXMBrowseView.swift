@@ -801,11 +801,6 @@ struct SXMBrowseView: View {
                         SXMInlineAdSection(french: fr, maxHeight: 60, unit: SXMAdUnit.homeTop).padding(.horizontal, 20)
                     }
                     if !model.showingSaved { spotlight }
-                    if !model.showingSaved && model.discoverVisible {
-                        // Same view across pull-to-refresh: rebuilding it made the ads disappear.
-                        SXMSponsoredSection(origin: model.sponsoredOrigin, placement: "content-1", french: fr)
-                            .padding(.horizontal, 20)
-                    }
                     shortcuts
                     if !model.showingSaved, let picked = category, showroomMode != .dealer {
                         subcategoryChips(picked)
@@ -850,6 +845,11 @@ struct SXMBrowseView: View {
                             .padding(.horizontal, 16)
                             .padding(.top, 10)
                         }
+                    }
+                    if !model.showingSaved && model.discoverVisible {
+                        // Same view across pull-to-refresh: rebuilding it made the ads disappear.
+                        SXMSponsoredSection(origin: model.sponsoredOrigin, placement: "content-1", french: fr)
+                            .padding(.horizontal, 20)
                     }
                     Button { model.post() } label: {
                         Label(fr ? "Un objet à vendre ? Ajoutez vos photos" : "Selling something? Add your photos", systemImage: "camera")

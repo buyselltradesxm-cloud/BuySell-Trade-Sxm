@@ -360,8 +360,6 @@ final class SXMBrowseScreen extends ScrollView {
         sponsoredRestaurant = new SXMSponsoredView(context, "restaurant");
         LinearLayout.LayoutParams sponsoredParams = new LinearLayout.LayoutParams(-1, 1);
         sponsoredParams.topMargin = dp(12);
-        page.addView(sponsoredTop, sponsoredParams);
-        sponsoredTop.loadCampaign(french);
         heading = label("", 25, true);
         LinearLayout.LayoutParams headingParams = new LinearLayout.LayoutParams(-1, -2);
         headingParams.topMargin = dp(15); headingParams.bottomMargin = dp(2);
@@ -378,6 +376,8 @@ final class SXMBrowseScreen extends ScrollView {
             Color.rgb(218, 230, 227)));
         adContainer.setVisibility(View.GONE);
         grid = new LinearLayout(context); grid.setOrientation(LinearLayout.VERTICAL); page.addView(grid);
+        page.addView(sponsoredTop, sponsoredParams);
+        sponsoredTop.loadCampaign(french);
         cta = button("");
         LinearLayout.LayoutParams ctaParams = new LinearLayout.LayoutParams(-1, dp(54));
         ctaParams.topMargin = dp(24); page.addView(cta, ctaParams);
