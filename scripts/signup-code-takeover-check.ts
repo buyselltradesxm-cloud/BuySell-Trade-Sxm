@@ -16,7 +16,7 @@ globalThis.fetch = async (input: RequestInfo | URL, init: RequestInit = {}) => {
   const body = init.body ? JSON.parse(String(init.body)) : {};
   if (url.includes("turnstile")) return ok({ success: true });
   if (url.includes("consume_security_rate_limit")) return ok(true);
-  if (url.includes("api.resend.com")) { mails[body.to[0]] = body.text.match(/is (\d{6})/)[1]; return ok({}); }
+  if (url.includes("api.resend.com")) { mails[body.to[0]] = body.text.match(/is (\d{6})/)?.[1] ?? "EXISTS-NOTICE"; return ok({}); }
   const m = url.match(/\/auth\/v1\/admin\/users(?:\/([^?]+))?(\?.*)?$/);
   if (!m) throw new Error("unexpected fetch " + url);
   const id = m[1] && decodeURIComponent(m[1]);
@@ -26,7 +26,8 @@ globalThis.fetch = async (input: RequestInfo | URL, init: RequestInit = {}) => {
     users.set(u.id, u); return ok(u);
   }
   if (!id) return ok({ users: [...users.values()] });
-  const u = users.get(id)!;
+  const u = users.get(id);
+  if (!u) return ok({ code: "user_not_found" }, 404); // what the real Auth admin API answers
   if (init.method === "PUT") {
     if (body.user_metadata) u.user_metadata = body.user_metadata;
     if (body.password) u.password = body.password;
@@ -69,7 +70,16 @@ assert(again.status === 200 && again.body.already_confirmed === true, "retry wit
 const probe = await call({ action: "verify", email: victim, user_id: id, code: "000000" });
 assert(probe.status === 400 && probe.body.code === "invalid_or_expired_code", "confirmed account + wrong code = generic error");
 const resend = await call({ action: "resend", email: victim, user_id: id, captcha_token: "t" });
-assert(resend.status === 400 && resend.body.code === "invalid_or_expired_code", "resend on confirmed account = generic error");
+assert(resend.status === 200 && resend.body.accepted === true, "resend on confirmed account looks like any resend");
+// 6b. a new signup on a confirmed address answers like a brand-new signup; the owner gets a notice, not a code
+const passwordBefore = users.get(id)!.password;
+const dup = await call({ action: "start", email: victim, password: "someone-else-1", captcha_token: "t" });
+assert(dup.status === 200 && dup.body.accepted === true && /^[0-9a-f-]{36}$/.test(dup.body.user_id) && dup.body.user_id !== id, "existing account: same answer as a new signup, no real id");
+assert(mails[victim] === "EXISTS-NOTICE" && users.get(id)!.password === passwordBefore, "owner gets the 'you already have an account' email; password untouched");
+const fakeVerify = await call({ action: "verify", email: victim, user_id: dup.body.user_id, code: "123456", password: "someone-else-1" });
+assert(fakeVerify.status === 400 && fakeVerify.body.code === "invalid_or_expired_code", "the fake id can never confirm anything");
+const fakeResend = await call({ action: "resend", email: victim, user_id: dup.body.user_id, captcha_token: "t" });
+assert(fakeResend.status === 200 && fakeResend.body.accepted === true, "resend on the fake id looks real too");
 // 7. a verify without password is refused even for a first, non-reused signup (no race window)
 const p = await call({ action: "start", email: "solo@x.test", password: "solo-pass-123", captcha_token: "t" });
 const p2 = await call({ action: "verify", email: "solo@x.test", user_id: p.body.user_id, code: mails["solo@x.test"] });

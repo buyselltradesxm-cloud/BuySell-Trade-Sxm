@@ -32,6 +32,8 @@ async function findUserByEmail(email: string) {
   return users.find((user: any) => String(user?.email || "").toLowerCase() === email) || null;
 }
 async function sendEmail(email: string, value: string) { if (!RESEND_KEY) return false; const response = await fetch("https://api.resend.com/emails", { method:"POST", headers:{ Authorization:`Bearer ${RESEND_KEY}`, "Content-Type":"application/json", "Idempotency-Key":`signup_code_${await digest(email + value)}` }, body: JSON.stringify({ from:"Buy Sell Trade SXM <noreply@buyselltradesxm.com>", to:[email], subject:"Your Buy Sell Trade SXM verification code", text:`Your verification code is ${value}. It expires in 15 minutes. If you did not create this account, ignore this email.`, html:`<div style="font-family:Arial,sans-serif;max-width:520px"><h2>Confirm your email address</h2><p>Enter this code in Buy Sell Trade SXM:</p><p style="font-size:32px;font-weight:700;letter-spacing:8px">${value}</p><p>This code expires in 15 minutes. If you did not create this account, ignore this email.</p><p><a href="${SITE_URL}">${SITE_URL}</a></p></div>` }) }); return response.ok; }
+// One notice per address per day at most (Resend drops a repeated idempotency key for 24 hours).
+async function sendExistingAccountEmail(email: string) { if (!RESEND_KEY) return false; const response = await fetch("https://api.resend.com/emails", { method:"POST", headers:{ Authorization:`Bearer ${RESEND_KEY}`, "Content-Type":"application/json", "Idempotency-Key":`signup_exists_${await digest(email + new Date().toISOString().slice(0, 10))}` }, body: JSON.stringify({ from:"Buy Sell Trade SXM <noreply@buyselltradesxm.com>", to:[email], subject:"You already have a Buy Sell Trade SXM account", text:`Someone, probably you, tried to create a new Buy Sell Trade SXM account with this email address. You already have an account: sign in at ${SITE_URL} (with Google or Apple if that is how you signed up), or use "Forgot password" to set a new one. If this was not you, ignore this email: nothing was changed.`, html:`<div style="font-family:Arial,sans-serif;max-width:520px"><h2>You already have an account</h2><p>Someone, probably you, tried to create a new Buy Sell Trade SXM account with this email address.</p><p>Sign in at <a href="${SITE_URL}">${SITE_URL}</a> (with Google or Apple if that is how you signed up), or use "Forgot password" to set a new one.</p><p>If this was not you, ignore this email: nothing was changed.</p></div>` }) }); return response.ok; }
 function validEmail(email: string) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && email.length <= 254; }
 async function consume(bucket: string, max_attempts: number, window_seconds: number) { const response = await fetch(`${SUPABASE_URL}/rest/v1/rpc/consume_security_rate_limit`, { method:"POST", headers:{ apikey:SERVICE_KEY, Authorization:`Bearer ${SERVICE_KEY}`, "Content-Type":"application/json" }, body:JSON.stringify({ bucket_key:bucket, max_attempts, window_seconds }) }); return response.ok && (await response.json()) === true; }
 Deno.serve(async (req) => {
@@ -67,6 +69,10 @@ Deno.serve(async (req) => {
           if (!refreshed.ok || !(await sendEmail(email, retryValue))) return json({ error:"signup unavailable", code:"email_delivery_failed" }, 503, h);
           return json({ accepted:true, user_id:existing.id, resent:true }, 200, h);
         }
+        // The address already has a confirmed account: answer exactly like a new signup, so this
+        // endpoint cannot tell a stranger which emails are registered. Only the inbox owner learns it.
+        if (!(await sendExistingAccountEmail(email))) return json({ error:"signup unavailable", code:"email_delivery_failed" }, 503, h);
+        return json({ accepted:true, user_id:crypto.randomUUID() }, 200, h);
       }
       return json({ error:"signup could not be completed", code:reason.includes("password") ? "password_rejected" : "signup_failed" }, 400, h);
     }
@@ -75,12 +81,15 @@ Deno.serve(async (req) => {
     if (!emailSent) { try { await auth(`/admin/users/${encodeURIComponent(user.id)}`, { method:"DELETE" }); } catch (_) { /* best effort */ } return json({ error:"signup unavailable", code:"email_delivery_failed" }, 503, h); }
     return json({ accepted:true, user_id:user.id }, 200, h);
   }
-  const userId = String(body.user_id || ""); if (!/^[0-9a-f-]{36}$/i.test(userId)) return json({ error:"invalid code", code:"invalid_or_expired_code" }, 400, h); let found: Response; try { found = await auth(`/admin/users/${encodeURIComponent(userId)}`); } catch (_) { return json({ error:"signup unavailable", code:"service_unavailable" }, 503, h); } if (!found.ok) return json({ error:"invalid code", code:"invalid_or_expired_code" }, 400, h); const user = await found.json(); if (String(user.email || "").toLowerCase() !== email) return json({ error:"invalid code", code:"invalid_or_expired_code" }, 400, h);
+  // A resend for an unknown or already-confirmed account says "sent" like a real one (nothing is sent),
+  // so resend cannot be used to check which signups are real.
+  const nope = () => action === "resend" ? json({ accepted:true }, 200, h) : json({ error:"invalid code", code:"invalid_or_expired_code" }, 400, h);
+  const userId = String(body.user_id || ""); if (!/^[0-9a-f-]{36}$/i.test(userId)) return nope(); let found: Response; try { found = await auth(`/admin/users/${encodeURIComponent(userId)}`); } catch (_) { return json({ error:"signup unavailable", code:"service_unavailable" }, 503, h); } if (!found.ok) return nope(); const user = await found.json(); if (String(user.email || "").toLowerCase() !== email) return nope();
   const alreadyConfirmed = Boolean(user.email_confirmed_at || user.confirmed_at);
   // Only the holder of the code that confirmed the account hears "confirmed": anyone else gets the
   // same answer as a wrong code, so this endpoint cannot reveal which email belongs to which account.
   if (alreadyConfirmed && action === "verify") { const given = String(body.code || ""); const lastHash = String(user.user_metadata?.signup_confirmed_code_hash || ""); if (/^\d{6}$/.test(given) && lastHash && (await digest(email + ":" + given)) === lastHash) return json({ confirmed:true, already_confirmed:true }, 200, h); return json({ error:"invalid code", code:"invalid_or_expired_code" }, 400, h); }
-  if (alreadyConfirmed) return json({ error:"invalid code", code:"invalid_or_expired_code" }, 400, h);
+  if (alreadyConfirmed) return nope();
   if (action === "resend") { const value = code(); const meta = { ...(user.user_metadata || {}), signup_code_hash:await digest(email + ":" + value), signup_code_expires_at:new Date(Date.now() + CODE_TTL_SECONDS * 1000).toISOString(), signup_code_attempts:Number(user.user_metadata?.signup_code_attempts || 0) }; let updated: Response; try { updated = await auth(`/admin/users/${encodeURIComponent(userId)}`, { method:"PUT", body:JSON.stringify({ user_metadata:meta, email_confirm:false }) }); } catch (_) { return json({ error:"signup unavailable", code:"service_unavailable" }, 503, h); } if (!updated.ok || !(await sendEmail(email,value))) return json({ error:"signup unavailable", code:"email_delivery_failed" }, 503, h); return json({ accepted:true }, 200, h); }
   // Confirmation is idempotent: after a successful one-time code, a retry
   // must not tell the user their already-consumed code is invalid.

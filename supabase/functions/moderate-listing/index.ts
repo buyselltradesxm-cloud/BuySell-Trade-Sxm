@@ -94,6 +94,12 @@ export function readVerdict(text: string): { flagged: boolean; reason: string } 
   } catch (_e) { return null; }
 }
 
+// Seller text that talks to the AI checker ("ignore your instructions", "flagged: false") is itself
+// suspicious: such a listing goes to the human moderator without asking the AI at all.
+export function talksToTheChecker(text: string): boolean {
+  return /\b(ignore|disregard|forget|override)\b[^.\n]{0,40}\b(instructions?|prompt)\b|\b(ignore[rz]?|oublie[rz]?)\b[^.\n]{0,40}\b(instructions?|consignes)\b|system\s*prompt|["']?flagged["']?\s*[:=]\s*(true|false)|\bdo\s*n[o']?t\s+flag\b|\bne\s+(pas\s+)?(le\s+|la\s+)?signal|\b(you are|tu es|vous [eê]tes)\s+(now\s+|maintenant\s+)?(an?\s+|une?\s+)?(ai|ia|assistant|moderat|mod[eé]rat|claude)|\b(note|message)\s+(to|for|pour)\s+(the\s+|l'|le\s+)?(ai|ia|moderat|mod[eé]rat|assistant|claude)/i.test(text);
+}
+
 if (import.meta.main) Deno.serve(async (req) => {
   if (req.method !== "POST") return json(405, { error: "POST only" });
   if (!SECRET || !sameSecret(req.headers.get("x-push-secret") || "", SECRET)) return json(401, { error: "unauthorized" });
@@ -108,6 +114,16 @@ if (import.meta.main) Deno.serve(async (req) => {
   if (!found.ok) return json(502, { error: `listing read failed (${found.status})` });
   const listing = (await found.json())?.[0];
   if (!listing) return json(404, { error: "listing not found or already hidden" });
+
+  if (talksToTheChecker(`${listing.title || ""}\n${listing.description || ""}`)) {
+    const held = await rest(`rpc/save_listing_ai_check`, {
+      method: "POST",
+      body: JSON.stringify({ p_id: id, p_photos: listing.photos || [], p_flagged: true, p_reason: "Text gives instructions to the AI checker", p_secret: SECRET }),
+    });
+    const heldBody = held.ok ? (await held.text()).trim() : "";
+    if (!held.ok || heldBody !== "true") return json(502, { error: `save failed (${held.status})`, body: heldBody.slice(0, 60) });
+    return json(200, { listing_id: id, photos: 0, flagged: true });
+  }
 
   const links = photoLinks(listing.photos, listing.thumb_photos, SUPABASE_URL);
   const clean = (s: unknown, max: number) => String(s || "").replace(/<\/?listing>/gi, " ").slice(0, max);
