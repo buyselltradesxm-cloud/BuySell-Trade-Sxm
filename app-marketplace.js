@@ -4831,7 +4831,9 @@ async function saveProfileEdit(e){
     if(submit) submit.disabled = false;
     if(state.user?.id !== userId) return false;
     if(!row){
-      error.textContent = fr ? "Enregistrement non confirmé. Réessayez." : "Save not confirmed. Please try again.";
+      error.textContent = /reserved/i.test(SB.lastProfileError || "")
+        ? (fr ? "Ce nom est réservé à l'équipe Buy Sell Trade SXM. Choisissez un autre nom." : "This name is reserved for the Buy Sell Trade SXM team. Please choose another name.")
+        : (fr ? "Enregistrement non confirmé. Réessayez." : "Save not confirmed. Please try again.");
       return false;
     }
     state.user.name = row.name || name;
@@ -6325,7 +6327,9 @@ async function createAccount(e){
       return false;
     }
     if(data && data.session && data.user){
-      await SB.upsertProfile({ name, account_type: accountType, business_name: businessName, phone: businessPhone });
+      const savedProfile = await SB.upsertProfile({ name, account_type: accountType, business_name: businessName, phone: businessPhone });
+      // A name reserved for the team is refused as a whole save: keep the account type and phone; the name stays "Member" until changed in the profile.
+      if(!savedProfile && /reserved/i.test(SB.lastProfileError || "")) await SB.upsertProfile({ account_type: accountType, phone: businessPhone });
       await applySupabaseUser(data.user);
       showToast(state.lang==="fr" ? "Compte créé" : "Account created");
       e.target.reset();

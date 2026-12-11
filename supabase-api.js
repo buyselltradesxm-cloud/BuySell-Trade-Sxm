@@ -895,6 +895,8 @@
         .upsert(row, { onConflict: "id" })
         .select()
         .single();
+      // Kept so the page can say why a save was refused (e.g. a name reserved for the team).
+      SB.lastProfileError = res.error ? res.error.message || "" : "";
       if (res.error) {
         console.warn("[SB] upsertProfile:", res.error.message);
         return null;
