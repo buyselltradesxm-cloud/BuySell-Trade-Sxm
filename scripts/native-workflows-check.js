@@ -119,6 +119,12 @@ const draft=()=>({title:'Good phone',description:'A real phone in good condition
   assert.equal((await f.request('thread',{otherId:'1),id.gt.0'})).ok,false);
   f=fixture();f.c.SB.fetchBlocks=async()=>[{id:peer}];assert.equal((await f.request('thread',{otherId:peer})).ok,false);
   f=fixture();f.c.SB.fetchInbox=async()=>null;assert.equal((await f.request('inbox')).ok,false);
+  // Inbox names: the sender's name, else the listing's seller, else the generic label.
+  f=fixture();f.c.L.push({id:42,sellerId:peer,sellerName:'Maria'},{id:43,sellerId:owner,sellerName:'Owner'});
+  f.c.SB.fetchInbox=async()=>[{key:'42:'+peer,listingId:42,otherId:peer,otherName:'',unread:0},
+    {key:'43:'+peer,listingId:43,otherId:peer,otherName:'',unread:0},{key:'44:'+peer,listingId:44,otherId:peer,otherName:'Kim',unread:0}];
+  r=await f.request('inbox');assert.equal(r.ok,true);
+  assert.deepEqual(r.data.map(t=>t.otherName),['Maria','SXM member','Kim']);
   f=fixture();f.result.data=[{id:'5',body:'Hello',sender_id:peer,recipient_id:owner,created_at:'2026-11-05T12:00:00Z',read:false}];
   r=await f.request('thread',{otherId:peer,listingId:'42',before:{at:'2026-11-05T12:01:00Z',id:'6'}});
   assert.equal(r.ok,true);assert.equal(r.data.messages[0].senderId,peer);assert.ok(f.calls.some(c=>c[0]==='limit'&&c[1]===50));

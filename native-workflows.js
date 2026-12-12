@@ -41,6 +41,11 @@
         fail("Le compte a changé. Recommencez.", "The account changed. Please try again.", "AUTH_REQUIRED");
     }};
   }
+  // Nobody has answered yet: the other person is the seller, whose name is on the listing.
+  function sellerOf(t) {
+    const l = L.find(row=>String(row.id)===String(t.listingId));
+    return l && l.sellerId === t.otherId ? l.sellerName || "" : "";
+  }
   function message(m) {
     return {id:String(m.id),body:String(m.body || ""),senderId:m.sender_id,createdAt:m.created_at,read:!!m.read};
   }
@@ -141,7 +146,7 @@
         if(typeof refreshMessageBadge === "function") await refreshMessageBadge(threads);
         check();
         data = threads.map(t=>({key:t.key,listingId:t.listingId == null ? null : String(t.listingId),otherId:t.otherId,
-          otherName:t.otherName || text("Membre SXM","SXM member"),title:listingTitle(L.find(l=>String(l.id)===String(t.listingId))) || text("Conversation","Conversation"),
+          otherName:t.otherName || sellerOf(t) || text("Membre SXM","SXM member"),title:listingTitle(L.find(l=>String(l.id)===String(t.listingId))) || text("Conversation","Conversation"),
           lastBody:t.lastBody || "",lastAt:t.lastAt,unread:t.unread}));
       } else if(action === "follow") {
         if(!validUser(payload.sellerId)) fail("Vendeur invalide.","Invalid seller.");
