@@ -348,8 +348,10 @@ public class SXMNativePlugin: CAPPlugin, CAPBridgedPlugin, ASWebAuthenticationPr
     }
 
     @objc func messageArrived(_ call: CAPPluginCall) {
-        DispatchQueue.main.async {
+        let name = call.getString("name")
+        DispatchQueue.main.async { [weak self] in
             NotificationCenter.default.post(name: .sxmMessageArrived, object: nil)
+            self?.root?.showMessageBanner(from: name)
             call.resolve()
         }
     }

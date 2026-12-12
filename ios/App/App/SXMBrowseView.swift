@@ -560,7 +560,8 @@ final class SXMBrowseModel: ObservableObject {
             Self.store(saved, Self.savedKey)
             offline = false
             Self.store(rows, Self.cacheKey)
-            await loadBrandLogos(rows)
+            // Not awaited: the refresh spinner must not wait for the logos request.
+            Task { await loadBrandLogos(rows) }
         } catch {
             // Keep showing the last feed loaded on this device.
             offline = true

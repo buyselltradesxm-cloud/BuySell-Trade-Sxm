@@ -7941,7 +7941,7 @@ function clearAccountMessaging(){
 async function handleIncomingMessage(message){
   if(!message || !state.user || message.recipient_id !== state.user.id || isBlockedUser(message.sender_id)) return;
   // The iPhone app draws Messages natively: tell it to reload now (older builds reject, ignored).
-  if(window.SXM?.shell().nativeWorkflows) SXM.plugin().messageArrived?.()?.catch(()=>{});
+  if(window.SXM?.shell().nativeWorkflows) SXM.plugin().messageArrived?.({name:String(message.sender_name || "")})?.catch(()=>{});
   const userId = state.user.id;
   const m = {...message};
   const convKey = (m.listing_id || "0") + ":" + m.sender_id;

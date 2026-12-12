@@ -270,6 +270,42 @@ final class SXMRootViewController: UIViewController, UITabBarDelegate {
         }
     }
 
+    private weak var messageBanner: UIView?
+
+    /// "New message from Maria" at the top while the app is open: a tap opens Messages,
+    /// it goes away after 5 s. iOS does not reliably show its own banner while the app is in front.
+    func showMessageBanner(from name: String?) {
+        if workflowTab == .messages { return } // the open Messages screen reloads by itself
+        messageBanner?.removeFromSuperview()
+        var who = name ?? ""
+        if who.isEmpty { who = french ? "un membre" : "a member" }
+        let prefix = french ? "💬 Nouveau message de " : "💬 New message from "
+        let text = prefix + who
+        var look = UIButton.Configuration.filled()
+        look.title = text
+        look.baseBackgroundColor = Self.sea
+        look.baseForegroundColor = .white
+        look.cornerStyle = .large
+        look.contentInsets = NSDirectionalEdgeInsets(top: 12, leading: 16, bottom: 12, trailing: 16)
+        let tap = UIAction { [weak self] _ in
+            self?.messageBanner?.removeFromSuperview()
+            self?.open(.messages)
+        }
+        let button = UIButton(configuration: look, primaryAction: tap)
+        button.accessibilityHint = french ? "Ouvre vos messages" : "Opens your messages"
+        button.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(button)
+        NSLayoutConstraint.activate([
+            button.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 8),
+            button.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 16),
+            button.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -16),
+            button.heightAnchor.constraint(greaterThanOrEqualToConstant: 48)
+        ])
+        messageBanner = button
+        UIAccessibility.post(notification: .announcement, argument: text)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak button] in button?.removeFromSuperview() }
+    }
+
     private func hideWorkflow() {
         workflow?.willMove(toParent: nil)
         workflow?.view.removeFromSuperview()
