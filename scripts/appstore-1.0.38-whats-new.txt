@@ -1,0 +1,9 @@
+FRANÇAIS
+Accueil : actualisation plus rapide, les photos restent en mémoire sur le téléphone.
+Messages : une barre « Nouveau message de … » s'affiche quand un message arrive pendant que l'application est ouverte.
+Messages : le nom de l'expéditeur s'affiche au lieu de « Membre SXM ».
+
+ENGLISH
+Home: faster refresh, photos stay saved on your phone.
+Messages: a "New message from …" bar appears when a message arrives while the app is open.
+Messages: the sender's name now shows instead of "SXM member".
