@@ -175,8 +175,11 @@ final class SXMBrowseScreen extends ScrollView {
     private final SXMSponsoredView sponsoredTop, sponsoredFeed, sponsoredRestaurant;
     private AdView inlineAd;
     // Two small banners between posts: created once, then re-attached on every render.
-    private final LinearLayout[] smallAdContainers = new LinearLayout[2];
-    private final AdView[] smallAds = new AdView[2];
+    // Slots 0-1: after posts 8 and 20. Slots 2-9: one at the end of each page of 12 (posts 12 to 96).
+    private final LinearLayout[] smallAdContainers = new LinearLayout[10];
+    private final AdView[] smallAds = new AdView[10];
+    // More posts than drawn: the next page of 12 is drawn when the visitor scrolls near the end.
+    private boolean moreToShow;
     private TextView adDisclosure;
     private final Runnable adRetry = this::loadInlineAd;
     private boolean adsAllowed;
@@ -738,6 +741,15 @@ final class SXMBrowseScreen extends ScrollView {
         banner.loadAd(new AdRequest.Builder().build());
     }
 
+    private void addSmallAd(int slot) {
+        View banner = smallAd(slot);
+        if (banner == null) return;
+        if (banner.getParent() != null) ((ViewGroup) banner.getParent()).removeView(banner);
+        LinearLayout.LayoutParams smallParams = new LinearLayout.LayoutParams(-1, -2);
+        smallParams.bottomMargin = dp(12);
+        grid.addView(banner, smallParams);
+    }
+
     // Same rules as the other banners: consent, not Pro (adsAllowed). Shown only once Google sends an ad.
     private View smallAd(int slot) {
         if (!adsAllowed || !UserMessagingPlatform.getConsentInformation(getContext()).canRequestAds()) return null;
@@ -1003,6 +1015,7 @@ final class SXMBrowseScreen extends ScrollView {
     private void render() {
         if (grid == null) return;
         generation++;
+        moreToShow = false;
         grid.removeAllViews();
         heading.setText(savedOnly ? (french ? "Vos annonces enregistrées" : "Your saved listings") :
             (french ? "Annonces récentes" : "Recent listings"));
@@ -1057,14 +1070,10 @@ final class SXMBrowseScreen extends ScrollView {
             // Order (owner, 2026-12-03, same as the website and iOS): 2 posts, the Google ad,
             // 2 posts, the sponsor box (Majesty), small banners after posts 8 and 20, restaurant after 16.
             int posts = i + (twoColumns ? 2 : 1); // posts drawn so far
-            if (!savedOnly && shown.size() > posts && (posts == 8 || posts == 20)) {
-                View banner = smallAd(posts == 8 ? 0 : 1);
-                if (banner != null) {
-                    if (banner.getParent() != null) ((ViewGroup) banner.getParent()).removeView(banner);
-                    LinearLayout.LayoutParams smallParams = new LinearLayout.LayoutParams(-1, -2);
-                    smallParams.bottomMargin = dp(12);
-                    grid.addView(banner, smallParams);
-                }
+            if (!savedOnly && shown.size() > posts && (posts == 8 || posts == 20)) addSmallAd(posts == 8 ? 0 : 1);
+            // Where the "show more" button was (owner, 2026-12-14): a banner after every page of 12.
+            if (!savedOnly && shown.size() > posts && posts % FEED_PAGE == 0 && posts / FEED_PAGE + 1 < smallAds.length) {
+                addSmallAd(posts / FEED_PAGE + 1);
             }
             if (!savedOnly && posts == 2 && shown.size() > 2) {
                 LinearLayout.LayoutParams adParams = new LinearLayout.LayoutParams(-1, -2);
@@ -1089,24 +1098,7 @@ final class SXMBrowseScreen extends ScrollView {
             }
         }
         if (savedOnly) addSavedAd();
-        if (shown.size() > visibleLimit) {
-            String waiting = french ? "▼ D’autres vous attendent ▼" : "▼ More waiting for you ▼";
-            TextView more = button((french ? "👉 Cliquez pour voir plus d’annonces 👈" : "👉 Click to show more listings 👈") + "\n" + waiting);
-            more.setTextSize(16);
-            more.setBackground(shape(Color.rgb(201, 63, 35), 18));
-            more.setPadding(dp(12), dp(14), dp(12), dp(14));
-            LinearLayout.LayoutParams moreParams = new LinearLayout.LayoutParams(-1, -2);
-            moreParams.setMargins(dp(8), dp(12), dp(8), dp(8));
-            grid.addView(more, moreParams);
-            // View animation: it stops with the view, and the phone's "no animations" setting turns it off.
-            android.view.animation.ScaleAnimation pulse = new android.view.animation.ScaleAnimation(1f, 1.03f, 1f, 1.03f,
-                android.view.animation.Animation.RELATIVE_TO_SELF, 0.5f, android.view.animation.Animation.RELATIVE_TO_SELF, 0.5f);
-            pulse.setDuration(800);
-            pulse.setRepeatMode(android.view.animation.Animation.REVERSE);
-            pulse.setRepeatCount(android.view.animation.Animation.INFINITE);
-            more.startAnimation(pulse);
-            more.setOnClickListener(v -> { visibleLimit += FEED_PAGE; render(); });
-        }
+        moreToShow = shown.size() > visibleLimit;
     }
     // Saved list: always one banner after the last card, even with only a few favourites.
     private void addSavedAd() {
@@ -1352,9 +1344,7 @@ final class SXMBrowseScreen extends ScrollView {
             empty.setPadding(dp(18), dp(22), dp(18), dp(22)); empty.setBackground(shape(Color.WHITE, 15));
             grid.addView(empty);
         } else if (ordered.size() > visibleLimit && showroomSeller.isEmpty()) {
-            TextView more = button(french ? "Afficher plus" : "Show more");
-            grid.addView(more, new LinearLayout.LayoutParams(-1, dp(50)));
-            more.setOnClickListener(v -> { visibleLimit += FEED_PAGE; render(); });
+            moreToShow = true;
         }
     }
 
@@ -1876,6 +1866,12 @@ final class SXMBrowseScreen extends ScrollView {
     @Override protected void onScrollChanged(int x, int y, int previousX, int previousY) {
         super.onScrollChanged(x, y, previousX, previousY);
         refreshSponsorVisibility();
+        // Near the end of the drawn posts: draw the next 12 (no button to tap).
+        if (moreToShow && getChildCount() > 0 && getChildAt(0).getBottom() - (y + getHeight()) < dp(900)) {
+            moreToShow = false;
+            visibleLimit += FEED_PAGE;
+            post(this::render);
+        }
     }
 
     @Override public void onWindowFocusChanged(boolean hasFocus) {

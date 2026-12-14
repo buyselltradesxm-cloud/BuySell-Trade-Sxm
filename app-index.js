@@ -2881,7 +2881,7 @@ function categoryGuideHTML(){
 }
 
 // The grid draws GRID_PAGE cards and waits: the next page only appears when
-// the visitor taps "Show more listings", so a render costs the same with 40
+// the visitor scrolls near the end, so a render costs the same with 40
 // listings or 4,000. gridShown survives re-renders and only resets when the
 // search or filters change.
 // Website: no button, every listing is drawn. The apps keep the 12-at-a-time page.
@@ -2917,8 +2917,15 @@ function gridCardsHTML(from, to){
 
 function gridMoreHTML(){
   if(gridShown >= gridList.length) return "";
-  return `<button type="button" class="grid-more" id="gridMore" data-click="showMoreListings">${state.lang==="fr" ? "Afficher plus d'annonces" : "Show more listings"}</button>`;
+  // No button (owner, 2026-12-14): an empty marker; the next page is drawn as the visitor scrolls near it.
+  return `<div id="gridMore" aria-hidden="true"></div>`;
 }
+// A scroll listener rather than an observer: under the apps' native feed the web grid never
+// scrolls, so it stays at one page instead of drawing every listing out of sight.
+document.addEventListener("scroll", ()=>{
+  const more = document.getElementById("gridMore");
+  if(more && more.getBoundingClientRect().top < innerHeight + 900) showMoreListings();
+}, {passive:true, capture:true});
 
 function showMoreListings(){
   if(gridShown >= gridList.length) return;

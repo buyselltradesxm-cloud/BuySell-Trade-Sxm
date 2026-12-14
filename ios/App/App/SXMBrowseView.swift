@@ -835,9 +835,11 @@ struct SXMBrowseView: View {
                     } else {
                         SXMListingGrid(listings: Array(shown.prefix(visibleLimit)), model: model, sponsoredRevision: sponsoredRevision)
                         if shown.count > visibleLimit {
-                            SXMMoreButton(french: fr) {
+                            // No button (owner, 2026-12-14): the next 12 appear when the visitor nears the end.
+                            SXMLoadMoreTrigger {
                                 visibleLimit += SXMBrowseView.feedPage
                             }
+                            .id(visibleLimit)
                         }
                     }
                     if !model.showingSaved && model.discoverVisible {
@@ -1073,23 +1075,6 @@ struct SXMListingGrid: View {
     @ObservedObject var model: SXMBrowseModel
     var sponsoredRevision: Int? = nil
     @Environment(\.sizeCategory) private var sizeCategory
-    /// Two small AdMob banners between posts, on Discover only. They sit rows away from the
-    /// larger ad block (after post 2) so two Google ads never touch.
-    /// The rows are split by the data only, so showing or hiding a banner never rebuilds them
-    /// (a rebuild would close a listing that is open).
-    @ViewBuilder
-    private func rowsWithSmallBanner(_ part: [SXMListing], after: Int) -> some View {
-        if sponsoredRevision != nil && after > 0 && after % 2 == 0 && part.count > after {
-            listingRows(Array(part.prefix(after)))
-            if model.adsAllowed && !model.showingSaved && model.discoverVisible {
-                SXMInlineAdSection(french: model.french, maxHeight: 60, unit: SXMAdUnit.homeFeedSmall)
-            }
-            listingRows(Array(part.dropFirst(after)))
-        } else {
-            listingRows(part)
-        }
-    }
-
     /// Order (owner, 2026-12-03, same as the website): 2 posts, the Google ad, 2 posts, the
     /// sponsor box (Majesty), then small banners after post 8 and post 20, restaurant after 16.
     var body: some View {
@@ -1105,16 +1090,48 @@ struct SXMListingGrid: View {
             if sponsoredRevision != nil, !model.showingSaved && model.discoverVisible {
                 SXMSponsoredSection(origin: model.sponsoredOrigin, placement: "feed", french: model.french)
             }
-            if listings.count > 16 && sponsoredRevision != nil && !model.showingSaved {
-                rowsWithSmallBanner(Array(listings[4..<16]), after: 4)
-                if model.discoverVisible {
-                    SXMSponsoredSection(origin: model.sponsoredOrigin, placement: "restaurant", french: model.french)
+            if listings.count > 4 {
+                ForEach(segmentStarts, id: \.self) { start in
+                    listingRows(Array(listings[start..<segmentEnd(start)]))
+                    if segmentEnd(start) < listings.count {
+                        block(after: segmentEnd(start))
+                    }
                 }
-                rowsWithSmallBanner(Array(listings.dropFirst(16)), after: 4)
-            } else if listings.count > 4 {
-                rowsWithSmallBanner(Array(listings.dropFirst(4)), after: 4)
             }
         }.padding(.horizontal, 16)
+    }
+
+    /// Posts drawn before each block after post 4: small banners after 8 and 20, restaurant after 16
+    /// (owner, 2026-12-03) and, since 2026-12-14, a small banner after every page of 12, where the
+    /// "show more" button used to be. Only on Discover-style lists (sponsoredRevision set).
+    private func isBreak(_ posts: Int) -> Bool {
+        if sponsoredRevision == nil { return false }
+        if posts == 8 || posts == 16 || posts == 20 { return true }
+        return posts % SXMBrowseView.feedPage == 0
+    }
+    private var segmentStarts: [Int] {
+        var starts = [4]
+        var posts = 5
+        while posts < listings.count {
+            if isBreak(posts) { starts.append(posts) }
+            posts += 1
+        }
+        return starts
+    }
+    private func segmentEnd(_ start: Int) -> Int {
+        var posts = start + 1
+        while posts < listings.count && !isBreak(posts) { posts += 1 }
+        return min(posts, listings.count)
+    }
+    @ViewBuilder
+    private func block(after posts: Int) -> some View {
+        if posts == 16 {
+            if !model.showingSaved && model.discoverVisible {
+                SXMSponsoredSection(origin: model.sponsoredOrigin, placement: "restaurant", french: model.french)
+            }
+        } else if model.adsAllowed && !model.showingSaved && model.discoverVisible {
+            SXMInlineAdSection(french: model.french, maxHeight: 60, unit: SXMAdUnit.homeFeedSmall)
+        }
     }
 
     private func listingRows(_ rows: [SXMListing]) -> some View {
@@ -1138,37 +1155,31 @@ struct SXMListingGrid: View {
     }
 }
 
-private struct SXMMoreButton: View {
-    let french: Bool
+/// Invisible line under the last drawn post: once it comes within about a screen of view,
+/// the next page of posts is drawn. Fires once; the caller gives it a new id per page.
+private struct SXMLoadMoreTrigger: View {
     let action: () -> Void
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var pulse = false
-
-    private var title: String {
-        french ? "👉 Cliquez pour voir plus d'annonces 👈" : "👉 Click to show more listings 👈"
-    }
-    private var waiting: String {
-        french ? "▼ D'autres vous attendent ▼" : "▼ More waiting for you ▼"
-    }
+    @State private var fired = false
 
     var body: some View {
-        Button(action: action) {
-            VStack(spacing: 4) {
-                Text(title).font(.headline)
-                Text(waiting).font(.subheadline.weight(.semibold))
-            }
-            .multilineTextAlignment(.center)
-            .foregroundColor(.white)
-            .frame(maxWidth: .infinity)
-            .padding(.horizontal, 12)
-            .padding(.vertical, 14)
-            .background(RoundedRectangle(cornerRadius: 18).fill(Color(red: 201 / 255, green: 63 / 255, blue: 35 / 255)))
+        GeometryReader { geo in
+            Color.clear.preference(key: SXMTriggerTop.self, value: geo.frame(in: .global).minY)
         }
-        .scaleEffect(pulse ? 1.03 : 1)
-        .animation(.easeInOut(duration: 0.8).repeatForever(autoreverses: true), value: pulse)
-        .padding(.horizontal, 20)
-        .padding(.top, 10)
-        .onAppear { pulse = !reduceMotion }
+        .frame(height: 1)
+        .onPreferenceChange(SXMTriggerTop.self) { top in
+            if fired { return }
+            if top < UIScreen.main.bounds.height + 900 {
+                fired = true
+                action()
+            }
+        }
+    }
+}
+
+private struct SXMTriggerTop: PreferenceKey {
+    static let defaultValue: CGFloat = .infinity
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = min(value, nextValue())
     }
 }
 
