@@ -143,6 +143,8 @@
     // Pro members (paid or on the free trial) keep the small banners but never get
     // full-screen ads. The page sets the flag and fires "bst:ad-free" on account changes.
     function proMember() { return window.__BST_AD_FREE__ === true; }
+    // Unset until the page has checked the account: no full-screen ad before we know it is not a Pro.
+    function proStatusKnown() { return typeof window.__BST_AD_FREE__ === "boolean"; }
     // One report per distinct reason (telemetry de-duplicates); code 3 = no fill, 1 = invalid request.
     function noteAdIssue(what, error) {
       var detail = error && (error.code != null ? "code " + error.code + " " : "") + ((error && error.message) || "");
@@ -185,6 +187,7 @@
       if (!bannerAllowed) return;
       prepareInterstitial();
       loadAppOpen();
+      tryColdOpen();
     });
     ready(function () {
       var purchaseWatch = new MutationObserver(syncBanner);
@@ -279,7 +282,7 @@
       if (!coldPending) return;
       var now = Date.now();
       if (interacted || now > coldDeadline) { coldPending = false; return; }
-      if (!openReady || now - startedAt < OPEN_MIN_LOAD_MS) return;
+      if (!openReady || now - startedAt < OPEN_MIN_LOAD_MS || !proStatusKnown()) return;
       coldPending = false;
       showAppOpen();
     }
@@ -307,7 +310,7 @@
     }
     function showAppOpen() {
       if (adExpired()) { openReady = false; loadAppOpen(); return; }
-      if (!bannerAllowed || !openReady || openShowing || proMember() || document.hidden) return;
+      if (!bannerAllowed || !openReady || openShowing || proMember() || !proStatusKnown() || document.hidden) return;
       if (openShownCount >= OPEN_MAX_PER_SESSION) return;
       if (Date.now() - openLastShownAt < OPEN_COOLDOWN_MS) return;
       // Never cover a form, a conversation or a purchase sheet the user opened.

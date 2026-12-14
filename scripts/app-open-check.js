@@ -9,7 +9,7 @@ const assert = require('node:assert/strict');
 const source = fs.readFileSync(path.join(__dirname, '..', 'native-admob.js'), 'utf8');
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
-async function launch({ loadMs, tapAtMs, consentMs = 0, opts = {}, steps = [], runMs = 900 }) {
+async function launch({ loadMs, tapAtMs, consentMs = 0, opts = {}, steps = [], runMs = 900, proAt = null, pro = false }) {
   let shown = 0, loads = 0;
   const listeners = {};
   const doc = {
@@ -30,7 +30,8 @@ async function launch({ loadMs, tapAtMs, consentMs = 0, opts = {}, steps = [], r
     AdsConfig: { admob: { testing: true, banner: { android: 'b' }, appOpen: { android: 'o' },
       appOpenOptions: Object.assign({ minLoadMs: 150, coldWindowMs: 600, resumeAfterMs: 30000, cooldownMs: 60000, maxPerSession: 6 }, opts) } },
     performance: { timeOrigin: Date.now() },
-    addEventListener() {},
+    __BST_AD_FREE__: proAt == null ? false : undefined,
+    addEventListener(type, fn) { (listeners['w:' + type] = listeners['w:' + type] || []).push(fn); },
   };
   const context = Object.assign(win, {
     window: win, document: doc, setTimeout, clearTimeout, setInterval: () => 0, Date, Math, Promise, Number, String,
@@ -40,6 +41,7 @@ async function launch({ loadMs, tapAtMs, consentMs = 0, opts = {}, steps = [], r
   if (tapAtMs != null) setTimeout(() => (listeners.pointerdown || []).forEach(fn => fn()), tapAtMs);
   const fire = type => (listeners[type] || []).forEach(fn => fn());
   const visible = v => { doc.visibilityState = v ? 'visible' : 'hidden'; doc.hidden = !v; fire('visibilitychange'); };
+  if (proAt != null) setTimeout(() => { win.__BST_AD_FREE__ = pro; fire('w:bst:ad-free'); }, proAt);
   for (const [at, what] of steps) setTimeout(() => what === 'tap' ? fire('pointerdown') : visible(what === 'show'), at);
   await wait(runMs);
   return shown;
@@ -63,5 +65,9 @@ async function launch({ loadMs, tapAtMs, consentMs = 0, opts = {}, steps = [], r
   // Fix 2: an ad older than maxAgeMs is reloaded instead of shown stale.
   assert.equal(await launch({ loadMs: 20, tapAtMs: 10, opts: Object.assign({ maxAgeMs: 100, reloadMs: 50 }, resume),
     steps: [[50, 'hide'], [300, 'show']], runMs: 700 }), 1, 'expired ad: reloaded, then shown');
-  console.log('app-open-check: 9 checks passed');
+  // Pro timing gap: the account check finishes after the ad is ready.
+  assert.equal(await launch({ loadMs: 20, proAt: 400, pro: true }), 0, 'late account check says Pro: not shown');
+  assert.equal(await launch({ loadMs: 20, proAt: 400, pro: false }), 1, 'late account check says not Pro: shown then');
+  assert.equal(await launch({ loadMs: 20, proAt: 800, pro: false }), 0, 'account check after the window: not shown');
+  console.log('app-open-check: 12 checks passed');
 })().catch(e => { console.error(e.message); process.exit(1); });
