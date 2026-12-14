@@ -9,8 +9,8 @@ const assert = require('node:assert/strict');
 const source = fs.readFileSync(path.join(__dirname, '..', 'native-admob.js'), 'utf8');
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
-async function launch({ loadMs, tapAtMs }) {
-  let shown = 0;
+async function launch({ loadMs, tapAtMs, consentMs = 0, opts = {}, steps = [], runMs = 900 }) {
+  let shown = 0, loads = 0;
   const listeners = {};
   const doc = {
     readyState: 'complete', visibilityState: 'visible', hidden: false,
@@ -19,16 +19,16 @@ async function launch({ loadMs, tapAtMs }) {
     querySelector: () => null, querySelectorAll: () => [], getElementById: () => null,
   };
   const AdMob = {
-    addListener() {}, initialize: async () => {}, requestConsentInfo: async () => ({ canRequestAds: true }),
+    addListener() {}, initialize: async () => {}, requestConsentInfo: () => wait(consentMs).then(() => ({ canRequestAds: true })),
     showBanner: async () => {}, hideBanner: async () => {}, resumeBanner: async () => {}, removeBanner: async () => {},
     prepareInterstitial: async () => {}, showAppOpen: async () => { shown += 1; },
-    loadAppOpen: () => wait(loadMs),
+    loadAppOpen: () => { loads += 1; return wait(loads === 1 ? loadMs : (opts.reloadMs || loadMs)); },
   };
   const win = {
     Capacitor: { isNativePlatform: () => true, getPlatform: () => 'android', isPluginAvailable: () => false, Plugins: {} },
     BSTAdMob: AdMob,
     AdsConfig: { admob: { testing: true, banner: { android: 'b' }, appOpen: { android: 'o' },
-      appOpenOptions: { minLoadMs: 150, coldWindowMs: 600, resumeAfterMs: 30000, cooldownMs: 60000, maxPerSession: 6 } } },
+      appOpenOptions: Object.assign({ minLoadMs: 150, coldWindowMs: 600, resumeAfterMs: 30000, cooldownMs: 60000, maxPerSession: 6 }, opts) } },
     performance: { timeOrigin: Date.now() },
     addEventListener() {},
   };
@@ -38,7 +38,10 @@ async function launch({ loadMs, tapAtMs }) {
   });
   vm.runInNewContext(source, context);
   if (tapAtMs != null) setTimeout(() => (listeners.pointerdown || []).forEach(fn => fn()), tapAtMs);
-  await wait(900);
+  const fire = type => (listeners[type] || []).forEach(fn => fn());
+  const visible = v => { doc.visibilityState = v ? 'visible' : 'hidden'; doc.hidden = !v; fire('visibilitychange'); };
+  for (const [at, what] of steps) setTimeout(() => what === 'tap' ? fire('pointerdown') : visible(what === 'show'), at);
+  await wait(runMs);
   return shown;
 }
 
@@ -47,5 +50,18 @@ async function launch({ loadMs, tapAtMs }) {
   assert.equal(await launch({ loadMs: 350 }), 1, 'ad ready after minLoadMs but inside the window: shown');
   assert.equal(await launch({ loadMs: 800 }), 0, 'ad ready after the window: not shown');
   assert.equal(await launch({ loadMs: 350, tapAtMs: 200 }), 0, 'user tapped before the ad was ready: not shown');
-  console.log('app-open-check: 4 checks passed');
+  // Fix 3: a slow privacy/tracking step must not use up the launch window.
+  assert.equal(await launch({ loadMs: 20, consentMs: 700, runMs: 1000 }), 1, 'slow consent: launch ad still shown');
+  // Fix 1: back in the app while the ad is still loading: shown once it arrives.
+  const resume = { cooldownMs: 0, resumeAfterMs: 100, resumeWaitMs: 300 };
+  assert.equal(await launch({ loadMs: 300, tapAtMs: 10, opts: resume,
+    steps: [[50, 'hide'], [200, 'show']], runMs: 700 }), 1, 'resume before reload finished: shown when ready');
+  assert.equal(await launch({ loadMs: 300, tapAtMs: 10, opts: resume,
+    steps: [[50, 'hide'], [200, 'show'], [250, 'tap']], runMs: 700 }), 0, 'resume, user tapped before ready: not shown');
+  assert.equal(await launch({ loadMs: 800, tapAtMs: 10, opts: resume,
+    steps: [[50, 'hide'], [200, 'show']], runMs: 1000 }), 0, 'resume, ad later than the wait: not shown');
+  // Fix 2: an ad older than maxAgeMs is reloaded instead of shown stale.
+  assert.equal(await launch({ loadMs: 20, tapAtMs: 10, opts: Object.assign({ maxAgeMs: 100, reloadMs: 50 }, resume),
+    steps: [[50, 'hide'], [300, 'show']], runMs: 700 }), 1, 'expired ad: reloaded, then shown');
+  console.log('app-open-check: 9 checks passed');
 })().catch(e => { console.error(e.message); process.exit(1); });

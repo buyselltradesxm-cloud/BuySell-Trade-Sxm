@@ -255,42 +255,58 @@
     var OPEN_RESUME_AFTER_MS = openOpts.resumeAfterMs == null ? 15000 : openOpts.resumeAfterMs;
     var OPEN_COOLDOWN_MS = openOpts.cooldownMs == null ? 120000 : openOpts.cooldownMs;
     var OPEN_MAX_PER_SESSION = openOpts.maxPerSession == null ? 3 : openOpts.maxPerSession;
+    // Google: a loaded app open ad expires after 4 hours; showing an older one fails silently.
+    var OPEN_MAX_AGE_MS = openOpts.maxAgeMs == null ? 4 * 3600000 - 60000 : openOpts.maxAgeMs;
+    // Back in the app but the ad is still loading: wait this long for it, unless the user taps first.
+    var OPEN_RESUME_WAIT_MS = openOpts.resumeWaitMs == null ? 3000 : openOpts.resumeWaitMs;
     var openReady = false, openLoading = false, openShowing = false;
-    var openShownCount = 0, openLastShownAt = 0;
+    var openShownCount = 0, openLastShownAt = 0, openLoadedAt = 0;
+    var resumeWaitUntil = 0;
     // Counted from when the page started loading, so the user always gets the
     // full delay with the app in front of them, however fast consent resolves.
     var startedAt = (window.performance && performance.timeOrigin) || Date.now();
     var hiddenAt = 0;
     var interacted = false;
-    document.addEventListener("pointerdown", function () { interacted = true; }, { once: true, capture: true });
+    document.addEventListener("pointerdown", function () { interacted = true; resumeWaitUntil = 0; }, { capture: true });
     window.addEventListener("sxmTab", function () { interacted = true; });
 
     // Launch ad: shown as soon as it is ready between minLoadMs and coldWindowMs after the app
     // started, unless the user already tapped something. Checking only once at minLoadMs missed
     // most launches, because consent + loading usually take longer than that.
     var coldPending = false;
+    var coldDeadline = 0;
     function tryColdOpen() {
       if (!coldPending) return;
-      var age = Date.now() - startedAt;
-      if (interacted || age > OPEN_COLD_WINDOW_MS) { coldPending = false; return; }
-      if (!openReady || age < OPEN_MIN_LOAD_MS) return;
+      var now = Date.now();
+      if (interacted || now > coldDeadline) { coldPending = false; return; }
+      if (!openReady || now - startedAt < OPEN_MIN_LOAD_MS) return;
       coldPending = false;
       showAppOpen();
     }
     function scheduleColdOpen() {
       coldPending = true;
+      // The window normally ends coldWindowMs after launch, but time spent on the privacy /
+      // tracking questions must not use it up: keep at least (window - minLoad) after them.
+      coldDeadline = Math.max(startedAt + OPEN_COLD_WINDOW_MS, Date.now() + OPEN_COLD_WINDOW_MS - OPEN_MIN_LOAD_MS);
       setTimeout(tryColdOpen, Math.max(0, OPEN_MIN_LOAD_MS - (Date.now() - startedAt)));
-      setTimeout(tryColdOpen, Math.max(0, OPEN_COLD_WINDOW_MS - (Date.now() - startedAt)));
+      setTimeout(tryColdOpen, Math.max(0, coldDeadline - Date.now()));
     }
+    function adExpired() { return openReady && Date.now() - openLoadedAt > OPEN_MAX_AGE_MS; }
 
     function loadAppOpen() {
+      if (adExpired()) openReady = false;
       if (!bannerAllowed || !appOpenAdId || openReady || openLoading || proMember() || !AdMob.loadAppOpen) return;
       openLoading = true;
       AdMob.loadAppOpen({ adId: appOpenAdId, isTesting: testing })
-        .then(function () { openReady = true; openLoading = false; tryColdOpen(); })
+        .then(function () {
+          openReady = true; openLoading = false; openLoadedAt = Date.now();
+          tryColdOpen();
+          if (Date.now() < resumeWaitUntil) { resumeWaitUntil = 0; showAppOpen(); }
+        })
         .catch(function (error) { openLoading = false; noteAdIssue("app open failed", error); setTimeout(loadAppOpen, 30000); });
     }
     function showAppOpen() {
+      if (adExpired()) { openReady = false; loadAppOpen(); return; }
       if (!bannerAllowed || !openReady || openShowing || proMember() || document.hidden) return;
       if (openShownCount >= OPEN_MAX_PER_SESSION) return;
       if (Date.now() - openLastShownAt < OPEN_COOLDOWN_MS) return;
@@ -307,7 +323,16 @@
     document.addEventListener("visibilitychange", function () {
       if (document.visibilityState === "hidden") { hiddenAt = Date.now(); return; }
       // Back from a real absence: the open ad is allowed again.
-      if (hiddenAt && Date.now() - hiddenAt >= OPEN_RESUME_AFTER_MS) showAppOpen();
+      if (hiddenAt && Date.now() - hiddenAt >= OPEN_RESUME_AFTER_MS) {
+        if (adExpired() || !openReady) {
+          // Not ready yet (or too old): give a fresh load a short moment, then show it.
+          resumeWaitUntil = Date.now() + OPEN_RESUME_WAIT_MS;
+          openReady = false;
+          loadAppOpen();
+        } else {
+          showAppOpen();
+        }
+      }
       hiddenAt = 0;
     });
 

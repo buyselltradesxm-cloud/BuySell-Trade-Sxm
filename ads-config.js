@@ -114,7 +114,7 @@ window.AdsConfig = {
     },
     appOpenOptions: {
       minLoadMs: 3000,        // launch ad: never before the app had 3 s to paint
-      coldWindowMs: 15000,    // launch ad: shown when ready up to 15 s after launch, if the user has not tapped yet
+      coldWindowMs: 8000,     // launch ad: shown when ready up to 8 s after launch, if the user has not tapped yet (later felt abrupt)
       resumeAfterMs: 15000,   // back in the app after 15 s away; shorter would hit quick switches (camera, share)
       cooldownMs: 60000,      // never two open ads within a minute
       maxPerSession: 6
