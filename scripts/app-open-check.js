@@ -28,7 +28,7 @@ async function launch({ loadMs, tapAtMs, consentMs = 0, opts = {}, steps = [], r
     Capacitor: { isNativePlatform: () => true, getPlatform: () => 'android', isPluginAvailable: () => false, Plugins: {} },
     BSTAdMob: AdMob,
     AdsConfig: { admob: { testing: true, banner: { android: 'b' }, appOpen: { android: 'o' },
-      appOpenOptions: Object.assign({ minLoadMs: 150, coldWindowMs: 600, resumeAfterMs: 30000, cooldownMs: 60000, maxPerSession: 6 }, opts) } },
+      appOpenOptions: Object.assign({ minLoadMs: 150, coldWindowMs: 600, resumeAfterMs: 30000, cooldownMs: 60000, maxPerSession: 6, firstDayMs: 0 }, opts) } },
     performance: { timeOrigin: Date.now() },
     __BST_AD_FREE__: proAt == null ? false : undefined,
     addEventListener(type, fn) { (listeners['w:' + type] = listeners['w:' + type] || []).push(fn); },
@@ -69,5 +69,7 @@ async function launch({ loadMs, tapAtMs, consentMs = 0, opts = {}, steps = [], r
   assert.equal(await launch({ loadMs: 20, proAt: 400, pro: true }), 0, 'late account check says Pro: not shown');
   assert.equal(await launch({ loadMs: 20, proAt: 400, pro: false }), 1, 'late account check says not Pro: shown then');
   assert.equal(await launch({ loadMs: 20, proAt: 800, pro: false }), 0, 'account check after the window: not shown');
-  console.log('app-open-check: 12 checks passed');
+  // First day after install: no app open ad, not even a ready one.
+  assert.equal(await launch({ loadMs: 20, opts: { firstDayMs: 86400000 } }), 0, 'first day after install: not shown');
+  console.log('app-open-check: 13 checks passed');
 })().catch(e => { console.error(e.message); process.exit(1); });
