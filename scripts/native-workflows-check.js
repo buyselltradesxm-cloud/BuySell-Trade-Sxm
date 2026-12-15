@@ -27,8 +27,9 @@ function fixture() {
       blockUser:async()=>true,createReport:async()=>true}
   };
   c.window=c;
+  let onTab;c.addEventListener=(type,fn)=>{if(type==='sxmTab') onTab=fn;};
   vm.createContext(c);vm.runInContext(source,c);
-  return {c,calls,result,request:(action,payload={})=>c.SXMNativeWorkflows.request(action,{userId:owner,...payload})};
+  return {c,tab:name=>onTab({tab:name}),calls,result,request:(action,payload={})=>c.SXMNativeWorkflows.request(action,{userId:owner,...payload})};
 }
 const draft=()=>({title:'Good phone',description:'A real phone in good condition, sold with its charger.',category:'elec',subcategory:'phones',area:'Marigot',amount:'12.50',currency:'usd',condition:'bon',photos:[{data:'/9j/2Q=='}]});
 (async()=>{
@@ -130,6 +131,30 @@ const draft=()=>({title:'Good phone',description:'A real phone in good condition
   assert.equal(r.ok,true);assert.equal(r.data.messages[0].senderId,peer);assert.ok(f.calls.some(c=>c[0]==='limit'&&c[1]===50));
   assert.equal((await f.request('block',{otherId:owner})).ok,false);
   f.c.SB.createReport=async()=>null;assert.equal((await f.request('report',{listingId:'42'})).ok,false);
+  // Messages show without waiting for "mark as read".
+  f=fixture();f.result.data=[{id:'5',body:'Hello',sender_id:peer,recipient_id:owner,created_at:'2026-11-05T12:00:00Z',read:false}];
+  f.c.SB.markMessageRead=()=>new Promise(()=>{});
+  assert.equal((await Promise.race([f.request('thread',{otherId:peer,listingId:'42'}),new Promise(r=>setTimeout(()=>r({ok:'waited'}),200))])).ok,true);
+  // iPhone list that skipped its first load is woken once; not when it did load, nor on another tab.
+  for(const [tab,loads,expected] of [['messages',false,1],['messages',true,0],['browse',false,0]]) {
+    f=fixture();let woken=0;
+    f.c.SXM={shell:()=>({nativeWorkflows:true}),plugin:()=>({messageArrived:async()=>{woken++;}})};
+    f.tab(tab);await f.request('session');if(loads) await f.request('inbox');
+    await new Promise(r=>setTimeout(r,160));assert.equal(woken,expected,'wake '+tab+' '+loads);
+  }
+  // currentUser: same token answers at once even when the 60 s re-check is slow; a new token is checked first.
+  {
+    let token='a',checks=0,slow=false,now=1000;
+    const userContext={console,window:null,Date:{now:()=>now}};userContext.window=userContext;
+    userContext.db={auth:{getSession:async()=>({data:{session:token?{access_token:token}:null}}),
+      getUser:()=>{checks++;return slow?new Promise(()=>{}):Promise.resolve({data:{user:{id:'user-'+token}}});}}};
+    vm.createContext(userContext);
+    vm.runInContext(fs.readFileSync(require('node:path').join(__dirname,'..','supabase-api.js'),'utf8'),userContext);
+    const who=async()=>(await userContext.SB.currentUser())?.id;
+    assert.equal(await who(),'user-a');now+=61000;slow=true;
+    assert.equal(await who(),'user-a');assert.equal(checks,2);
+    slow=false;token='b';assert.equal(await who(),'user-b');token=null;assert.equal(await who(),undefined);
+  }
   // Exercise the real shared API guards as well as the workflow fixture.
   const apiContext={console,window:null};apiContext.window=apiContext;
   apiContext.db={from:()=>{throw new Error('Mismatched account reached a write');},storage:{from:()=>{throw new Error('Mismatched account reached storage');}}};

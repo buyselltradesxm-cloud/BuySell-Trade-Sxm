@@ -55,11 +55,24 @@
     if(r.error || !r.data?.seller_id) fail("Cette annonce n’est plus accessible.", "This listing is no longer accessible.");
     return r.data;
   }
+  // shortcut: up to 1.0.39 the iPhone list skips its first load when it opens during the "session" check,
+  // then waits 8 s. Ask it to load now. Remove once nobody runs 1.0.39 or older (fixed in SXMWorkflows.swift).
+  let nativeTab = "", inboxRequests = 0;
+  window.addEventListener?.("sxmTab", event=>{ nativeTab = event.tab || ""; });
+  function wakeInbox() {
+    if(nativeTab !== "messages" || !window.SXM?.shell?.().nativeWorkflows) return;
+    const before = inboxRequests;
+    setTimeout(()=>{
+      if(nativeTab === "messages" && inboxRequests === before) SXM.plugin().messageArrived?.({})?.catch(()=>{});
+    },100);
+  }
   async function request(action, payload = {}) {
+    if(action === "inbox") inboxRequests++;
     let lock, claimed = false, writeStarted = false;
     try {
       if(action === "session") {
         const user = window.SB && SB.enabled() ? await SB.currentUser() : null;
+        if(user) wakeInbox();
         return {ok:true,data:{userId:user && state.user?.id === user.id ? user.id : null, french:state.lang === "fr", schema:schema(),
           freeMessages:!hasActiveProSubscription(state.user), videoReward:!!window.__BST_REWARD_MESSAGES_READY__?.()}};
       }
@@ -164,23 +177,23 @@
           otherName:l.seller_name || text("Vendeur","Seller"),title:listingTitle(l),lastBody:"",lastAt:null,unread:0};
       } else if(action === "thread") {
         if(!validUser(payload.otherId) || payload.otherId === user.id || (payload.listingId != null && !validID(payload.listingId))) fail("Conversation invalide.","Invalid conversation.");
-        const blocks = await SB.fetchBlocks(); check();
-        if(blocks === null || blocks.some(b=>b.id === payload.otherId)) fail("Conversation indisponible.","Conversation unavailable.");
         let q = db.from("messages").select("*").or(`and(sender_id.eq.${user.id},recipient_id.eq.${payload.otherId}),and(sender_id.eq.${payload.otherId},recipient_id.eq.${user.id})`);
         q = payload.listingId == null ? q.is("listing_id",null) : q.eq("listing_id",payload.listingId);
         if(payload.before) {
           if(!/^\d{4}-\d\d-\d\dT[0-9:.+-]+Z?$/.test(payload.before.at) || !validID(payload.before.id)) fail("Page invalide.","Invalid page.");
           q=q.or(`created_at.lt.${payload.before.at},and(created_at.eq.${payload.before.at},id.lt.${payload.before.id})`);
         }
-        const r = await q.order("created_at",{ascending:false}).order("id",{ascending:false}).limit(50); check();
+        // Both requests at once, like the inbox: one wait instead of two.
+        const [blocks, r] = await Promise.all([SB.fetchBlocks(), q.order("created_at",{ascending:false}).order("id",{ascending:false}).limit(50)]); check();
+        if(blocks === null || blocks.some(b=>b.id === payload.otherId)) fail("Conversation indisponible.","Conversation unavailable.");
         if(r.error) fail("Impossible de charger les messages.","Could not load messages.");
         data = {messages:(r.data || []).reverse().map(message),hasMore:r.data?.length === 50};
         // The server verifies recipients; update badges only for confirmed reads.
-        check();
+        // Not awaited: the messages show first.
         const unread = (r.data || []).filter(m=>m.recipient_id===user.id && !m.read);
-        const marked = (await Promise.all(unread.map(m=>SB.markMessageRead(m.id)))).filter(Boolean).length;
-        check();
-        if(marked && typeof refreshMessageBadge === "function") refreshMessageBadge().catch(()=>{});
+        Promise.all(unread.map(m=>SB.markMessageRead(m.id))).then(saved=>{
+          if(saved.some(Boolean) && state.user?.id === user.id && typeof refreshMessageBadge === "function") return refreshMessageBadge();
+        }).catch(()=>{});
       } else if(action === "send") {
         const body=String(payload.body || "").trim();
         if(!body || body.length>4000 || !validUser(payload.otherId) || payload.otherId===user.id || (payload.listingId != null && !validID(payload.listingId))) fail("Message invalide (4 000 caractères maximum).","Invalid message (maximum 4,000 characters).");

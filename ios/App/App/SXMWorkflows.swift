@@ -64,6 +64,8 @@ final class SXMWorkflowModel: ObservableObject {
     @Published var session: SXMWorkflowSession?
     @Published var error = ""
     @Published var loading = false
+    // Its own flag: sharing `loading` with start() made the list skip its first load and wait 8 s.
+    @Published var inboxLoading = false
     @Published var busy = false
     @Published var adsAllowed = false // UMP consent and not Pro; set by the root controller
     @Published var threads: [SXMThread] = []
@@ -125,9 +127,9 @@ final class SXMWorkflowModel: ObservableObject {
     }
 
     func inbox() async {
-        guard session?.userId != nil, !loading else { return }
-        loading = true
-        defer { loading = false }
+        guard session?.userId != nil, !inboxLoading else { return }
+        inboxLoading = true
+        defer { inboxLoading = false }
         do { threads = try await request("inbox"); error = "" }
         catch { self.error = error.localizedDescription }
     }
@@ -476,8 +478,8 @@ struct SXMInboxView: View {
         List {
             if !model.error.isEmpty { Text(model.error).foregroundColor(.red) }
             // Spinner only while the list is still empty: the 8-second refresh stays silent.
-            if model.loading && model.threads.isEmpty { ProgressView() }
-            if model.threads.isEmpty && !model.loading && model.error.isEmpty {
+            if model.inboxLoading && model.threads.isEmpty { ProgressView() }
+            if model.threads.isEmpty && !model.inboxLoading && model.error.isEmpty {
                 Text(model.text("Contactez un vendeur depuis une annonce pour commencer une conversation.", "Contact a seller from a listing to start a conversation."))
             }
             ForEach(model.threads) { thread in

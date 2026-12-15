@@ -858,13 +858,26 @@
     },
 
     // getUser() is a network call; Messages used to make 5-6 of them in a row.
-    // Reuse the answer for 60 s while the session token is the same one.
+    // Same session token = same account: answer at once, and re-check in the background after 60 s.
+    // (The database checks the token itself on every request.)
     currentUser: async function () {
       if (!window.db) return null;
       var s = await window.db.auth.getSession();
       var token = s && s.data && s.data.session && s.data.session.access_token;
       if (!token) { userCache = null; return null; }
-      if (userCache && userCache.token === token && Date.now() - userCache.at < 60000) return userCache.user;
+      if (userCache && userCache.token === token) {
+        if (Date.now() - userCache.at >= 60000) {
+          var cached = userCache;
+          cached.at = Date.now();
+          window.db.auth.getUser(token).then(function (res) {
+            if (userCache !== cached) return;
+            var fresh = (res && res.data && res.data.user) || null;
+            userCache = fresh ? { token: token, at: Date.now(), user: fresh } : null;
+          }).catch(function () { if (userCache === cached) userCache = null; });
+          return cached.user;
+        }
+        return userCache.user;
+      }
       var res = await window.db.auth.getUser();
       var user = (res && res.data && res.data.user) || null;
       userCache = user ? { token: token, at: Date.now(), user: user } : null;
