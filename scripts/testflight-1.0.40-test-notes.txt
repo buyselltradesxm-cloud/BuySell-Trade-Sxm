@@ -1,0 +1,13 @@
+ENGLISH - 1.0.40
+Messages opens faster, and the list no longer waits 8 seconds before loading.
+
+1. Open Messages 3 or 4 times from the home page. The list should load quickly each time.
+2. Open a conversation. The messages should appear almost right away.
+3. Opening ad: log out (Pro accounts never see it), close the app completely, open it again and do not touch the screen for about 8 seconds. Come back after more than 5 minutes: it can show again. Do not tap the ad itself.
+
+FRANCAIS - 1.0.40
+Les messages s'ouvrent plus vite et la liste n'attend plus 8 secondes avant de charger.
+
+1. Ouvrez Messages 3 ou 4 fois depuis l'accueil. La liste doit charger vite a chaque fois.
+2. Ouvrez une conversation. Les messages doivent apparaitre presque tout de suite.
+3. Publicite d'ouverture : deconnectez-vous (les comptes Pro ne la voient jamais), fermez completement l'application, rouvrez-la et ne touchez pas l'ecran pendant environ 8 secondes. Revenez apres plus de 5 minutes : elle peut reapparaitre. Ne touchez pas la publicite.
