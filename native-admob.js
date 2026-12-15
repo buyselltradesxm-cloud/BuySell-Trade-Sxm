@@ -262,16 +262,6 @@
     var OPEN_MAX_AGE_MS = openOpts.maxAgeMs == null ? 4 * 3600000 - 60000 : openOpts.maxAgeMs;
     // Back in the app but the ad is still loading: wait this long for it, unless the user taps first.
     var OPEN_RESUME_WAIT_MS = openOpts.resumeWaitMs == null ? 3000 : openOpts.resumeWaitMs;
-    // No app open ad in the first day after install (Google's advice: a new user sees the app first).
-    // shortcut: "install" = first time this ad code ran on the phone, so people who already had the
-    // app also get one day without it when this ships; a native install date would avoid that.
-    var OPEN_FIRST_DAY_MS = openOpts.firstDayMs == null ? 86400000 : openOpts.firstDayMs;
-    var firstSeenAt = Date.now();
-    try {
-      firstSeenAt = Number(localStorage.getItem("bst_first_open_at")) || firstSeenAt;
-      localStorage.setItem("bst_first_open_at", String(firstSeenAt));
-    } catch (e) { /* no storage: treat this launch as the first */ }
-    function firstDay() { return Date.now() - firstSeenAt < OPEN_FIRST_DAY_MS; }
     var openReady = false, openLoading = false, openShowing = false;
     var openShownCount = 0, openLastShownAt = 0, openLoadedAt = 0;
     var resumeWaitUntil = 0;
@@ -308,7 +298,7 @@
 
     function loadAppOpen() {
       if (adExpired()) openReady = false;
-      if (!bannerAllowed || !appOpenAdId || openReady || openLoading || proMember() || firstDay() || !AdMob.loadAppOpen) return;
+      if (!bannerAllowed || !appOpenAdId || openReady || openLoading || proMember() || !AdMob.loadAppOpen) return;
       openLoading = true;
       AdMob.loadAppOpen({ adId: appOpenAdId, isTesting: testing })
         .then(function () {
@@ -320,7 +310,7 @@
     }
     function showAppOpen() {
       if (adExpired()) { openReady = false; loadAppOpen(); return; }
-      if (!bannerAllowed || !openReady || openShowing || proMember() || !proStatusKnown() || firstDay() || document.hidden) return;
+      if (!bannerAllowed || !openReady || openShowing || proMember() || !proStatusKnown() || document.hidden) return;
       if (openShownCount >= OPEN_MAX_PER_SESSION) return;
       if (Date.now() - openLastShownAt < OPEN_COOLDOWN_MS) return;
       // Never cover a form, a conversation or a purchase sheet the user opened.

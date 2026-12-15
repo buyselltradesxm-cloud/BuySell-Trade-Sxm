@@ -115,10 +115,9 @@ window.AdsConfig = {
     appOpenOptions: {
       minLoadMs: 3000,        // launch ad: never before the app had 3 s to paint
       coldWindowMs: 8000,     // launch ad: shown when ready up to 8 s after launch, if the user has not tapped yet (later felt abrupt)
-      resumeAfterMs: 30000,   // back in the app after 30 s away: calling a seller or a quick WhatsApp check is not an ad moment
+      resumeAfterMs: 300000,  // back in the app after 5 min away (owner, 2026-12-15); shorter absences show no ad
       cooldownMs: 180000,     // never two open ads within 3 minutes (owner, 2026-12-14: fewer ads, users stay)
-      maxPerSession: 4,
-      firstDayMs: 86400000    // none in the first day after install: a new user sees the app first
+      maxPerSession: 4
     },
 
     /* Interstitial eligibility is checked only at natural transitions
