@@ -317,3 +317,27 @@ jobs:
             --file "$IPA_PATH" \
             --apiKey "$APP_STORE_CONNECT_KEY_ID" \
             --apiIssuer "$APP_STORE_CONNECT_ISSUER_ID"
+
+  # After an approved upload: wait for Apple, then put the build in the internal tester group.
+  # No environment: it only runs after the approved job and cannot submit anything for review.
+  testflight-group:
+    name: Add to TestFlight testers
+    needs: app-store-ipa
+    if: ${{ github.event.inputs.build_type == 'app-store' && github.event.inputs.upload_to_appstore != 'false' && github.event.inputs.marketing_version != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - name: Verify helper safety checks
+        run: node scripts/testflight-internal-check.js
+      - name: Wait for Apple, then assign SXM Internal Testing
+        run: node scripts/configure-testflight-internal.js
+        env:
+          TESTFLIGHT_VERSION: ${{ github.event.inputs.marketing_version }}
+          TESTFLIGHT_ATTEMPTS: "390"
+          APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          APP_STORE_CONNECT_API_KEY_BASE64: ${{ secrets.APP_STORE_CONNECT_API_KEY_BASE64 }}

@@ -25,19 +25,19 @@ function appleClient(env) {
   };
 }
 
-async function configure(api, version, notes, pause = ms => new Promise(resolve=>setTimeout(resolve,ms))) {
+async function configure(api, version, notes, pause = ms => new Promise(resolve=>setTimeout(resolve,ms)), attempts = 30) {
   if (!/^\d+\.\d+\.\d+$/.test(version) || !notes || notes.length > 4000) throw new Error('Invalid version or test notes');
   const publicRoute = `/v1/apps/${APP}/appStoreVersions?filter[platform]=IOS&include=build&limit=200`;
   const before = await api(publicRoute);
   const publicBuilds = new Map(before.data.map(v=>[v.id,v.relationships?.build?.data?.id]));
   let build;
-  for (let attempt = 0; attempt < 30; attempt++) {
+  for (let attempt = 0; attempt < attempts; attempt++) {
     const result = await api(`/v1/builds?filter[app]=${APP}&include=preReleaseVersion&sort=-uploadedDate&limit=100`);
     const versions = new Map((result.included || []).filter(r=>r.type==='preReleaseVersions').map(v=>[v.id,v.attributes.version]));
     build = result.data.find(b=>versions.get(b.relationships?.preReleaseVersion?.data?.id)===version && !b.attributes.expired);
     if (build?.attributes.processingState === 'VALID') break;
     if (build && ['FAILED','INVALID'].includes(build.attributes.processingState)) throw new Error('Apple processing failed');
-    if (attempt === 29) throw new Error('Build processing is still pending; rerun after Apple finishes');
+    if (attempt === attempts - 1) throw new Error('Build processing is still pending; rerun after Apple finishes');
     await pause(10000);
   }
   const groups = await api(`/v1/betaGroups?filter[app]=${APP}&limit=200`);
@@ -76,7 +76,12 @@ if (require.main === module) {
   const version = process.env.TESTFLIGHT_VERSION || '';
   if (!/^\d+\.\d+\.\d+$/.test(version)) throw new Error('Invalid TestFlight version');
   const notesPath = path.join(__dirname, `testflight-${version}-test-notes.txt`);
-  configure(appleClient(process.env), version, fs.readFileSync(notesPath,'utf8')).then(result=>{
+  // Automatic runs after a build may have no notes file yet: testers still get the build.
+  const notes = fs.existsSync(notesPath) ? fs.readFileSync(notesPath,'utf8')
+    : `Version ${version}: please check the screens changed in this version.\n\nVersion ${version} : verifiez les ecrans modifies dans cette version.`;
+  // Each attempt waits 10 s; the build workflow waits up to an hour for Apple's processing.
+  const attempts = Math.min(Math.max(Number(process.env.TESTFLIGHT_ATTEMPTS) || 30, 1), 400);
+  configure(appleClient(process.env), version, notes, undefined, attempts).then(result=>{
     fs.writeFileSync('testflight-internal-result.json',JSON.stringify(result,null,2)+'\n');
     console.log(JSON.stringify(result));
   }).catch(error=>{console.error(error.message);process.exit(1)});

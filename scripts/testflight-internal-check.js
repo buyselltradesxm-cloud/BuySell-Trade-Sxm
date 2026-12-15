@@ -27,6 +27,10 @@ function fixture({internal = true, processing = 'VALID'} = {}) {
   assert.equal(f.mutations.length,2);
   await configure(f.api,'1.0.9','Bilingual notes');assert.equal(f.mutations.length,2,'Reruns do not duplicate writes');
   const external=fixture({internal:false});await assert.rejects(()=>configure(external.api,'1.0.9','notes'),/internal tester group/);assert.equal(external.mutations.length,0);
+  // Still processing: waits exactly the requested number of attempts, then fails without writing.
+  let waits=0;const slow=fixture({processing:'PROCESSING'});
+  await assert.rejects(()=>configure(slow.api,'1.0.9','notes',async()=>{waits++;},3),/still pending/);
+  assert.equal(waits,2);assert.equal(slow.mutations.length,0);
   const failed=fixture({processing:'INVALID'});await assert.rejects(()=>configure(failed.api,'1.0.9','notes'),/processing failed/);assert.equal(failed.mutations.length,0);
   await assert.rejects(()=>configure(()=>{throw Error('must not call API')},'../../other','notes'),/Invalid version/);
   const {privateKey,publicKey}=crypto.generateKeyPairSync('ec',{namedCurve:'prime256v1'});
