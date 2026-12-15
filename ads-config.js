@@ -125,8 +125,8 @@ window.AdsConfig = {
      * Foreground time must reach firstSessionDelayMs before the first ad
      * and cooldownMs between each later ad. */
     interstitialOptions: {
-      cooldownMs: 120000,          // 2 minutes of foreground use between ads
-      firstSessionDelayMs: 60000,  // first ad only after 60 seconds of foreground use
+      cooldownMs: 300000,          // 5 minutes of foreground use between ads (owner, 2026-12-15)
+      firstSessionDelayMs: 120000, // first ad only after 2 minutes of foreground use (owner, 2026-12-15)
       maxPerSession: 5             // hard cap per session
     }
     // testingDevices: ["YOUR_DEVICE_ID"], // needed to see real-looking test ads on a physical device
