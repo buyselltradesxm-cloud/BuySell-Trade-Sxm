@@ -269,28 +269,26 @@
     // full delay with the app in front of them, however fast consent resolves.
     var startedAt = (window.performance && performance.timeOrigin) || Date.now();
     var hiddenAt = 0;
-    var interacted = false;
-    document.addEventListener("pointerdown", function () { interacted = true; resumeWaitUntil = 0; }, { capture: true });
-    window.addEventListener("sxmTab", function () { interacted = true; });
+    document.addEventListener("pointerdown", function () { resumeWaitUntil = 0; }, { capture: true });
 
-    // Launch ad: shown as soon as it is ready between minLoadMs and coldWindowMs after the app
-    // started, unless the user already tapped something. Checking only once at minLoadMs missed
-    // most launches, because consent + loading usually take longer than that.
+    // Launch ad (same as Tchala Plus): shown as soon as it is ready, no earlier than minLoadMs after
+    // launch and within coldWindowMs after ads were allowed. A tap no longer cancels it: users touch
+    // the feed within seconds, so that rule hid the launch ad on almost every start (owner, 2026-12-18).
     var coldPending = false;
     var coldDeadline = 0;
     function tryColdOpen() {
       if (!coldPending) return;
       var now = Date.now();
-      if (interacted || now > coldDeadline) { coldPending = false; return; }
+      if (now > coldDeadline) { coldPending = false; return; }
       if (!openReady || now - startedAt < OPEN_MIN_LOAD_MS || !proStatusKnown()) return;
       coldPending = false;
       showAppOpen();
     }
     function scheduleColdOpen() {
       coldPending = true;
-      // The window normally ends coldWindowMs after launch, but time spent on the privacy /
-      // tracking questions must not use it up: keep at least (window - minLoad) after them.
-      coldDeadline = Math.max(startedAt + OPEN_COLD_WINDOW_MS, Date.now() + OPEN_COLD_WINDOW_MS - OPEN_MIN_LOAD_MS);
+      // Counted from now (ads just allowed), so page loading, privacy and tracking questions
+      // never use up the time Google has to send the ad.
+      coldDeadline = Date.now() + OPEN_COLD_WINDOW_MS;
       setTimeout(tryColdOpen, Math.max(0, OPEN_MIN_LOAD_MS - (Date.now() - startedAt)));
       setTimeout(tryColdOpen, Math.max(0, coldDeadline - Date.now()));
     }
@@ -426,10 +424,17 @@
       return true;
     };
 
-    AdMob.initialize({
+    // A failed start (network blip, consent server error) used to leave the whole visit without
+    // any ad. Retry like Tchala Plus: 5 s, 15 s, 30 s, then every 60 s (owner, 2026-12-18).
+    var SETUP_RETRY_MS = [5000, 15000, 30000, 60000];
+    var setupTries = 0;
+    var initialized = null;
+    function startAds() {
+    var firstTry = setupTries === 0;
+    (initialized = initialized || AdMob.initialize({
       testingDevices: CFG.testingDevices || [],
       initializeForTesting: testing
-    })
+    }).catch(function (error) { initialized = null; throw error; }))
       .then(function () { return AdMob.requestConsentInfo(); })
       .then(function (consentInfo) {
         if (consentInfo && !consentInfo.canRequestAds && consentInfo.isConsentFormAvailable) {
@@ -457,7 +462,7 @@
               .then(function () {
                 bannerAllowed = true; syncNativeAds(); syncBanner(); prepareInterstitial();
                 loadAppOpen();
-                scheduleColdOpen();
+                if (firstTry) scheduleColdOpen();
               });
           }
           bannerAllowed = true;
@@ -466,9 +471,14 @@
           prepareInterstitial();
           loadAppOpen();
           // Cold start: let the feed paint first, then show it if it is ready.
-          scheduleColdOpen();
+          if (firstTry) scheduleColdOpen();
         }
       })
-      .catch(function (error) { noteAdIssue("setup failed", error); });
+      .catch(function (error) {
+        noteAdIssue("setup failed", error);
+        setTimeout(startAds, SETUP_RETRY_MS[Math.min(setupTries++, SETUP_RETRY_MS.length - 1)]);
+      });
+    }
+    startAds();
   })();
 })();

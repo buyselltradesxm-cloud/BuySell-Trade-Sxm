@@ -1,5 +1,5 @@
 // Checks the launch ("app open") timing in native-admob.js with a fake AdMob plugin:
-// shown once when ready inside [minLoadMs, coldWindowMs], never after a tap or after the window.
+// shown once when ready inside [minLoadMs, coldWindowMs], even after a tap, never after the window.
 // Run: node scripts/app-open-check.js
 const fs = require('node:fs');
 const path = require('node:path');
@@ -9,8 +9,8 @@ const assert = require('node:assert/strict');
 const source = fs.readFileSync(path.join(__dirname, '..', 'native-admob.js'), 'utf8');
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
-async function launch({ loadMs, tapAtMs, consentMs = 0, opts = {}, steps = [], runMs = 900, proAt = null, pro = false }) {
-  let shown = 0, loads = 0;
+async function launch({ loadMs, tapAtMs, consentMs = 0, opts = {}, steps = [], runMs = 900, proAt = null, pro = false, consentFails = 0 }) {
+  let shown = 0, loads = 0, consentCalls = 0;
   const listeners = {};
   const doc = {
     readyState: 'complete', visibilityState: 'visible', hidden: false,
@@ -19,7 +19,7 @@ async function launch({ loadMs, tapAtMs, consentMs = 0, opts = {}, steps = [], r
     querySelector: () => null, querySelectorAll: () => [], getElementById: () => null,
   };
   const AdMob = {
-    addListener() {}, initialize: async () => {}, requestConsentInfo: () => wait(consentMs).then(() => ({ canRequestAds: true })),
+    addListener() {}, initialize: async () => {}, requestConsentInfo: () => wait(consentMs).then(() => { if (++consentCalls <= consentFails) throw new Error('Request consent info failed'); return { canRequestAds: true }; }),
     showBanner: async () => {}, hideBanner: async () => {}, resumeBanner: async () => {}, removeBanner: async () => {},
     prepareInterstitial: async () => {}, showAppOpen: async () => { shown += 1; },
     loadAppOpen: () => { loads += 1; return wait(loads === 1 ? loadMs : (opts.reloadMs || loadMs)); },
@@ -44,18 +44,19 @@ async function launch({ loadMs, tapAtMs, consentMs = 0, opts = {}, steps = [], r
   if (proAt != null) setTimeout(() => { win.__BST_AD_FREE__ = pro; fire('w:bst:ad-free'); }, proAt);
   for (const [at, what] of steps) setTimeout(() => what === 'tap' ? fire('pointerdown') : visible(what === 'show'), at);
   await wait(runMs);
-  return shown;
+  return opts.countLoads ? loads : shown;
 }
 
 (async () => {
   assert.equal(await launch({ loadMs: 20 }), 1, 'fast ad: shown once after minLoadMs');
   assert.equal(await launch({ loadMs: 350 }), 1, 'ad ready after minLoadMs but inside the window: shown');
   assert.equal(await launch({ loadMs: 800 }), 0, 'ad ready after the window: not shown');
-  assert.equal(await launch({ loadMs: 350, tapAtMs: 200 }), 0, 'user tapped before the ad was ready: not shown');
+  assert.equal(await launch({ loadMs: 350, tapAtMs: 200 }), 1, 'user tapped before the ad was ready: still shown (like Tchala Plus)');
+  assert.equal(await launch({ loadMs: 500, consentMs: 300, runMs: 1100 }), 1, 'window counts from consent, not page start');
   // Fix 3: a slow privacy/tracking step must not use up the launch window.
   assert.equal(await launch({ loadMs: 20, consentMs: 700, runMs: 1000 }), 1, 'slow consent: launch ad still shown');
   // Fix 1: back in the app while the ad is still loading: shown once it arrives.
-  const resume = { cooldownMs: 0, resumeAfterMs: 100, resumeWaitMs: 300 };
+  const resume = { cooldownMs: 0, resumeAfterMs: 100, resumeWaitMs: 300, coldWindowMs: 1 }; // no launch ad in resume checks
   assert.equal(await launch({ loadMs: 300, tapAtMs: 10, opts: resume,
     steps: [[50, 'hide'], [200, 'show']], runMs: 700 }), 1, 'resume before reload finished: shown when ready');
   assert.equal(await launch({ loadMs: 300, tapAtMs: 10, opts: resume,
@@ -69,5 +70,7 @@ async function launch({ loadMs, tapAtMs, consentMs = 0, opts = {}, steps = [], r
   assert.equal(await launch({ loadMs: 20, proAt: 400, pro: true }), 0, 'late account check says Pro: not shown');
   assert.equal(await launch({ loadMs: 20, proAt: 400, pro: false }), 1, 'late account check says not Pro: shown then');
   assert.equal(await launch({ loadMs: 20, proAt: 800, pro: false }), 0, 'account check after the window: not shown');
-  console.log('app-open-check: 12 checks passed');
+  // Start-up retry: a failed privacy check no longer leaves the whole visit without ads.
+  assert.equal(await launch({ loadMs: 20, consentFails: 1, opts: { countLoads: true }, runMs: 5400 }), 1, 'failed start: ads requested again after 5 s');
+  console.log('app-open-check: 14 checks passed');
 })().catch(e => { console.error(e.message); process.exit(1); });
