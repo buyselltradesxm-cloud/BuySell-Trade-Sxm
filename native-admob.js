@@ -170,7 +170,8 @@
           }
           if (placement !== sentPageAd) {
             sentPageAd = placement;
-            layout.nativePageAd({allowed: !!placement, compact: placement !== "profile"}).catch(function () {});
+            // top: Post and Messages also get a banner above the page (next Android build; older apps ignore it).
+            layout.nativePageAd({allowed: !!placement, compact: placement !== "profile", top: placement === "messages" || placement === "post"}).catch(function () {});
           }
         }
         return;

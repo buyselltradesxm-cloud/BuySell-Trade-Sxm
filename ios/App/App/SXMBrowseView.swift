@@ -1387,6 +1387,16 @@ extension View {
     func bottomAd(_ allowed: Bool) -> some View {
         safeAreaInset(edge: .bottom, spacing: 0) { if allowed { SXMBottomAd() } }
     }
+    /// Banner above Post and Messages (owner, 2026-12-18); collapses when Google sends no ad.
+    func topAd(_ allowed: Bool, french: Bool) -> some View {
+        safeAreaInset(edge: .top, spacing: 0) {
+            if allowed {
+                SXMInlineAdSection(french: french, maxHeight: 60, unit: SXMAdReport.bannerUnitID)
+                    .padding(.horizontal, 20)
+                    .background(Color(.systemBackground))
+            }
+        }
+    }
 }
 
 private struct SXMInlineAdBanner: UIViewRepresentable {

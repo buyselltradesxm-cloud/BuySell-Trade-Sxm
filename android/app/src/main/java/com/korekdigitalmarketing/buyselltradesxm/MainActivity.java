@@ -32,6 +32,8 @@ public class MainActivity extends BridgeActivity {
     private LinearLayout pageAdSection;
     private AdView pageAd;
     private boolean compactPageAd;
+    private LinearLayout topAdSection; // banner above the Post and Messages pages (the bottom strip stays too)
+    private AdView topAd;
     private String selected = "browse";
     private boolean french;
 
@@ -87,7 +89,45 @@ public class MainActivity extends BridgeActivity {
 
     public void setNativeAdsAllowed(boolean allowed) {
         if (browse != null) browse.setAdsAllowed(allowed);
-        if (!allowed) setPageAdAllowed(false);
+        if (!allowed) { setPageAdAllowed(false); setTopAdAllowed(false); }
+    }
+
+    /** Same rules as the bottom page strip: consent, not on the native home, shown only once Google sends an ad. */
+    public void setTopAdAllowed(boolean allowed) {
+        if (topAdSection == null) return;
+        if (!allowed || isNativeBrowseVisible() || !UserMessagingPlatform.getConsentInformation(this).canRequestAds()) {
+            topAdSection.setVisibility(View.GONE);
+            if (topAd != null) {
+                topAdSection.removeAllViews();
+                topAd.destroy();
+                topAd = null;
+            }
+            return;
+        }
+        if (topAd != null) return;
+        int width = Math.min(420, getResources().getConfiguration().screenWidthDp - 40);
+        if (width < 250) return;
+        TextView label = new TextView(this);
+        label.setText(french ? "PUBLICITÉ" : "ADVERTISEMENT");
+        label.setTextSize(10);
+        label.setTextColor(SEA);
+        label.setPadding(0, 0, 0, dp(6));
+        topAdSection.addView(label);
+        AdView banner = new AdView(this);
+        topAd = banner;
+        boolean debug = (getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0;
+        banner.setAdUnitId(debug ? "ca-app-pub-3940256099942544/6300978111" : getString(R.string.admob_browse_banner_id));
+        banner.setAdSize(AdSize.getInlineAdaptiveBannerAdSize(width, 60));
+        banner.setAdListener(new AdListener() {
+            @Override public void onAdLoaded() {
+                if (topAd == banner) topAdSection.setVisibility(View.VISIBLE);
+            }
+            @Override public void onAdFailedToLoad(LoadAdError error) {
+                if (topAd == banner) setTopAdAllowed(false);
+            }
+        });
+        topAdSection.addView(banner);
+        banner.loadAd(new AdRequest.Builder().build());
     }
 
     public void setPageAdAllowed(boolean allowed) {
@@ -160,6 +200,12 @@ public class MainActivity extends BridgeActivity {
         androidx.core.view.WindowCompat.getInsetsController(getWindow(), root).setAppearanceLightStatusBars(true);
         androidx.core.view.WindowCompat.getInsetsController(getWindow(), root).setAppearanceLightNavigationBars(true);
         parent.addView(root, new ViewGroup.LayoutParams(-1, -1));
+        topAdSection = new LinearLayout(this);
+        topAdSection.setOrientation(LinearLayout.VERTICAL);
+        topAdSection.setGravity(Gravity.CENTER_HORIZONTAL);
+        topAdSection.setPadding(dp(16), dp(8), dp(16), dp(8));
+        topAdSection.setVisibility(View.GONE);
+        root.addView(topAdSection, new LinearLayout.LayoutParams(-1, -2));
         content = new FrameLayout(this);
         root.addView(content, new LinearLayout.LayoutParams(-1, 0, 1));
         content.addView(web, new FrameLayout.LayoutParams(-1, -1));
@@ -191,6 +237,7 @@ public class MainActivity extends BridgeActivity {
 
     private void openListing(String id) {
         setPageAdAllowed(false);
+        setTopAdAllowed(false);
         selected = "browse";
         browse.setVisibility(View.GONE);
         renderBar();
@@ -202,7 +249,7 @@ public class MainActivity extends BridgeActivity {
     }
 
     private void select(String tab) {
-        if (!selected.equals(tab)) setPageAdAllowed(false);
+        if (!selected.equals(tab)) { setPageAdAllowed(false); setTopAdAllowed(false); }
         selected = tab;
         boolean nativeBrowse = tab.equals("browse") || tab.equals("saved");
         browse.setVisibility(nativeBrowse ? View.VISIBLE : View.GONE);

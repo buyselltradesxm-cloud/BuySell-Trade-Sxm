@@ -56,8 +56,10 @@ public class SXMLayoutPlugin extends Plugin {
     @PluginMethod public void nativePageAd(PluginCall call) {
         boolean allowed = call.getBoolean("allowed", false);
         boolean compact = call.getBoolean("compact", false);
+        boolean top = call.getBoolean("top", false); // second banner above the page (Messages)
         getActivity().runOnUiThread(() -> {
             ((MainActivity)getActivity()).setPageAdAllowed(allowed, compact);
+            ((MainActivity)getActivity()).setTopAdAllowed(allowed && top);
             call.resolve();
         });
     }
