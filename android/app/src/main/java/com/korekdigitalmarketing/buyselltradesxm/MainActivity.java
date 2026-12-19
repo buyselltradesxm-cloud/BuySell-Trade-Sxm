@@ -195,6 +195,8 @@ public class MainActivity extends BridgeActivity {
             // Capacitor's SystemBars listener on the parent may already pad for the keyboard; add only what it left, or the gap doubles.
             int covered = ((View) v.getParent()).getPaddingBottom();
             v.setPadding(bars.left, bars.top, bars.right, Math.max(0, Math.max(bars.bottom, ime.bottom) - covered));
+            // The tab bar above the keyboard squeezed the chat to one line; give that room back while typing.
+            if (bar != null) bar.setVisibility(insets.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime()) ? View.GONE : View.VISIBLE);
             return insets;
         });
         androidx.core.view.WindowCompat.getInsetsController(getWindow(), root).setAppearanceLightStatusBars(true);
