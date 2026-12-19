@@ -138,7 +138,7 @@ window.AdsConfig = {
     sponsorPopup: {
       enabled: true,
       countdownSeconds: 5,
-      firstAfterMs: [60000, 180000],  // first popup at a random moment between 1 and 3 minutes
+      firstAfterMs: [10000, 10000],   // first popup after 10 s in the app (owner, 2026-12-19)
       gapMs: [480000, 900000],        // then a random 8 to 15 minutes before the next one
       maxPerSession: 2
     }

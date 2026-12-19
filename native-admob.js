@@ -453,7 +453,7 @@
       // Apps older than the popup build reject this call: nothing is shown.
       popupShell.sponsorPopup({ lang: lang, seconds: POPUP.countdownSeconds || 5 }).catch(function () {});
     }
-    setInterval(tryPopup, 15000);
+    setInterval(tryPopup, 2000); // checked often so the 10 s start is on time
 
     // A failed start (network blip, consent server error) used to leave the whole visit without
     // any ad. Retry like Tchala Plus: 5 s, 15 s, 30 s, then every 60 s (owner, 2026-12-18).
