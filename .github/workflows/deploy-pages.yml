@@ -35,6 +35,8 @@ jobs:
         run: |
           node scripts/seo-discovery-check.js
           node scripts/build-listing-pages.js
+          node scripts/build-popup-list.js --check
+          node scripts/build-popup-list.js
         env:
           NODE_PATH: /tmp/img/node_modules
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0

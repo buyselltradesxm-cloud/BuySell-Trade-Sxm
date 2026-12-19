@@ -53,6 +53,15 @@ public class SXMLayoutPlugin extends Plugin {
             call.resolve();
         });
     }
+    /** Popup sponsored ad (native-admob.js decides when). */
+    @PluginMethod public void sponsorPopup(PluginCall call) {
+        String lang = call.getString("lang", "en");
+        int seconds = Math.max(0, Math.min(15, call.getInt("seconds", 5)));
+        getActivity().runOnUiThread(() -> {
+            SXMSponsorPopup.show(getActivity(), lang, seconds);
+            call.resolve();
+        });
+    }
     @PluginMethod public void nativePageAd(PluginCall call) {
         boolean allowed = call.getBoolean("allowed", false);
         boolean compact = call.getBoolean("compact", false);

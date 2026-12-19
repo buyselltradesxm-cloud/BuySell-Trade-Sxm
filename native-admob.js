@@ -411,6 +411,7 @@
     // point. Returns true if the ad was shown, false if throttled.
     window.__BST_ADMOB_INTERSTITIAL__ = function () {
       if (!interstitialAdId || !isPrepared || proMember()) return false;
+      if (Date.now() - popupLastAt < 60000) return false; // a sponsor popup was just on screen
       accrueActiveTime();
       if (activeMs < FIRST_DELAY_MS) return false;
       if (activeMs - lastShownActiveMs < COOLDOWN_MS) return false;
@@ -424,6 +425,35 @@
       setTimeout(prepareInterstitial, 1500);
       return true;
     };
+
+    /* ---- Popup sponsored ads (ads/popups/, sponsor-popup.html) -----------
+       At a random moment of foreground use, the app shows the popup page in its own
+       full-screen window. Our own flyers: no Google consent needed, but never for Pro
+       members, never over an open page, never right after a Google full-screen ad. */
+    var POPUP = CFG.sponsorPopup || {};
+    var popupShown = 0, popupLastAt = 0;
+    function randomBetween(range, fallback) {
+      var r = Array.isArray(range) && range.length === 2 ? range : fallback;
+      return r[0] + Math.random() * Math.max(0, r[1] - r[0]);
+    }
+    var popupNextAt = randomBetween(POPUP.firstAfterMs, [60000, 180000]);
+    var popupShell = layout || iosShell;
+    function tryPopup() {
+      accrueActiveTime();
+      if (!POPUP.enabled || !popupShell || !proStatusKnown() || proMember()) return;
+      if (popupShown >= (POPUP.maxPerSession || 2) || activeMs < popupNextAt) return;
+      if (document.visibilityState === "hidden" || openShowing) return;
+      if (document.querySelector(".modal.open") || purchaseOpen()) return;
+      if (Date.now() - openLastShownAt < 60000) return;
+      if (shownThisSession > 0 && activeMs - lastShownActiveMs < 60000) return;
+      popupShown += 1;
+      popupLastAt = Date.now();
+      popupNextAt = activeMs + randomBetween(POPUP.gapMs, [480000, 900000]);
+      var lang = document.documentElement.lang === "fr" ? "fr" : "en";
+      // Apps older than the popup build reject this call: nothing is shown.
+      popupShell.sponsorPopup({ lang: lang, seconds: POPUP.countdownSeconds || 5 }).catch(function () {});
+    }
+    setInterval(tryPopup, 15000);
 
     // A failed start (network blip, consent server error) used to leave the whole visit without
     // any ad. Retry like Tchala Plus: 5 s, 15 s, 30 s, then every 60 s (owner, 2026-12-18).
