@@ -45,6 +45,18 @@ final class SXMSponsoredView extends WebView {
         });
     }
 
+    /** Google and its partners had no ad: put our own sponsor card (ads/popups/ on the website) where the
+     *  banner was, so the space is never empty. Parents are LinearLayouts (HeightBridge resizes the card). */
+    static void replaceEmptyBanner(View failed, boolean french) {
+        if (!(failed.getParent() instanceof LinearLayout)) return;
+        LinearLayout parent = (LinearLayout) failed.getParent();
+        int index = parent.indexOfChild(failed);
+        parent.removeView(failed);
+        SXMSponsoredView backup = new SXMSponsoredView(failed.getContext(), "backup");
+        parent.addView(backup, index, new LinearLayout.LayoutParams(-1, 1));
+        backup.loadCampaign(french);
+    }
+
     void loadCampaign(boolean french) {
         page = "https://buyselltradesxm.com/native-sponsored.html?placement=" + placement + "&lang=" + (french ? "fr" : "en");
         loadUrl(page);

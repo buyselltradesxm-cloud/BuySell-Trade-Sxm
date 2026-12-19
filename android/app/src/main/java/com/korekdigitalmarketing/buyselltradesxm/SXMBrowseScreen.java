@@ -735,7 +735,8 @@ final class SXMBrowseScreen extends ScrollView {
                 if (searchAd == banner) searchAdContainer.setVisibility(View.VISIBLE);
             }
             @Override public void onAdFailedToLoad(LoadAdError error) {
-                if (searchAd == banner) clearSearchAd();
+                // Google had no ad: our own sponsor card instead of an empty space (owner, 2026-12-19).
+                if (searchAd == banner) { SXMSponsoredView.replaceEmptyBanner(banner, french); searchAdContainer.setVisibility(View.VISIBLE); }
             }
         });
         banner.loadAd(new AdRequest.Builder().build());
@@ -777,7 +778,7 @@ final class SXMBrowseScreen extends ScrollView {
                 if (smallAds[slot] == banner) box.setVisibility(View.VISIBLE);
             }
             @Override public void onAdFailedToLoad(LoadAdError error) {
-                if (smallAds[slot] == banner) box.setVisibility(View.GONE);
+                if (smallAds[slot] == banner) { SXMSponsoredView.replaceEmptyBanner(banner, french); box.setVisibility(View.VISIBLE); }
             }
         });
         box.addView(banner, new LinearLayout.LayoutParams(-1, -2));
@@ -831,7 +832,7 @@ final class SXMBrowseScreen extends ScrollView {
                 if (bottomAd == banner) bottomAdContainer.setVisibility(View.VISIBLE);
             }
             @Override public void onAdFailedToLoad(LoadAdError error) {
-                if (bottomAd == banner) clearBottomAd();
+                if (bottomAd == banner) { SXMSponsoredView.replaceEmptyBanner(banner, french); bottomAdContainer.setVisibility(View.VISIBLE); }
             }
         });
         banner.loadAd(new AdRequest.Builder().build());
@@ -859,13 +860,10 @@ final class SXMBrowseScreen extends ScrollView {
             }
             @Override public void onAdFailedToLoad(LoadAdError error) {
                 if (inlineAd == view) {
-                    adContainer.setVisibility(View.GONE);
-                    adContainer.removeAllViews();
-                    view.destroy();
-                    inlineAd = null;
-                    adDisclosure = null;
-                    removeCallbacks(adRetry);
-                    postDelayed(adRetry, 60000);
+                    // Our own sponsor card stays in place of the empty banner (no retry needed).
+                    SXMSponsoredView.replaceEmptyBanner(view, french);
+                    view.setTag(Boolean.TRUE);
+                    adContainer.setVisibility(adsAllowed ? View.VISIBLE : View.GONE);
                 }
             }
         });
@@ -1841,7 +1839,7 @@ final class SXMBrowseScreen extends ScrollView {
         parent.addView(box, new LinearLayout.LayoutParams(-1, -2));
         banner.setAdListener(new AdListener() {
             @Override public void onAdLoaded() { box.setVisibility(View.VISIBLE); }
-            @Override public void onAdFailedToLoad(LoadAdError error) { box.setVisibility(View.GONE); }
+            @Override public void onAdFailedToLoad(LoadAdError error) { SXMSponsoredView.replaceEmptyBanner(banner, french); box.setVisibility(View.VISIBLE); }
         });
         banner.loadAd(new AdRequest.Builder().build());
         return banner;

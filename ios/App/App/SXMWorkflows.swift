@@ -169,11 +169,11 @@ struct SXMWorkflowView: View {
             Group {
                 if let id = model.session?.userId {
                     if tab == "post" {
-                        SXMPostView(model: model, owner: id, profile: profile).id(id).topAd(model.adsAllowed, french: model.french).bottomAd(model.adsAllowed)
+                        SXMPostView(model: model, owner: id, profile: profile).id(id).topAd(model.adsAllowed, french: model.french).bottomAd(model.adsAllowed, french: model.french)
                     } else if listingId != nil {
                         if let contact = contact { SXMThreadView(model: model, thread: contact) }
                         else { status }
-                    } else { SXMInboxView(model: model).topAd(model.adsAllowed, french: model.french).bottomAd(model.adsAllowed) }
+                    } else { SXMInboxView(model: model).topAd(model.adsAllowed, french: model.french).bottomAd(model.adsAllowed, french: model.french) }
                 } else { status }
             }
             .navigationTitle(tab == "post" ? model.text("Publier", "Post") : model.text("Messages", "Messages"))

@@ -6,6 +6,8 @@
      - the file name itself when it is a website (korekdigitalmarketing.com.png
        -> https://korekdigitalmarketing.com).
    A flyer with neither is skipped (an ad people cannot click is no use to the sponsor).
+   Optional lines 2 and 3 of the .txt: the sponsor's name and one short line, shown on the
+   small sponsor card the apps put where Google had no banner (line 1 may stay empty).
 
    At deploy the "sharp" image package is installed: each flyer is also saved as a
    light .webp copy (max 1080 px wide) and the list points to that copy.
@@ -21,7 +23,7 @@ const DOMAIN = /^([a-z0-9-]+\.)+[a-z]{2,}$/i;
 
 /** The ad's link, or "" when it has none. Only https links are kept. */
 function linkFor(baseName, sidecarText) {
-  const fromFile = String(sidecarText || "").trim().split(/\s+/)[0] || "";
+  const fromFile = String(sidecarText || "").split(/\r?\n/)[0].trim().split(/\s+/)[0] || "";
   if (fromFile) {
     try {
       const url = new URL(fromFile);
@@ -42,7 +44,9 @@ async function build() {
     if (!IMAGE.test(file)) continue;
     const base = file.replace(IMAGE, "");
     const sidecar = path.join(folder, base + ".txt");
-    const url = linkFor(base, fs.existsSync(sidecar) ? fs.readFileSync(sidecar, "utf8") : "");
+    const sidecarText = fs.existsSync(sidecar) ? fs.readFileSync(sidecar, "utf8") : "";
+    const url = linkFor(base, sidecarText);
+    const lines = sidecarText.split(/\r?\n/).map((line) => line.trim().slice(0, 80));
     if (!url) { console.warn("popup ads: no link for " + file + ", skipped"); continue; }
     let image = "/ads/popups/" + encodeURIComponent(file);
     if (sharp) {
@@ -51,7 +55,7 @@ async function build() {
         .webp({ quality: 82 }).toFile(path.join(builtDir, out));
       image = "/ads/popups/built/" + encodeURIComponent(out);
     }
-    ads.push({ id: base, image, url });
+    ads.push({ id: base, image, url, title: lines[1] || "", text: lines[2] || "" });
   }
   fs.writeFileSync(path.join(folder, "list.json"), JSON.stringify({ ads }, null, 1) + "\n");
   return ads;
@@ -64,6 +68,7 @@ function selfTest() {
   assert.strictEqual(linkFor("majesty", "https://wa.me/17215503417\n"), "https://wa.me/17215503417");
   assert.strictEqual(linkFor("majesty", "javascript:alert(1)"), "");
   assert.strictEqual(linkFor("majesty", "http://example.com"), "");
+  assert.strictEqual(linkFor("korekdigitalmarketing.com", "\nKorek Digital Marketing\nWebsites"), "https://korekdigitalmarketing.com/");
   console.log("build-popup-list self-test OK");
 }
 

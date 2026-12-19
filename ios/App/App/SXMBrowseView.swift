@@ -860,7 +860,7 @@ struct SXMBrowseView: View {
                 }.padding(.vertical, 20)
             }
             .background(paper.ignoresSafeArea())
-            .bottomAd(model.showingSaved && model.adsAllowed)
+            .bottomAd(model.showingSaved && model.adsAllowed, french: model.french)
             .refreshable { await model.refresh(); sponsoredRevision += 1 }
             .navigationBarHidden(true)
             .sheet(isPresented: $showFilters) { filters }
@@ -1337,8 +1337,11 @@ struct SXMInlineAdSection: View {
         let size = SXMAdSlot.size(width: width, maxHeight: maxHeight)
         let slot = size.size.height
         Group {
-            if failed || width < SXMAdReport.minimumWidth {
+            if width < SXMAdReport.minimumWidth {
                 Color.clear.frame(height: 1)
+            } else if failed {
+                // Google and its partners had no ad: our own sponsor card instead of an empty space (owner, 2026-12-19).
+                SXMBackupAd(french: french)
             } else {
                 VStack(spacing: 8) {
                     Text(french ? "PUBLICITÉ" : "ADVERTISEMENT")
@@ -1355,7 +1358,7 @@ struct SXMInlineAdSection: View {
             }
         }
         .onAppear { heightChanged?(slot + 48) }
-        .onChange(of: failed) { gone in if gone { heightChanged?(0) } }
+        .onChange(of: failed) { gone in if gone { heightChanged?(SXMBackupAd.height + 24) } }
         .accessibilityElement(children: .contain)
     }
 }
@@ -1363,6 +1366,7 @@ struct SXMInlineAdSection: View {
 /// Slim banner pinned to the bottom of the native Saved, Post and Messages screens.
 /// Full banner height from the start (Google's pattern); hidden while the keyboard is up; gone if no ad comes.
 struct SXMBottomAd: View {
+    let french: Bool
     @State private var loaded = false
     @State private var failed = false
     @State private var keyboardUp = false
@@ -1375,6 +1379,12 @@ struct SXMBottomAd: View {
                     .background(loaded ? Color.white : Color.clear)
                     .frame(height: keyboardUp ? 0 : size.size.height)
                     .clipped()
+            } else {
+                SXMBackupAd(french: french)
+                    .padding(.horizontal, 12)
+                    .background(Color(.systemBackground))
+                    .frame(height: keyboardUp ? 0 : SXMBackupAd.height)
+                    .clipped()
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in keyboardUp = true }
@@ -1382,10 +1392,22 @@ struct SXMBottomAd: View {
     }
 }
 
+/// Our own sponsor card (native-sponsored.html?placement=backup, flyers from ads/popups/) shown
+/// where Google had no ad. Fixed height so pages can reserve the space.
+struct SXMBackupAd: View {
+    static let height: CGFloat = 76
+    static let origin = URL(string: "https://buyselltradesxm.com")!
+    let french: Bool
+    var body: some View {
+        SXMSponsoredSection(origin: SXMBackupAd.origin, placement: "backup", french: french)
+            .frame(height: SXMBackupAd.height)
+    }
+}
+
 extension View {
     /// Adds the bottom banner when ads are allowed (UMP consent, not Pro).
-    func bottomAd(_ allowed: Bool) -> some View {
-        safeAreaInset(edge: .bottom, spacing: 0) { if allowed { SXMBottomAd() } }
+    func bottomAd(_ allowed: Bool, french: Bool) -> some View {
+        safeAreaInset(edge: .bottom, spacing: 0) { if allowed { SXMBottomAd(french: french) } }
     }
     /// Banner above Post and Messages (owner, 2026-12-18); collapses when Google sends no ad.
     func topAd(_ allowed: Bool, french: Bool) -> some View {
@@ -1752,7 +1774,7 @@ struct SXMListingDetail: View {
         .onDisappear { model.detailClosed() }
         // Pinned, so it shows while the buyer looks at the photos and reads the description,
         // not only after scrolling past the map. One Google ad on this screen.
-        .bottomAd(model.adsAllowed)
+        .bottomAd(model.adsAllowed, french: model.french)
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarHidden(false)
         .toolbar {

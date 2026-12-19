@@ -4,20 +4,30 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https:; media-src 'self'; connect-src https://szhaxlmronirhnntlwyb.supabase.co; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https:; media-src 'self'; connect-src 'self' https://szhaxlmronirhnntlwyb.supabase.co; base-uri 'none'; form-action 'none'">
   <title>Sponsored</title>
   <style>
     *, *::before, *::after { box-sizing: border-box; }
     body { margin: 0; font: 15px -apple-system, BlinkMacSystemFont, sans-serif; }
     #sponsored[data-ad-state="filled"] { margin: 0; padding: 0; }
     html[data-ad-visible="false"] .ad-flyers img+img { animation-play-state: paused; }
+    /* Backup sponsor card: 76 px tall, the height the apps reserve (SXMBackupAd.height). */
+    .backup-card { display: flex; align-items: center; gap: 12px; height: 76px; padding: 8px 10px; border-radius: 14px;
+      background: #fff; border: 1px solid #dae6e3; color: #10302f; text-decoration: none; overflow: hidden; }
+    .backup-card img { width: 58px; height: 58px; flex: none; border-radius: 10px; object-fit: cover; object-position: top; }
+    .backup-words { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+    .backup-words > * { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .backup-words small { font-size: 10px; font-weight: 700; letter-spacing: .6px; text-transform: uppercase; color: #1f7a74; }
+    .backup-words strong { font-size: 15px; }
+    .backup-words span { font-size: 13px; color: #4f6766; }
+    .backup-open { flex: none; padding: 8px 12px; border-radius: 999px; background: #0f6e6a; color: #fff; font-weight: 700; font-size: 13px; }
   </style>
-  <script defer src="/lib/supabase-2.74.0.min.js?v=8f4b3d2b18bd177c" integrity="sha384-b+VshJ+niaJb5lNc3Bqqo9KUTg3Hq/ZavF5+sP4EKFaHtYBTU+2K7JqGBPumqhlW"></script>
-  <script defer src="/supabase-config.js?v=8f4b3d2b18bd177c"></script>
-  <script defer src="/supabase-api.js?v=8f4b3d2b18bd177c"></script>
-  <script defer src="/ads-config.js?v=8f4b3d2b18bd177c"></script>
-  <script defer src="/native-sponsored.js?v=8f4b3d2b18bd177c"></script>
-  <script defer src="/ads.js?v=8f4b3d2b18bd177c"></script>
+  <script defer src="/lib/supabase-2.74.0.min.js?v=d46ed0aca43a6e09" integrity="sha384-b+VshJ+niaJb5lNc3Bqqo9KUTg3Hq/ZavF5+sP4EKFaHtYBTU+2K7JqGBPumqhlW"></script>
+  <script defer src="/supabase-config.js?v=d46ed0aca43a6e09"></script>
+  <script defer src="/supabase-api.js?v=d46ed0aca43a6e09"></script>
+  <script defer src="/ads-config.js?v=d46ed0aca43a6e09"></script>
+  <script defer src="/native-sponsored.js?v=d46ed0aca43a6e09"></script>
+  <script defer src="/ads.js?v=d46ed0aca43a6e09"></script>
 </head>
 <body>
   <aside id="sponsored"></aside>

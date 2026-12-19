@@ -123,7 +123,7 @@ public class MainActivity extends BridgeActivity {
                 if (topAd == banner) topAdSection.setVisibility(View.VISIBLE);
             }
             @Override public void onAdFailedToLoad(LoadAdError error) {
-                if (topAd == banner) setTopAdAllowed(false);
+                if (topAd == banner) { SXMSponsoredView.replaceEmptyBanner(banner, french); topAdSection.setVisibility(View.VISIBLE); }
             }
         });
         topAdSection.addView(banner);
@@ -168,7 +168,7 @@ public class MainActivity extends BridgeActivity {
                 if (pageAd == banner) pageAdSection.setVisibility(View.VISIBLE);
             }
             @Override public void onAdFailedToLoad(LoadAdError error) {
-                if (pageAd == banner) setPageAdAllowed(false);
+                if (pageAd == banner) { SXMSponsoredView.replaceEmptyBanner(banner, french); pageAdSection.setVisibility(View.VISIBLE); }
             }
         });
         pageAdSection.addView(banner);
