@@ -316,3 +316,74 @@ function openBusinessPage(sellerId, syncUrl = true){
   ppRenderResults();
   openModal("detailModal");
 }
+
+/* ---- Agency directories (?agencies=estate | rental) --------------------------------
+ * Every Pro business whose listings are mostly real estate (or car rentals), with its logo,
+ * how many listings it has, and a tap to its own page. Built from the public listings only. */
+const PP_DIRECTORY = {
+  estate:{title:["Agences immobilières", "Real estate agencies"],
+    intro:["Les agences de Saint-Martin / Sint Maarten et tous leurs biens : ventes, locations, saisonnier.", "St. Martin / Sint Maarten agencies and all their properties: sales, rentals and vacation rentals."],
+    empty:["Aucune agence pour le moment.", "No agency yet."]},
+  rental:{title:["Agences de location de voitures", "Car rental agencies"],
+    intro:["Les loueurs de l'île avec leur flotte et leurs prix par jour et par semaine.", "The island's car rental companies with their fleet and daily and weekly rates."],
+    empty:["Aucun loueur pour le moment.", "No car rental agency yet."]}
+};
+
+function ppAgencies(trade){
+  const sellers = new Map();
+  L.forEach(l => {
+    const id = idKey(l.sellerId || l.ownerId);
+    if(id && !sellers.has(id)) sellers.set(id, l.sellerId || l.ownerId);
+  });
+  const found = [];
+  sellers.forEach(sellerId => {
+    const list = businessListings(sellerId);
+    if(!list.length || !list.some(l => l.pro) || ppTrade(list, true) !== trade) return;
+    list.sort((a, b) => (Date.parse(b.createdAt || "") || 0) - (Date.parse(a.createdAt || "") || 0));
+    const logo = (list.find(l => l.sellerLogo) || {}).sellerLogo || "";
+    found.push({sellerId, name:list[0].businessName || sellerName(list[0]) || "", logo, count:list.length, cover:mediaFor(list[0])});
+  });
+  return found.sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+}
+
+function openAgencyDirectory(trade, syncUrl = true){
+  const copy = PP_DIRECTORY[trade];
+  if(!copy) return;
+  const agencies = ppAgencies(trade);
+  const words = PP_COPY[trade].items[state.lang === "fr" ? 0 : 1];
+  const cards = agencies.map(a => `<article class="pp-agency" data-click="openBusinessPage" data-click-args='${dataArgs([a.sellerId])}' tabindex="0" role="link">
+      ${a.logo ? `<img class="pp-logo" src="${esc(a.logo)}" alt="">` : `<span class="pp-logo pp-initial" aria-hidden="true">${esc(a.name.trim().charAt(0).toUpperCase() || "?")}</span>`}
+      <span class="pp-agency-words"><b>${esc(a.name)}</b><small>${a.count} ${esc(a.count === 1 ? words[0] : words[1])}</small></span>
+      ${a.cover?.img ? `<img class="pp-agency-cover" src="${esc(a.cover.img)}" alt="" loading="lazy">` : ""}
+      <span class="pp-agency-go" aria-hidden="true">›</span>
+    </article>`).join("");
+  if(syncUrl){
+    ensureOverlayHistoryEntry();
+    const url = new URL(location.origin + location.pathname);
+    url.searchParams.set("agencies", trade);
+    history.replaceState({bstOverlay:true}, "", url.href);
+  }
+  closeModal("profileModal");
+  document.getElementById("detailTitle").textContent = ppPair(copy.title);
+  document.getElementById("detailBody").innerHTML = `<section class="pp-page pp-${trade}">
+    <div class="pp-hero"><span class="showroom-kicker">Buy Sell Trade SXM</span><h2>${esc(ppPair(copy.title))}</h2><p>${esc(ppPair(copy.intro))}</p></div>
+    <div class="pp-agencies">${cards || `<div class="showroom-empty"><b>${esc(ppPair(copy.empty))}</b></div>`}</div>
+    <div class="pp-agency-join"><b>${ppT("Vous êtes une agence ?", "Are you an agency?")}</b>
+      <span>${ppT("Avec un compte Pro, votre agence a sa propre page ici, avec votre logo et toutes vos annonces.", "With a Pro account your agency gets its own page here, with your logo and all your listings.")}</span>
+      <button type="button" class="pp-btn pp-main" data-click="openPricingInfo">${ppT("Voir les offres Pro", "See Pro plans")}</button></div>
+  </section>`;
+  openModal("detailModal");
+}
+
+// Button at the top of Property and Car rentals (same look as the dealer showroom entry).
+function agencyEntryHTML(cat){
+  const trade = cat === "immo" ? "estate" : cat === "locvoit" ? "rental" : "";
+  if(!trade || state.subcat) return "";
+  const n = ppAgencies(trade).length;
+  const title = ppPair(PP_DIRECTORY[trade].title);
+  return `<button type="button" class="showroom-entry" data-click="openAgencyDirectory" data-click-args='${dataArgs([trade])}'>
+    <span class="showroom-entry-kicker">${esc(title)}</span>
+    <strong>${trade === "estate" ? ppT("Toutes les agences de l'île et leurs biens", "Every agency on the island and its properties") : ppT("Tous les loueurs de l'île et leur flotte", "Every rental company on the island and its fleet")}</strong>
+    <span class="showroom-entry-cta">${n ? ppT(`Voir les ${n} agence${n === 1 ? "" : "s"}`, `See ${n} agenc${n === 1 ? "y" : "ies"}`) : ppT("Découvrir", "Discover")} &rsaquo;</span>
+  </button>`;
+}

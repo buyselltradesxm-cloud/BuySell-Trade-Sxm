@@ -509,6 +509,8 @@ final class SXMBrowseModel: ObservableObject {
     var post: () -> Void = {}
     /// Owner tools for your own listing: the website listing page (edit, sold, delete) and the Messages tab.
     var manage: (SXMListing) -> Void = { _ in }
+    /// Opens the website's directory of agencies: "estate" or "rental" (pro-page.js, ?agencies=).
+    var agencies: (String) -> Void = { _ in }
     var messages: () -> Void = {}
     var alerts: () -> Void = {}
     var languageChanged: (Bool) -> Void = { _ in }
@@ -814,6 +816,9 @@ struct SXMBrowseView: View {
                     }
                     if category == "voit" && !dealerShowroom && !model.showingSaved {
                         SXMShowroomEntry(count: dealerCount, french: fr) { dealerShowroom = true; showroomSeller = nil }
+                    }
+                    if (category == "immo" || category == "locvoit") && !model.showingSaved {
+                        SXMAgencyEntry(estate: category == "immo", french: fr) { model.agencies(category == "immo" ? "estate" : "rental") }
                     }
                     if showroomMode == nil {
                         Text(model.showingSaved ? (fr ? "Vos favoris" : "Your saved finds") : (fr ? "Annonces récentes" : "Fresh finds"))
@@ -2416,6 +2421,40 @@ struct SXMShowroomEntry: View {
         if count == 0 { return french ? "Découvrir le showroom" : "Visit the showroom" }
         if french { return "Voir les \(count) voitures" }
         return "See \(count) car" + (count == 1 ? "" : "s")
+    }
+}
+
+/// Button to the website's directory of real estate or car rental agencies (same look as the showroom entry).
+struct SXMAgencyEntry: View {
+    let estate: Bool
+    let french: Bool
+    let open: () -> Void
+    var body: some View {
+        Button(action: open) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(kicker)
+                    .font(.system(size: 12, weight: .heavy)).tracking(1).foregroundColor(showroomGold)
+                Text(title)
+                    .font(.headline).foregroundColor(.white).multilineTextAlignment(.leading)
+                Text(french ? "Voir les agences ›" : "See the agencies ›")
+                    .font(.subheadline.weight(.heavy)).foregroundColor(ink)
+                    .padding(.horizontal, 14).padding(.vertical, 7)
+                    .background(Capsule().fill(showroomGold))
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(18)
+            .background(RoundedRectangle(cornerRadius: 18).fill(LinearGradient(colors: [ink, sea], startPoint: .topLeading, endPoint: .bottomTrailing)))
+        }
+        .buttonStyle(.plain)
+        .padding(.horizontal, 20)
+    }
+    private var kicker: String {
+        if estate { return french ? "AGENCES IMMOBILIÈRES" : "REAL ESTATE AGENCIES" }
+        return french ? "AGENCES DE LOCATION" : "CAR RENTAL AGENCIES"
+    }
+    private var title: String {
+        if estate { return french ? "Toutes les agences de l'île et leurs biens" : "Every agency on the island and its properties" }
+        return french ? "Tous les loueurs de l'île et leur flotte" : "Every rental company on the island and its fleet"
     }
 }
 

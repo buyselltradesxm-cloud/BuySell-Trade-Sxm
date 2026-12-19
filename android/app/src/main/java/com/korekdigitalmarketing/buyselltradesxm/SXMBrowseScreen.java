@@ -1039,6 +1039,10 @@ final class SXMBrowseScreen extends ScrollView {
             LinearLayout.LayoutParams entryParams = new LinearLayout.LayoutParams(-1, -2); entryParams.bottomMargin = dp(14);
             grid.addView(showroomEntry(), entryParams);
         }
+        if (category.equals("immo") && !savedOnly) {
+            LinearLayout.LayoutParams entryParams = new LinearLayout.LayoutParams(-1, -2); entryParams.bottomMargin = dp(14);
+            grid.addView(agencyEntry("estate"), entryParams);
+        }
         if (shown.isEmpty()) {
             TextView empty = label(french ? "Aucune annonce ici pour le moment. Essayez un autre quartier ou une autre catégorie." :
                 "Nothing here yet. Try another area or category.", 15, false);
@@ -1254,9 +1258,34 @@ final class SXMBrowseScreen extends ScrollView {
         return box;
     }
 
+    /** Button to the website's directory of agencies (?agencies=estate | rental), same look as the showroom entry. */
+    private View agencyEntry(String trade) {
+        boolean estate = trade.equals("estate");
+        LinearLayout box = new LinearLayout(getContext()); box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(18), dp(16), dp(18), dp(16)); box.setBackground(showroomGradient(18));
+        TextView kicker = label(estate ? (french ? "AGENCES IMMOBILIÈRES" : "REAL ESTATE AGENCIES")
+            : (french ? "AGENCES DE LOCATION" : "CAR RENTAL AGENCIES"), 12, true);
+        kicker.setTextColor(GOLD);
+        TextView title = label(estate ? (french ? "Toutes les agences de l'île et leurs biens" : "Every agency on the island and its properties")
+            : (french ? "Tous les loueurs de l'île et leur flotte" : "Every rental company on the island and its fleet"), 17, true);
+        title.setTextColor(Color.WHITE); title.setPadding(0, dp(4), 0, dp(10));
+        String go = french ? "Voir les agences" : "See the agencies";
+        TextView action = pill(go + " ›", GOLD, INK, 14); action.setPadding(dp(14), dp(7), dp(14), dp(7));
+        action.setBackground(shape(GOLD, 20));
+        box.addView(kicker); box.addView(title);
+        box.addView(action, new LinearLayout.LayoutParams(-2, -2));
+        box.setOnClickListener(v -> open.accept("?agencies=" + trade));
+        box.setContentDescription(kicker.getText() + ". " + title.getText());
+        return box;
+    }
+
     /** The showroom: banner, row of dealers / agencies, big car cards. */
     private void renderShowroom(String mode, List<JSONObject> shown) {
         boolean rental = mode.equals("rental");
+        if (rental) {
+            LinearLayout.LayoutParams entryParams = new LinearLayout.LayoutParams(-1, -2); entryParams.bottomMargin = dp(14);
+            grid.addView(agencyEntry("rental"), entryParams);
+        }
         List<JSONObject> ordered = new ArrayList<>();
         if (rental) {
             for (JSONObject l : shown) if (l.optBoolean("is_pro")) ordered.add(l);

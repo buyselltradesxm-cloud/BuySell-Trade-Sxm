@@ -3027,8 +3027,9 @@ function render(){
   const showroom = typeof showroomActive === "function" && showroomActive();
   const showroomEntry = typeof showroomEntryHTML === "function" && state.cat === "voit" && !state.subcat ? showroomEntryHTML() : "";
   grid.className = "grid" + (showroom ? " showroom" : state.view==="list" ? " list" : "");
-  grid.innerHTML = showroom ? showroomHTML(gridList) : gridList.length
-    ? showroomEntry + gridCardsHTML(0, Math.min(gridShown, gridList.length)) + gridMoreHTML()
+  const agencyEntry = typeof agencyEntryHTML === "function" ? agencyEntryHTML(state.cat) : "";
+  grid.innerHTML = showroom ? agencyEntry + showroomHTML(gridList) : gridList.length
+    ? agencyEntry + showroomEntry + gridCardsHTML(0, Math.min(gridShown, gridList.length)) + gridMoreHTML()
     : `<div class="no-results"><b>${t().noneT}</b>${t().noneB}</div>${L.length ? "" : categoryGuideHTML()}`;
   window.SearchAlerts?.renderCta?.(gridList.length);
 
@@ -7875,6 +7876,8 @@ function openListingFromUrl(dataLoaded = false){
   if(!id){
     const businessId = new URLSearchParams(location.search).get("business");
     if(businessId && dataLoaded) setTimeout(()=>openBusinessPage(businessId,false),120);
+    const agencies = new URLSearchParams(location.search).get("agencies");
+    if(agencies && dataLoaded && typeof openAgencyDirectory === "function") setTimeout(()=>openAgencyDirectory(agencies,false),120);
     return;
   }
   const exists = L.some(l=>idKey(l.id)===idKey(id));

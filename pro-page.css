@@ -45,3 +45,16 @@
 .pp-card.is-reserved .showroom-photo img{filter:saturate(.6)}
 .pp-page .showroom-empty .pp-btn{align-self:flex-start;margin-top:8px;border-color:#0B6E7F;color:#0B6E7F}
 .pp-btn:focus-visible,.pp-chips button:focus-visible,.pp-search:focus-visible,.pp-select select:focus-visible,.pp-hours summary:focus-visible{outline:3px solid #F2B705;outline-offset:2px}
+/* Agency directories (?agencies=estate | rental) */
+.pp-agencies{display:grid;gap:10px;margin-top:16px}
+.pp-agency{display:flex;align-items:center;gap:12px;padding:12px;border:1px solid #DAE6E3;border-radius:18px;background:#fff;cursor:pointer}
+.pp-agency:focus-visible{outline:3px solid #0F6E6A;outline-offset:2px}
+.pp-agency .pp-logo{width:52px;height:52px;border-radius:14px;border:1px solid #E4ECEA}
+.pp-agency .pp-initial{display:flex;align-items:center;justify-content:center;font-weight:800;font-size:22px;color:#0F6E6A}
+.pp-agency-words{flex:1;min-width:0;display:flex;flex-direction:column}
+.pp-agency-words b{font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pp-agency-words small{color:#4F6766;font-size:13px}
+.pp-agency-cover{width:72px;height:52px;border-radius:12px;object-fit:cover}
+.pp-agency-go{font-size:26px;color:#0F6E6A}
+.pp-agency-join{display:flex;flex-direction:column;gap:6px;margin-top:18px;padding:16px;border-radius:18px;background:#F4F9F7}
+.pp-agency-join .pp-btn{align-self:flex-start;margin-top:6px;border-color:#F2B705;background:#F2B705;color:#132A2E}

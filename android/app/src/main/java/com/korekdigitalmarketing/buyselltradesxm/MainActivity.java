@@ -244,7 +244,9 @@ public class MainActivity extends BridgeActivity {
         browse.setVisibility(View.GONE);
         renderBar();
         syncWebBanner(false);
-        web.loadUrl("https://buyselltradesxm.com/?listing=" + android.net.Uri.encode(id));
+        // "?agencies=estate" / "?agencies=rental" opens that website page; anything else is a listing id.
+        boolean page = id.equals("?agencies=estate") || id.equals("?agencies=rental");
+        web.loadUrl("https://buyselltradesxm.com/" + (page ? id : "?listing=" + android.net.Uri.encode(id)));
         web.postDelayed(this::hideWebNavigation, 900);
         web.postDelayed(this::hideWebNavigation, 2500);
         web.postDelayed(this::hideWebNavigation, 5500);

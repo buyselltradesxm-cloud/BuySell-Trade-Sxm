@@ -50,6 +50,7 @@ final class SXMRootViewController: UIViewController, UITabBarDelegate {
         }
         model.post = { [weak self] in self?.open(.post) }
         model.manage = { [weak self] listing in self?.showInWeb(listing: listing.id) }
+        model.agencies = { [weak self] trade in self?.showAgencies(trade) }
         model.messages = { [weak self] in self?.open(.messages) }
         model.alerts = { [weak self] in self?.open(.alerts) }
         model.languageChanged = { [weak self] useFrench in self?.setBrowseLanguage(useFrench) }
@@ -383,6 +384,16 @@ final class SXMRootViewController: UIViewController, UITabBarDelegate {
             parts?.queryItems = [URLQueryItem(name: "listing", value: id)]
             if let url = parts?.url { webView.load(URLRequest(url: url)) }
         }
+    }
+
+    /// The website's directory of real estate ("estate") or car rental ("rental") agencies.
+    func showAgencies(_ trade: String) {
+        guard trade == "estate" || trade == "rental" else { return }
+        showNativeBrowse(false)
+        guard let webView = web.webView, let bridge = web.bridge else { return }
+        var parts = URLComponents(url: bridge.config.serverURL, resolvingAgainstBaseURL: false)
+        parts?.queryItems = [URLQueryItem(name: "agencies", value: trade)]
+        if let url = parts?.url { webView.load(URLRequest(url: url)) }
     }
 
     @discardableResult func openListingURL(_ url: URL) -> Bool {
