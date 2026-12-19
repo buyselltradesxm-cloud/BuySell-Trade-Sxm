@@ -62,3 +62,7 @@ android/app/google-services.json
 
 # Local pentest tool clone (not part of this project)
 ARTEX/
+
+# Popup ads: made at every deploy by scripts/build-popup-list.js
+ads/popups/list.json
+ads/popups/built/

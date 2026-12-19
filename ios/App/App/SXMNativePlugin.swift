@@ -60,8 +60,21 @@ public class SXMNativePlugin: CAPPlugin, CAPBridgedPlugin, ASWebAuthenticationPr
         CAPPluginMethod(name: "pending", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "restore", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "finish", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "manageSubscriptions", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "manageSubscriptions", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "sponsorPopup", returnType: CAPPluginReturnPromise)
     ]
+
+    /// Popup sponsored ad (native-admob.js decides when). Skipped while Post, Messages or any sheet is open.
+    @objc func sponsorPopup(_ call: CAPPluginCall) {
+        let lang = call.getString("lang") == "fr" ? "fr" : "en"
+        let seconds = max(0, min(15, call.getInt("seconds") ?? 5))
+        DispatchQueue.main.async { [weak self] in
+            if let root = self?.bridge?.viewController?.view.window?.rootViewController {
+                SXMSponsorPopup.show(from: root, lang: lang, seconds: seconds)
+            }
+            call.resolve()
+        }
+    }
     private var authSession: ASWebAuthenticationSession?
 
     // Capacitor keeps any URL that merely STARTS WITH the server URL in the app,
@@ -444,5 +457,90 @@ public class SXMNativePlugin: CAPPlugin, CAPBridgedPlugin, ASWebAuthenticationPr
             do { try await AppStore.showManageSubscriptions(in: scene); call.resolve() }
             catch { call.reject("Unable to open subscriptions", "STORE_UNAVAILABLE") }
         }
+    }
+}
+
+/// Full-screen sponsored popup (ads/popups/ on the website). The page picks the flyer, counts the
+/// close button down and posts "shown" / "close"; the window opens only once the picture is ready.
+/// Simple statements only: long mixed expressions time out in the Swift compiler.
+@MainActor final class SXMSponsorPopup: NSObject, WKScriptMessageHandler, WKNavigationDelegate, WKUIDelegate {
+    private static var current: SXMSponsorPopup?
+    private let webView: WKWebView
+    private let controller = UIViewController()
+    private weak var host: UIViewController?
+    private let page: URL
+
+    static func show(from host: UIViewController, lang: String, seconds: Int) {
+        if current != nil { return }
+        if host.presentedViewController != nil { return }
+        guard let page = URL(string: "https://buyselltradesxm.com/sponsor-popup.html?lang=" + lang) else { return }
+        let popup = SXMSponsorPopup(host: host, page: page)
+        current = popup
+        popup.webView.load(URLRequest(url: page))
+        DispatchQueue.main.asyncAfter(deadline: .now() + 10) {
+            if current === popup && popup.controller.presentingViewController == nil { popup.finish() }
+        }
+    }
+
+    private init(host: UIViewController, page: URL) {
+        self.host = host
+        self.page = page
+        let configuration = WKWebViewConfiguration()
+        webView = WKWebView(frame: .zero, configuration: configuration)
+        super.init()
+        configuration.userContentController.add(self, name: "sxmPopup")
+        let dark = UIColor(red: 11 / 255, green: 20 / 255, blue: 22 / 255, alpha: 1)
+        webView.isOpaque = false
+        webView.backgroundColor = dark
+        webView.scrollView.isScrollEnabled = false
+        webView.navigationDelegate = self
+        webView.uiDelegate = self
+        controller.view.backgroundColor = dark
+        controller.modalPresentationStyle = .overFullScreen
+        controller.isModalInPresentation = true
+    }
+
+    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+        let text = message.body as? String ?? ""
+        if text == "shown" { open() }
+        if text == "close" { finish() }
+    }
+
+    private func open() {
+        guard let host = host, controller.presentingViewController == nil else { return }
+        if host.presentedViewController != nil { finish(); return }
+        webView.frame = controller.view.bounds
+        webView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        controller.view.addSubview(webView)
+        host.present(controller, animated: true)
+    }
+
+    private func finish() {
+        if SXMSponsorPopup.current !== self { return }
+        SXMSponsorPopup.current = nil
+        webView.configuration.userContentController.removeScriptMessageHandler(forName: "sxmPopup")
+        webView.stopLoading()
+        if controller.presentingViewController != nil { controller.dismiss(animated: true) }
+    }
+
+    private func openOutside(_ url: URL?) {
+        guard let url = url, url.scheme == "https" else { return }
+        UIApplication.shared.open(url)
+    }
+
+    func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
+                 decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+        if action.request.url == page {
+            decisionHandler(.allow)
+            return
+        }
+        if action.navigationType == .linkActivated { openOutside(action.request.url) }
+        decisionHandler(.cancel)
+    }
+
+    func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
+                 for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
+        if action.navigationType == .linkActivated { openOutside(action.request.url) }
+        return nil
     }
 }

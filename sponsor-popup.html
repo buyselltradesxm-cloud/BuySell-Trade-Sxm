@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Sponsored</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; background: #0b1416; color: #fff;
+      font: 15px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { display: flex; flex-direction: column;
+      padding: max(12px, env(safe-area-inset-top)) 14px max(14px, env(safe-area-inset-bottom)); }
+    header { display: flex; align-items: center; justify-content: space-between; min-height: 48px; }
+    .tag { font-size: 11px; font-weight: 700; letter-spacing: 1.4px; text-transform: uppercase;
+      padding: 5px 10px; border: 1px solid rgba(255,255,255,.35); border-radius: 999px; color: rgba(255,255,255,.85); }
+    #close { min-width: 48px; height: 48px; padding: 0 14px; border-radius: 999px; border: 0;
+      background: rgba(255,255,255,.14); color: #fff; font: 700 17px inherit; }
+    #close:disabled { opacity: 1; color: rgba(255,255,255,.9); }
+    #close:not(:disabled) { background: #fff; color: #0b1416; }
+    #flyer { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; margin: 10px 0 14px; }
+    #flyer img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 14px; box-shadow: 0 10px 40px rgba(0,0,0,.5); }
+    #visit { display: block; width: 100%; max-width: 520px; margin: 0 auto; padding: 16px; border-radius: 14px;
+      background: #2fd8c4; color: #0b1416; font-weight: 800; font-size: 17px; text-align: center; text-decoration: none; }
+    #visit small { display: block; font-weight: 600; font-size: 13px; opacity: .75; margin-top: 2px; }
+  </style>
+  <script defer src="/ads-config.js?v=b72bcf5c7f3ae1f0"></script>
+  <script defer src="/sponsor-popup.js?v=b72bcf5c7f3ae1f0"></script>
+</head>
+<body>
+  <header>
+    <span class="tag" id="tag">Sponsored</span>
+    <button id="close" type="button" disabled aria-label="Close in 5 seconds">5</button>
+  </header>
+  <a id="flyer" target="_blank" rel="noopener"><img id="image" alt=""></a>
+  <a id="visit" target="_blank" rel="noopener"></a>
+</body>
+</html>
