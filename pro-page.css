@@ -1,0 +1,47 @@
+/* Agency pages (?business=<seller id>), see pro-page.js. Cards reuse the showroom styles (dealer-showroom.css). */
+.pp-hero{padding:24px 22px;border-radius:22px;color:#fff;
+  background:radial-gradient(circle at 92% 8%,rgba(242,183,5,.28),transparent 42%),linear-gradient(135deg,#132A2E 0%,#0B4A55 70%,#0B6E7F 100%)}
+.pp-estate .pp-hero{background:radial-gradient(circle at 92% 8%,rgba(242,183,5,.26),transparent 42%),linear-gradient(135deg,#1F2A24 0%,#2E4A3B 65%,#3F6B52 100%)}
+.pp-id{display:flex;align-items:center;gap:14px}
+.pp-logo{flex:0 0 auto;width:64px;height:64px;border-radius:16px;object-fit:contain;background:#fff}
+.pp-initial{display:grid;place-items:center;background:#F2B705;color:#132A2E;font-size:28px;font-weight:800}
+.pp-hero h2{margin:4px 0 0;font-size:clamp(22px,5vw,32px);line-height:1.15;color:#fff;overflow-wrap:anywhere}
+.pp-hero>p{margin:14px 0 0;max-width:600px;color:rgba(255,255,255,.86);font-size:15px;line-height:1.45}
+.pp-pro{color:#fff}
+.pp-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:2px}
+.pp-btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 16px;border-radius:14px;
+  border:1px solid rgba(255,255,255,.5);background:transparent;color:inherit;font:inherit;font-weight:800;font-size:15px;text-decoration:none;cursor:pointer}
+.pp-hero .pp-wa{border-color:#25D366;background:#25D366;color:#0B2B17}
+.pp-hero .pp-main{border-color:#F2B705;background:#F2B705;color:#132A2E}
+.pp-hero .seller-trust-line{margin-top:10px;color:#fff}
+.pp-hero .seller-trust-line small{color:rgba(255,255,255,.75)}
+.pp-hours{margin-top:14px;font-size:14px}
+.pp-hours summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:700}
+.pp-hours table{border-collapse:collapse;margin-top:4px}
+.pp-hours th,.pp-hours td{padding:3px 14px 3px 0;text-align:left;font-weight:500}
+.pp-hours .is-today{font-weight:800;color:#F2B705}
+.pp-hours .is-today th{font-weight:800}
+.pp-own-tip{margin:14px 0 0;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.12);font-size:14px;line-height:1.4}
+
+.pp-tools{display:flex;flex-direction:column;gap:10px;margin:14px 0 0;padding:12px 0}
+.pp-search{width:100%;min-height:46px;box-sizing:border-box;padding:0 14px;border:1px solid var(--line,rgba(19,42,46,.2));border-radius:14px;font:inherit;font-size:16px;background:#fff;color:#132A2E}
+.pp-chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none}
+.pp-chips:empty{display:none}
+.pp-chips button{flex:0 0 auto;min-height:40px;padding:0 14px;border:1px solid var(--line,rgba(19,42,46,.18));border-radius:999px;background:#fff;color:#132A2E;font:inherit;font-weight:700;font-size:14px;cursor:pointer}
+.pp-chips button[aria-pressed=true]{border-color:#0B6E7F;background:#0B6E7F;color:#fff}
+.pp-chips small{opacity:.7;font-weight:600}
+.pp-selects{display:flex;flex-wrap:wrap;gap:8px}
+.pp-select{display:flex;flex-direction:column;gap:3px;flex:1 1 160px;font-size:12px;font-weight:700;color:#5C6B6A}
+.pp-select select{min-height:42px;padding:0 10px;border:1px solid var(--line,rgba(19,42,46,.2));border-radius:12px;background:#fff;color:#132A2E;font:inherit;font-size:15px}
+.pp-count{margin:4px 0 0;font-size:14px;font-weight:700;color:#5C6B6A}
+.pp-page .showroom-list{margin-top:8px}
+
+.pp-badges{position:absolute;left:10px;top:10px;display:flex;flex-wrap:wrap;gap:6px}
+.pp-badges span{padding:5px 10px;border-radius:999px;font-size:12px;font-weight:800;background:#fff;color:#132A2E}
+.pp-badges .is-new{background:#F2B705}
+.pp-badges .is-reserved{background:#B3261E;color:#fff}
+.pp-badges .is-deal{background:#132A2E;color:#fff}
+.pp-pics{position:absolute;right:10px;bottom:10px;padding:4px 9px;border-radius:999px;background:rgba(19,42,46,.75);color:#fff;font-size:12px;font-weight:700}
+.pp-card.is-reserved .showroom-photo img{filter:saturate(.6)}
+.pp-page .showroom-empty .pp-btn{align-self:flex-start;margin-top:8px;border-color:#0B6E7F;color:#0B6E7F}
+.pp-btn:focus-visible,.pp-chips button:focus-visible,.pp-search:focus-visible,.pp-select select:focus-visible,.pp-hours summary:focus-visible{outline:3px solid #F2B705;outline-offset:2px}

@@ -2277,34 +2277,6 @@ function businessListings(sellerId){
   return L.filter(l=>idKey(l.sellerId || l.ownerId) === idKey(sellerId) &&
     !listingIsSold(l) && (!l.status || ["active","reserved"].includes(l.status)));
 }
-function openBusinessPage(sellerId, syncUrl = true){
-  const fr = state.lang === "fr";
-  const listings = businessListings(sellerId);
-  const own = idKey(state.user?.id) === idKey(sellerId) && state.user?.accountType === "business";
-  if(!listings.length && !own){ showToast(fr ? "Aucune annonce publique pour ce vendeur." : "No public listings for this seller."); return; }
-  const isBusiness = own || listings.some(l=>l.pro);
-  const name = listings.length ? sellerName(listings[0]) : state.user.businessName || state.user.name;
-  const groups = [...new Set(listings.map(l=>l.cat))];
-  const url = new URL(location.origin + location.pathname);
-  url.searchParams.set("business",sellerId);
-  if(syncUrl){ ensureOverlayHistoryEntry(); history.replaceState({bstOverlay:true},"",url); }
-  closeModal("profileModal");
-  document.getElementById("detailTitle").textContent = name;
-  document.getElementById("detailBody").innerHTML = `<section class="business-showcase">
-    <header class="business-hero"><span class="pro-eyebrow">${isBusiness ? (fr ? "ENTREPRISE LOCALE · SAINT-MARTIN / SINT MAARTEN" : "LOCAL BUSINESS · SAINT-MARTIN / SINT MAARTEN") : (fr ? "VENDEUR · SAINT-MARTIN / SINT MAARTEN" : "SELLER · SAINT-MARTIN / SINT MAARTEN")}</span>
-      <h2>${esc(name)}</h2><p>${isBusiness ? (fr ? "Découvrez nos offres et contactez-nous pour en savoir plus." : "Explore our offers and get in touch to learn more.") : (fr ? "Toutes les annonces en ligne de ce vendeur." : "All of this seller’s listings online.")}</p>
-      <div class="business-tags">${groups.map(cat=>`<span>${esc((CATS.find(c=>c.id===cat)||{fr:cat,en:cat})[state.lang])}</span>`).join("")}</div>
-      <label for="businessShare">${isBusiness ? (fr ? "Partager cette entreprise" : "Share this business") : (fr ? "Partager ce vendeur" : "Share this seller")}</label><input id="businessShare" readonly value="${esc(url.href)}">
-    </header>
-    <div class="business-catalogue">${listings.map(l=>{const media=mediaFor(l);return `<article class="business-offer">
-      <img src="${esc(safeUrl(media.img))}" alt="${esc(titleFor(l))}" loading="lazy">
-      <div><h3>${esc(titleFor(l))}</h3><p>${listingLocationHTML(l.area)}</p>
-      ${postFieldProfile(l.cat,l.sub||"").price ? `<div class="price">${listingPriceHTML(l)}${l.cat==="locvoit" ? `<small> / ${fr ? "jour" : "day"}</small>` : ""}</div>` : ""}
-      ${vehicleDetailsHTML(l)}
-      <button type="button" class="primary-btn" data-click="openListing" data-click-args='${dataArgs([l.id])}'>${fr ? "Voir l’offre et contacter" : "View offer & contact"}</button></div></article>`;}).join("") || `<p>${fr ? "Votre vitrine sera visible dès votre première offre publiée. Choisissez une activité dans votre espace Pro pour commencer." : "Your showcase goes live with your first published offer. Choose an activity in your Pro workspace to get started."}</p>`}</div>
-    </section>`;
-  openModal("detailModal");
-}
 
 function businessContactHTML(user){
   if(user.accountType !== "business") return "";
@@ -6069,6 +6041,22 @@ async function setOwnListingSold(id, sold, e){
   }
 }
 
+// "Reserved": a buyer is on it (deposit, test drive, visit); the listing stays online with a badge.
+async function setOwnListingReserved(id, reserved, e){
+  if(e) e.stopPropagation();
+  const l = L.find(x=>idKey(x.id)===idKey(id));
+  if(!l || !isOwnListing(l)) return;
+  const patch = {reserved:!!reserved, sold:false, status:reserved ? "reserved" : "active"};
+  const saved = await saveOwnListingChange(l, patch);
+  if(!saved) return false;
+  syncOwnListingPatch(id, {...patch, ...saved});
+  persistState();
+  render();
+  if(document.querySelector("#detailModal.open")) openListing(l.id, false);
+  showToast(reserved ? (state.lang==="fr" ? "Marqué comme réservé." : "Marked as reserved.") : (state.lang==="fr" ? "De nouveau disponible." : "Available again."));
+  return true;
+}
+
 async function deleteOwnListing(id, e){
   if(e) e.stopPropagation();
   const l = L.find(x=>idKey(x.id)===idKey(id));
@@ -6122,12 +6110,13 @@ function ownerActionBarHTML(l){
     ${sold
       ? `<button type="button" class="owner-btn" data-click="setOwnListingSold" data-click-args='${dataArgs([p, false, "__EVENT__"])}'>${state.lang==="fr" ? "Remettre en vente" : "Relist"}</button>`
       : `<button type="button" class="owner-btn sold" data-click="setOwnListingSold" data-click-args='${dataArgs([p, true, "__EVENT__"])}'>${state.lang==="fr" ? "Marquer comme vendu" : "Mark as sold"}</button>`}
+    ${sold ? "" : `<button type="button" class="owner-btn" data-click="setOwnListingReserved" data-click-args='${dataArgs([p, !l.reserved, "__EVENT__"])}'>${l.reserved ? (state.lang==="fr" ? "Remettre disponible" : "Mark available") : (state.lang==="fr" ? "Marquer réservé" : "Mark reserved")}</button>`}
     <button type="button" class="owner-btn" data-click="openEditListing" data-click-args='${dataArgs([p, "__EVENT__"])}'>${state.lang==="fr" ? "Modifier" : "Edit"}</button>
     <button type="button" class="owner-btn danger" data-click="deleteOwnListing" data-click-args='${dataArgs([p, "__EVENT__"])}'>${state.lang==="fr" ? "Supprimer" : "Delete"}</button>
   </div>`;
 }
 
-Object.assign(window, { confirmListingAvailable, setOwnListingSold, deleteOwnListing });
+Object.assign(window, { confirmListingAvailable, setOwnListingSold, setOwnListingReserved, deleteOwnListing });
 
 function selectAccountPlan(plan, btn){
   const type = plan === "personal-free" ? "personal" : "business";

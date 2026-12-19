@@ -68,7 +68,7 @@
   // status, then every owner action in one place (actions from ownerActionBarHTML).
   function listingOwnerPanelHTML(l){
     const sold=listingIsSold(l);
-    const status=sold?tr('Vendue','Sold'):tr('En ligne','Online');
+    const status=sold?tr('Vendue','Sold'):l.reserved?tr('Réservée','Reserved'):tr('En ligne','Online');
     return `<section class="ld-owner" aria-labelledby="ldOwnerTitle">
       <div class="ld-owner-head">
         <h3 class="ld-heading" id="ldOwnerTitle">${tr('Gérer votre annonce','Manage your listing')}</h3>

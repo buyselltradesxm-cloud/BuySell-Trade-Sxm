@@ -42,6 +42,7 @@ const STUDIO_LANGS = [["fr","Français","French"],["en","Anglais","English"],["n
 const STUDIO_FUEL = [["gas","Essence","Gasoline"],["diesel","Diesel","Diesel"],["hybrid","Hybride","Hybrid"],["electric","Électrique","Electric"]];
 const STUDIO_TRANS = [["automatic","Automatique","Automatic"],["manual","Manuelle","Manual"]];
 const STUDIO_AC = ["ac","Climatisation","Air conditioning"];
+const STUDIO_ROAD = ["car","van","truck"]; // vehicle kinds with car-style specs
 
 const STUDIO_TEMPLATES = [
   {id:"location", icon:"car", cat:"locvoit", multi:true, vehicle:true,
@@ -52,6 +53,9 @@ const STUDIO_TEMPLATES = [
       SF.chips("handover",["Remise du véhicule","Vehicle hand-over"],[["airport-sxm","Aéroport Juliana","Juliana Airport"],["airport-gce","Aéroport Grand Case","Grand Case Airport"],["port","Port","Port"],["hotel","À l'hôtel","At your hotel"]]),
       SF.text("deposit",["Caution","Deposit"],{half:true, ph:["Ex. 500 $","E.g. $500"]}),
       SF.text("minAge",["Âge minimum","Minimum age"],{half:true, ph:["Ex. 21 ans","E.g. 21"]}),
+      SF.chips("included",["Inclus dans le prix","Included in the price"],[["insurance","Assurance de base","Basic insurance"],["unlimited","Kilométrage illimité","Unlimited mileage"],["assistance","Assistance 24/7","24/7 roadside assistance"],["second-driver","2e conducteur gratuit","Free second driver"],["free-cancel","Annulation gratuite","Free cancellation"]]),
+      SF.choice("fuelPolicy",["Carburant","Fuel policy"],[["same","Rendu au même niveau","Return at same level"],["full","Plein à plein","Full to full"]]),
+      SF.hours("hours",["Horaires de l'agence","Opening hours"]),
       SF.cur(), SF.phone(["WhatsApp de réservation","Booking WhatsApp"])],
     item:[SF.choice("rentalType",["Type de véhicule","Vehicle type"],SUBCATS.locvoit.groups[0].items.map(s=>[s.id,s.fr,s.en])),
       SF.title(["Marque et modèle","Make and model"],["Ex. Toyota Yaris","E.g. Toyota Yaris"]),
@@ -61,6 +65,7 @@ const STUDIO_TEMPLATES = [
       SF.chips("equipment",["Équipements","Equipment"],[STUDIO_AC,["4x4","4x4","4x4"],["convertible","Cabriolet","Convertible"],["child-seat","Siège enfant","Child seat"],["carplay","CarPlay / Android Auto","CarPlay / Android Auto"]]),
       SF.money("price",["Prix / jour","Price / day"],{half:true, req:true}),
       SF.money("week",["Tarif par semaine (7 jours)","Weekly rate (7 days)"],{half:true}),
+      SF.money("month",["Tarif par mois","Monthly rate"],{half:true}), SF.num("doors",["Portes","Doors"],{half:true}),
       SF.text("km",["Kilométrage inclus","Included mileage"],{ph:["Ex. Illimité","E.g. Unlimited"]}), SF.desc()]},
 
   {id:"vehicles", icon:"tag", cat:"voit", multi:true, vehicle:true,
@@ -68,7 +73,8 @@ const STUDIO_TEMPLATES = [
     one:["véhicule","vehicle"], many:["véhicules","vehicles"], add:["Ajouter un véhicule","Add a vehicle"],
     shared:[SF.area(),
       SF.text("warranty",["Garantie","Warranty"],{ph:["Ex. 6 mois","E.g. 6 months"]}),
-      SF.chips("perks",["Services du garage","Dealer services"],[["inspection","Contrôle technique OK","Inspection passed"],["financing","Financement possible","Financing available"],["trade-in","Reprise possible","Trade-in accepted"],["delivery","Livraison possible","Delivery available"]]),
+      SF.chips("perks",["Services du garage","Dealer services"],[["inspection","Contrôle technique OK","Inspection passed"],["financing","Financement possible","Financing available"],["trade-in","Reprise possible","Trade-in accepted"],["delivery","Livraison possible","Delivery available"],["test-drive","Essai sur rendez-vous","Test drive by appointment"],["registration","Carte grise / immatriculation faite","Registration handled"]]),
+      SF.hours("hours",["Horaires du garage","Opening hours"]),
       SF.cur(), SF.phone()],
     item:[SF.choice("kind",["Type","Type"],[["car","Voiture","Car",{cat:"voit",sub:"car-sale"}],["van","Fourgon / fourgonnette","Van",{cat:"voit",sub:"van-sale"}],["truck","Camion","Truck",{cat:"voit",sub:"truck-sale"}],["moto","Moto","Motorbike",{cat:"scoot",sub:"motorbike-sale"}],["scooter","Scooter","Scooter",{cat:"scoot",sub:"scooter-sale"}],["boat","Bateau","Boat",{cat:"bat",sub:"boat-sale"}],["jetski","Jet-ski","Jet ski",{cat:"bat",sub:"jet-ski-sale"}]],{req:true}),
       SF.choice("showroom",["Où publier","Where to publish"],[["yes","Showroom concessionnaires","Dealer showroom",{sub:"dealer-inventory"}],["no","Annonce classique","Regular listing"]],{req:true,when:(v)=>["car","van","truck"].includes(v.kind)}),
@@ -77,6 +83,14 @@ const STUDIO_TEMPLATES = [
       SF.choice("transmission",["Boîte de vitesses","Transmission"],STUDIO_TRANS),
       SF.choice("fuel",["Carburant","Fuel"],STUDIO_FUEL),
       SF.text("color",["Couleur","Colour"],{half:true}), SF.num("owners",["Propriétaires","Previous owners"],{half:true}),
+      SF.choice("condition",["État","Condition"],[["new","Neuf","New"],["used","Occasion","Used"]],{when:(v)=>!["boat","jetski"].includes(v.kind)}),
+      SF.choice("origin",["Origine","Origin"],[["island","Véhicule de l'île","Island car"],["us","Import USA","US import"],["japan","Import Japon","Japan import"],["europe","Import Europe","Europe import"]],{when:(v)=>STUDIO_ROAD.includes(v.kind)}),
+      SF.choice("body",["Carrosserie","Body type"],[["suv","SUV / 4x4","SUV"],["sedan","Berline","Sedan"],["hatchback","Citadine / compacte","Hatchback"],["pickup","Pick-up","Pickup"],["minivan","Monospace","Minivan"],["coupe","Coupé","Coupe"],["convertible","Cabriolet","Convertible"],["wagon","Break","Wagon"]],{when:(v)=>v.kind === "car"}),
+      SF.choice("drive",["Motricité","Drive"],[["2wd","2 roues motrices","2WD"],["4wd","4x4 / intégrale","4x4 / AWD"]],{when:(v)=>STUDIO_ROAD.includes(v.kind)}),
+      SF.text("engine",["Moteur","Engine"],{half:true, ph:["Ex. 2.0 L","E.g. 2.0 L"], when:(v)=>v.kind !== "jetski"}),
+      SF.num("seats",["Places","Seats"],{half:true, when:(v)=>STUDIO_ROAD.includes(v.kind)}),
+      SF.chips("features",["Équipements","Features"],[STUDIO_AC,["camera","Caméra de recul","Backup camera"],["sensors","Radars de recul","Parking sensors"],["carplay","CarPlay / Android Auto","CarPlay / Android Auto"],["bluetooth","Bluetooth","Bluetooth"],["navigation","GPS","Navigation"],["leather","Sièges cuir","Leather seats"],["sunroof","Toit ouvrant","Sunroof"],["cruise","Régulateur de vitesse","Cruise control"],["keyless","Démarrage sans clé","Keyless start"],["alloys","Jantes alliage","Alloy wheels"],["third-row","3e rang de sièges","Third-row seats"]],{when:(v)=>STUDIO_ROAD.includes(v.kind)}),
+      SF.text("ref",["Référence stock (facultatif)","Stock number (optional)"],{half:true}),
       SF.num("length",["Longueur (pieds)","Length (feet)"],{half:true, when:(v)=>["boat","jetski"].includes(v.kind)}),
       SF.num("engineHours",["Heures moteur","Engine hours"],{half:true, when:(v)=>["boat","jetski"].includes(v.kind)}),
       SF.money("price",["Prix","Price"],{req:true}), SF.desc()]},
@@ -92,14 +106,24 @@ const STUDIO_TEMPLATES = [
       if(v.deal === "seasonal") return ({villa:"short-term-villa", house:"short-term-house", studio:"short-term-studio", apartment:"short-term-apartment"})[p] || "vacation-rental";
       return (p === "apartment" || p === "studio") ? "rent-apartment" : (p === "house" || p === "villa") ? "rent-house" : "rent";
     },
-    shared:[SF.cur(), SF.phone()],
+    shared:[SF.text("fees",["Honoraires d'agence","Agency fees"],{half:true, ph:["Ex. Inclus / 5 %","E.g. Included / 5%"]}),
+      SF.text("licence",["N° carte professionnelle (facultatif)","Licence number (optional)"],{half:true}),
+      SF.chips("services",["Services de l'agence","Agency services"],[["visits","Visites sur rendez-vous","Viewings by appointment"],["video","Visite vidéo possible","Video viewings"],["management","Gestion locative","Property management"],["valuation","Estimation gratuite","Free valuation"],["notary","Accompagnement notaire","Notary support"]]),
+      SF.hours("hours",["Horaires de l'agence","Opening hours"]),
+      SF.cur(), SF.phone()],
     item:[SF.choice("deal",["Transaction","Transaction"],[["sale","Vente","Sale"],["rent","Location à l'année","Long-term rental"],["seasonal","Saisonnier","Vacation rental"]],{req:true}),
       SF.choice("ptype",["Type de bien","Property type"],[["apartment","Appartement","Apartment"],["villa","Villa","Villa"],["house","Maison","House"],["studio","Studio","Studio"],["land","Terrain","Land"],["commercial","Local commercial","Commercial"]]),
       SF.title(["Titre","Title"],["Ex. T2 vue mer à Simpson Bay","E.g. 1-bed sea-view flat in Simpson Bay"]),
       SF.area(["Quartier","Neighbourhood"]),
       SF.num("bedrooms",["Chambres","Bedrooms"],{half:true}), SF.num("bathrooms",["Salles de bain","Bathrooms"],{half:true}),
       SF.num("surface",["Surface (m²)","Floor area (m²)"],{half:true}), SF.text("floor",["Étage","Floor"],{half:true}),
-      SF.chips("features",["Atouts","Features"],[["seaview","Vue mer","Sea view"],["pool","Piscine","Pool"],["furnished","Meublé","Furnished"],["parking","Parking","Parking"],STUDIO_AC,["secure","Résidence sécurisée","Gated residence"],["beach","Accès plage","Beach access"]]),
+      SF.num("land",["Terrain (m²)","Land (m²)"],{half:true, when:(v)=>["villa","house","land","commercial"].includes(v.ptype)}),
+      SF.num("parking",["Places de parking","Parking spaces"],{half:true, when:(v)=>v.ptype !== "land"}),
+      SF.num("built",["Année de construction","Year built"],{half:true, when:(v)=>v.ptype !== "land"}),
+      SF.num("guests",["Voyageurs max.","Max. guests"],{half:true, when:(v)=>v.deal === "seasonal"}),
+      SF.chips("features",["Atouts","Features"],[["seaview","Vue mer","Sea view"],["pool","Piscine","Pool"],["furnished","Meublé","Furnished"],["parking","Parking","Parking"],STUDIO_AC,["secure","Résidence sécurisée","Gated residence"],["beach","Accès plage","Beach access"],
+        ["garden","Jardin","Garden"],["terrace","Terrasse / balcon","Terrace / balcony"],["cistern","Citerne","Water cistern"],["generator","Groupe électrogène","Generator"],["shutters","Volets anticycloniques","Hurricane shutters"],["solar","Panneaux solaires","Solar panels"],["elevator","Ascenseur","Elevator"],["pets","Animaux acceptés","Pets allowed"],["wifi","Wi-Fi","Wi-Fi"]]),
+      SF.text("ref",["Référence (facultatif)","Reference (optional)"],{half:true}),
       SF.money("price",["Prix ou loyer","Price or rent"],{half:true}), SF.text("charges",["Charges","Service charges"],{half:true}),
       SF.text("available",["Disponible","Available from"],{ph:["Ex. Immédiatement","E.g. Now"]}),
       SF.url("tour",["Lien visite virtuelle (facultatif)","Virtual tour link (optional)"]), SF.desc()]},
