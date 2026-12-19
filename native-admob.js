@@ -428,8 +428,8 @@
 
     /* ---- Popup sponsored ads (ads/popups/, sponsor-popup.html) -----------
        At a random moment of foreground use, the app shows the popup page in its own
-       full-screen window. Our own flyers: no Google consent needed, but never for Pro
-       members, never over an open page, never right after a Google full-screen ad. */
+       full-screen window. Our own flyers: no Google consent needed, and every plan sees them,
+       Pro included (owner, 2026-12-19); never over an open page, never right after a Google full-screen ad. */
     var POPUP = CFG.sponsorPopup || {};
     var popupShown = 0, popupLastAt = 0;
     function randomBetween(range, fallback) {
@@ -440,7 +440,7 @@
     var popupShell = layout || iosShell;
     function tryPopup() {
       accrueActiveTime();
-      if (!POPUP.enabled || !popupShell || !proStatusKnown() || proMember()) return;
+      if (!POPUP.enabled || !popupShell) return;
       if (popupShown >= (POPUP.maxPerSession || 2) || activeMs < popupNextAt) return;
       if (document.visibilityState === "hidden" || openShowing) return;
       if (document.querySelector(".modal.open") || purchaseOpen()) return;
