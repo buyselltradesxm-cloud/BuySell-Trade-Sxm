@@ -37,12 +37,8 @@
       tellApp("shown");
       var left = seconds;
       (function tick() {
-        if (left <= 0) {
-          close.disabled = false;
-          close.textContent = "✕";
-          close.setAttribute("aria-label", fr ? "Fermer" : "Close");
-          return;
-        }
+        // The popup goes away by itself when the countdown ends (owner, 2026-12-19).
+        if (left <= 0) return tellApp("close");
         close.textContent = String(left);
         close.setAttribute("aria-label", (fr ? "Fermer dans " : "Close in ") + left + (fr ? " secondes" : " seconds"));
         left -= 1;
