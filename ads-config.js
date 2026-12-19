@@ -133,7 +133,7 @@ window.AdsConfig = {
     /* Popup sponsored ads (apps only): full-screen flyer from ads/popups/, picked at random,
      * close button counts down from countdownSeconds, "Visit website" opens the sponsor's link.
      * Times count foreground use only. Never for Pro members (they pay for no full-screen ads),
-     * never over Post, Messages, a listing or a payment, never within a minute of a Google
+     * never over Post, Messages, a listing or a payment, never within 30 s after a Google
      * full-screen ad. enabled: false turns them off everywhere without an app update. */
     sponsorPopup: {
       enabled: true,

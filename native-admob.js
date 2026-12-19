@@ -264,7 +264,7 @@
     // Back in the app but the ad is still loading: wait this long for it, unless the user taps first.
     var OPEN_RESUME_WAIT_MS = openOpts.resumeWaitMs == null ? 3000 : openOpts.resumeWaitMs;
     var openReady = false, openLoading = false, openShowing = false;
-    var openShownCount = 0, openLastShownAt = 0, openLoadedAt = 0;
+    var openShownCount = 0, openLastShownAt = 0, openLoadedAt = 0, openClosedAt = 0;
     var resumeWaitUntil = 0;
     // Counted from when the page started loading, so the user always gets the
     // full delay with the app in front of them, however fast consent resolves.
@@ -320,7 +320,7 @@
       openLastShownAt = Date.now();
       AdMob.showAppOpen()
         .catch(function () {})
-        .then(function () { openShowing = false; setTimeout(loadAppOpen, 1000); });
+        .then(function () { openShowing = false; openClosedAt = Date.now(); setTimeout(loadAppOpen, 1000); });
     }
     document.addEventListener("visibilitychange", function () {
       if (document.visibilityState === "hidden") { hiddenAt = Date.now(); return; }
@@ -444,8 +444,8 @@
       if (popupShown >= (POPUP.maxPerSession || 2) || activeMs < popupNextAt) return;
       if (document.visibilityState === "hidden" || openShowing) return;
       if (document.querySelector(".modal.open") || purchaseOpen()) return;
-      if (Date.now() - openLastShownAt < 60000) return;
-      if (shownThisSession > 0 && activeMs - lastShownActiveMs < 60000) return;
+      if (Date.now() - openClosedAt < 30000) return; // 30 s after the Google launch ad is closed (owner, 2026-12-19)
+      if (shownThisSession > 0 && activeMs - lastShownActiveMs < 30000) return;
       popupShown += 1;
       popupLastAt = Date.now();
       popupNextAt = activeMs + randomBetween(POPUP.gapMs, [480000, 900000]);
