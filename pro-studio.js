@@ -12,7 +12,7 @@
 const STUDIO_DRAFT_KEY = "proStudioDraft";
 const STUDIO_MAX_ITEMS = 20;
 const STUDIO_MAX_LINES = 40;
-const STUDIO_MAX_PHOTOS = 8;
+const STUDIO_MAX_PHOTOS = 20; // Studio Pro is for Pro plans only, which get 20 photos per listing
 // Keys stored on the listing itself rather than in details.f.
 const STUDIO_LISTING_KEYS = new Set(["title", "price", "desc", "area", "phone", "cur"]);
 const STUDIO_VEHICLE_KEYS = new Set(["year", "km", "color", "fuel", "transmission"]);

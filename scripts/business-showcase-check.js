@@ -79,6 +79,13 @@ const car=(id,t,year,km,usd,extra={})=>({id,t,te:t,cat:'voit',sub:'dealer-invent
   assert.match(await page.evaluate(()=>ownerActionBarHTML(L.find(l=>l.id==='h1'))),/Marquer réservé/);
   assert.match(await page.evaluate(()=>ownerActionBarHTML(L.find(l=>l.id==='h2'))),/Remettre disponible/);
 
+  // Photos: 20 with an active Pro plan (post form, Studio, gallery), 8 otherwise
+  const photoLimits=await page.evaluate(()=>{const pro=postPhotoLimit(),many=Array.from({length:25},(_,i)=>`https://example.com/p${i}.jpg`);
+    const gallery=listingGallery({...L.find(l=>l.id==='h1'),photos:many,pics:25}).length;
+    const saved=state.user;state.user={...saved,subscriptionStatus:'inactive'};const personal=postPhotoLimit();state.user=saved;
+    return {pro,personal,studio:STUDIO_MAX_PHOTOS,gallery};});
+  assert.deepEqual(photoLimits,{pro:20,personal:8,studio:20,gallery:20});
+
   // Studio Pro opens from the profile, new form fields exist, and closes without Pro
   await page.evaluate(()=>{closeModal('detailModal');renderProfile();openModal('profileModal');});await page.getByRole('button',{name:'Ouvrir le Studio Pro',exact:true}).click();
   assert.equal(await page.locator('#proStudioModal').isVisible(),true);assert.equal(await page.locator('#profileModal').isVisible(),false);
