@@ -75,12 +75,12 @@ async function launch({ loadMs, tapAtMs, consentMs = 0, opts = {}, steps = [], r
   // Every return shows the ad (owner, 2026-12-20, both stores), but not a return from our own ad.
   const every = { cooldownMs: 0, resumeAfterMs: 100, coldWindowMs: 1, maxPerSession: 1000, ownAdGapMs: 300 };
   assert.equal(await launch({ loadMs: 20, opts: every,
-    steps: [[50, 'hide'], [200, 'show'], [700, 'hide'], [1500, 'show'], [2000, 'hide'], [2200, 'show']], runMs: 2500 }), 3, 'every return: ad each time');
+    steps: [[50, 'hide'], [200, 'show'], [700, 'hide'], [1500, 'show'], [2000, 'hide'], [2200, 'show']], runMs: 3500 }), 3, 'every return: ad each time');
   assert.equal(await launch({ loadMs: 20, opts: every,
-    steps: [[50, 'hide'], [200, 'show'], [250, 'hide'], [1500, 'show']], runMs: 1800 }), 1, 'page hid for our own ad: no second ad on its return');
+    steps: [[50, 'hide'], [200, 'show'], [250, 'hide'], [1500, 'show']], runMs: 2500 }), 1, 'page hid for our own ad: no second ad on its return');
   for (const platform of ['android', 'ios']) {
     assert.equal(await launch({ loadMs: 20, opts: Object.assign({ platform }, every),
-      steps: [[50, 'hide'], [200, 'show'], [700, 'hide'], [1500, 'show']], runMs: 1800 }), 2, platform + ': every return');
+      steps: [[50, 'hide'], [200, 'show'], [700, 'hide'], [1500, 'show']], runMs: 2500 }), 2, platform + ': every return');
   }
   // Pro timing gap: the account check finishes after the ad is ready.
   assert.equal(await launch({ loadMs: 20, proAt: 400, pro: true }), 0, 'late account check says Pro: not shown');
@@ -95,7 +95,7 @@ async function launch({ loadMs, tapAtMs, consentMs = 0, opts = {}, steps = [], r
   assert.deepEqual(await launch({ loadMs: 20, opts: { ids: true } }), { ids: ['ob'], shown: 1 }, 'Android backup unit has an ad: main never asked');
   assert.deepEqual(await launch({ loadMs: 20, opts: { ids: true, backupFails: true } }), { ids: ['ob', 'o'], shown: 1 }, 'Android backup empty: main asked and shown');
   // Android only: an ad that arrives after the launch window is reported, never shown.
-  const late = await launch({ loadMs: 800, runMs: 1000, opts: { reports: true } });
+  const late = await launch({ loadMs: 1200, runMs: 2000, opts: { reports: true } });
   assert.equal(late.shown, 0, 'late ad not shown');
   assert.ok(late.reports.some(m => m.includes('android app open ready too late')), 'late ad reported');
   console.log('app-open-check: 24 checks passed');
