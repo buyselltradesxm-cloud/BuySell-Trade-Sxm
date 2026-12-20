@@ -2711,9 +2711,9 @@ function passesFilters(l){
   // static demo data when Supabase is unavailable or still loading.
   if(!demoListingsAllowed() && !l.sellerId) return false;
   if(!l.sellerId && !isOwnListing(l) && samplesRetired()) return false;
-  // Les annonces vendues/expirees sortent du fil principal, sauf pour leur propre vendeur
-  // (qui doit pouvoir les retrouver pour les remettre en vente).
-  if(listingIsSold(l) && !isOwnListing(l)) return false;
+  // Sold listings leave the feed for everyone, the seller too (owner, 2026-12-21): the seller relists from
+  // the profile's "My listings". Expired ones still show to their seller so they can renew them.
+  if(listingIsSold(l)) return false;
   if(listingIsExpired(l) && !isOwnListing(l)) return false;
   if(l.sellerId && isBlockedUser(l.sellerId)) return false;
   if(state.cat!=="all" && l.cat!==state.cat) return false;
@@ -4939,6 +4939,22 @@ function subscriptionDashboardHTML(user, own){
     </section>`;
 }
 
+// Profile "My listings": the listing page's owner actions, one tap each, without opening the listing.
+function miniManageHTML(l){
+  if(!isOwnListing(l)) return "";
+  const p = idKey(l.id), fr = state.lang==="fr";
+  const btn = (fn, args, label, cls = "") =>
+    `<button type="button" class="mini-btn ${cls}" data-click="${fn}" data-click-args='${dataArgs([p, ...args, "__EVENT__"])}'>${label}</button>`;
+  if(listingIsSold(l)) return btn("setOwnListingSold", [false], fr ? "Remettre en vente" : "Relist")
+    + btn("deleteOwnListing", [], fr ? "Supprimer" : "Delete", "danger");
+  return btn("setOwnListingSold", [true], fr ? "Vendu" : "Sold", "sold")
+    + btn("setOwnListingReserved", [!l.reserved], l.reserved ? (fr ? "Disponible" : "Available") : (fr ? "Réservé" : "Reserved"))
+    + btn("closeProfileModalThenEditListing", [], fr ? "Modifier" : "Edit")
+    + btn("deleteOwnListing", [], fr ? "Supprimer" : "Delete", "danger");
+}
+function closeProfileModalThenEditListing(id, e){ closeModal("profileModal"); openEditListing(id, e); }
+function refreshOpenProfile(){ if(document.querySelector("#profileModal.open")) renderProfile(); }
+
 function miniListingHTML(l){
   const idParam = idKey(l.id);
   const profile = postFieldProfile(l.cat, l.sub || "");
@@ -4954,6 +4970,7 @@ function miniListingHTML(l){
         <small>${status}</small>
         ${l.sold || hasActiveProSubscription(state.user) ? "" : `<button type="button" class="secondary-btn" data-click="openBoostCheckout" data-click-args='${dataArgs([idParam, "__EVENT__"])}'>${t().boostCta}</button>`}
       </div>
+      <div class="mini-manage">${miniManageHTML(l)}</div>
     </div>`;
 }
 
@@ -6031,6 +6048,7 @@ async function setOwnListingSold(id, sold, e){
   syncOwnListingPatch(id, {...patch, ...saved});
   persistState();
   render();
+  refreshOpenProfile();
   if(document.querySelector("#detailModal.open")) openListing(l.id, false);
   if(sold){
     const limit = listingLimitFor(state.user);
@@ -6054,6 +6072,7 @@ async function setOwnListingReserved(id, reserved, e){
   syncOwnListingPatch(id, {...patch, ...saved});
   persistState();
   render();
+  refreshOpenProfile();
   if(document.querySelector("#detailModal.open")) openListing(l.id, false);
   showToast(reserved ? (state.lang==="fr" ? "Marqué comme réservé." : "Marked as reserved.") : (state.lang==="fr" ? "De nouveau disponible." : "Available again."));
   return true;
@@ -6076,6 +6095,7 @@ async function deleteOwnListing(id, e){
   persistState();
   closeModal("detailModal");
   render();
+  refreshOpenProfile();
   showToast(state.lang==="fr" ? "Annonce supprimée." : "Listing deleted.");
   return true;
 }
