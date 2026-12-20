@@ -11,7 +11,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 
 async function launch({ loadMs, tapAtMs, consentMs = 0, opts = {}, steps = [], runMs = 900, proAt = null, pro = false, consentFails = 0 }) {
   let shown = 0, loads = 0, consentCalls = 0;
-  const ids = [];
+  const ids = [], reports = [];
   const listeners = {};
   const doc = {
     readyState: 'complete', visibilityState: 'visible', hidden: false,
@@ -22,19 +22,20 @@ async function launch({ loadMs, tapAtMs, consentMs = 0, opts = {}, steps = [], r
   const AdMob = {
     addListener() {}, initialize: async () => {}, requestConsentInfo: () => wait(consentMs).then(() => { if (++consentCalls <= consentFails) throw new Error('Request consent info failed'); return { canRequestAds: true }; }),
     showBanner: async () => {}, hideBanner: async () => {}, resumeBanner: async () => {}, removeBanner: async () => {},
-    prepareInterstitial: async () => {}, showAppOpen: async () => { shown += 1; },
+    prepareInterstitial: async () => {}, trackingAuthorizationStatus: async () => ({ status: 'authorized' }), showAppOpen: async () => { shown += 1; },
     loadAppOpen: ({ adId }) => {
       loads += 1; ids.push(adId);
-      if (opts.mainFails && adId === 'o') return Promise.reject(new Error('No fill.'));
+      if ((opts.mainFails && adId === 'o') || (opts.backupFails && adId === 'ob')) return Promise.reject(new Error('No fill.'));
       return wait(loads === 1 ? loadMs : (opts.reloadMs || loadMs));
     },
   };
   const win = {
-    Capacitor: { isNativePlatform: () => true, getPlatform: () => 'android', isPluginAvailable: () => false, Plugins: {} },
+    Capacitor: { isNativePlatform: () => true, getPlatform: () => opts.platform || 'android', isPluginAvailable: () => false, Plugins: {} },
     BSTAdMob: AdMob,
-    AdsConfig: { admob: { testing: true, banner: { android: 'b' }, appOpen: { android: 'o' }, appOpenBackup: { android: 'ob' },
+    AdsConfig: { admob: { testing: true, banner: { android: 'b' }, appOpen: { android: 'o', ios: 'o' }, appOpenBackup: { android: 'ob', ios: 'ob' },
       appOpenOptions: Object.assign({ minLoadMs: 150, coldWindowMs: 600, resumeAfterMs: 30000, cooldownMs: 60000, maxPerSession: 6 }, opts) } },
     performance: { timeOrigin: Date.now() },
+    __BST_REPORT__: m => reports.push(m),
     __BST_AD_FREE__: proAt == null ? false : undefined,
     addEventListener(type, fn) { (listeners['w:' + type] = listeners['w:' + type] || []).push(fn); },
   };
@@ -49,7 +50,7 @@ async function launch({ loadMs, tapAtMs, consentMs = 0, opts = {}, steps = [], r
   if (proAt != null) setTimeout(() => { win.__BST_AD_FREE__ = pro; fire('w:bst:ad-free'); }, proAt);
   for (const [at, what] of steps) setTimeout(() => what === 'tap' ? fire('pointerdown') : visible(what === 'show'), at);
   await wait(runMs);
-  return opts.ids ? { ids, shown } : opts.countLoads ? loads : shown;
+  return opts.reports ? { reports, shown } : opts.ids ? { ids, shown } : opts.countLoads ? loads : shown;
 }
 
 (async () => {
@@ -77,8 +78,15 @@ async function launch({ loadMs, tapAtMs, consentMs = 0, opts = {}, steps = [], r
   assert.equal(await launch({ loadMs: 20, proAt: 800, pro: false }), 0, 'account check after the window: not shown');
   // Start-up retry: a failed privacy check no longer leaves the whole visit without ads.
   assert.equal(await launch({ loadMs: 20, consentFails: 1, opts: { countLoads: true }, runMs: 5400 }), 1, 'failed start: ads requested again after 5 s');
-  // Google first: the backup unit (with Liftoff + Pangle) is asked only after the main one has no ad.
-  assert.deepEqual(await launch({ loadMs: 20, opts: { ids: true } }), { ids: ['o'], shown: 1 }, 'main unit has an ad: backup never asked');
-  assert.deepEqual(await launch({ loadMs: 20, opts: { ids: true, mainFails: true } }), { ids: ['o', 'ob'], shown: 1 }, 'main unit empty: backup asked and shown');
-  console.log('app-open-check: 16 checks passed');
+  // iOS: Google first, the backup unit (with Liftoff + Pangle) only after the main one has no ad.
+  assert.deepEqual(await launch({ loadMs: 20, opts: { ids: true, platform: 'ios' } }), { ids: ['o'], shown: 1 }, 'iOS main unit has an ad: backup never asked');
+  assert.deepEqual(await launch({ loadMs: 20, opts: { ids: true, platform: 'ios', mainFails: true } }), { ids: ['o', 'ob'], shown: 1 }, 'iOS main unit empty: backup asked and shown');
+  // Android: the backup unit (Google + Liftoff + Pangle) first, the main unit only as fallback.
+  assert.deepEqual(await launch({ loadMs: 20, opts: { ids: true } }), { ids: ['ob'], shown: 1 }, 'Android backup unit has an ad: main never asked');
+  assert.deepEqual(await launch({ loadMs: 20, opts: { ids: true, backupFails: true } }), { ids: ['ob', 'o'], shown: 1 }, 'Android backup empty: main asked and shown');
+  // Android only: an ad that arrives after the launch window is reported, never shown.
+  const late = await launch({ loadMs: 800, runMs: 1000, opts: { reports: true } });
+  assert.equal(late.shown, 0, 'late ad not shown');
+  assert.ok(late.reports.some(m => m.includes('android app open ready too late')), 'late ad reported');
+  console.log('app-open-check: 20 checks passed');
 })().catch(e => { console.error(e.message); process.exit(1); });

@@ -280,7 +280,7 @@
     function tryColdOpen() {
       if (!coldPending) return;
       var now = Date.now();
-      if (now > coldDeadline) { coldPending = false; return; }
+      if (now > coldDeadline) { coldPending = false; if (!openReady && platform === "android") coldLateWatch = true; return; }
       if (!openReady || now - startedAt < OPEN_MIN_LOAD_MS || !proStatusKnown()) return;
       coldPending = false;
       showAppOpen();
@@ -295,23 +295,29 @@
     }
     function adExpired() { return openReady && Date.now() - openLoadedAt > OPEN_MAX_AGE_MS; }
 
-    // Google first: the main unit is AdMob only. Only when it has no ad, the backup unit
-    // (AdMob + Liftoff + Pangle) is asked (owner, 2026-12-20).
+    // iOS: Google first (main unit, AdMob only), the backup unit (AdMob + Liftoff + Pangle) only
+    // when it has no ad (owner, 2026-12-20). Android: Google rarely fills the main unit and two
+    // requests in a row miss the 8 s launch window, so the backup unit (Google included) goes
+    // first and the main unit is the fallback (owner, 2026-12-20).
     var appOpenBackupId = (CFG.appOpenBackup && CFG.appOpenBackup[platform]) || "";
-    function loadAppOpen(useBackup) {
+    var backupFirst = platform === "android" && !!appOpenBackupId;
+    var coldLateWatch = false; // Android: launch window ended before the ad arrived
+    function loadAppOpen(fallback) {
       if (adExpired()) openReady = false;
       if (!bannerAllowed || !appOpenAdId || openReady || openLoading || proMember() || !AdMob.loadAppOpen) return;
       openLoading = true;
+      var useBackup = backupFirst ? !fallback : !!fallback;
       AdMob.loadAppOpen({ adId: useBackup ? appOpenBackupId : appOpenAdId, isTesting: testing })
         .then(function () {
           openReady = true; openLoading = false; openLoadedAt = Date.now();
+          if (coldLateWatch) { coldLateWatch = false; noteAdIssue("app open ready too late", { message: "after the " + OPEN_COLD_WINDOW_MS + " ms launch window" }); }
           tryColdOpen();
           if (Date.now() < resumeWaitUntil) { resumeWaitUntil = 0; showAppOpen(); }
         })
         .catch(function (error) {
           openLoading = false;
           noteAdIssue(useBackup ? "app open backup failed" : "app open failed", error);
-          if (!useBackup && appOpenBackupId) { loadAppOpen(true); return; }
+          if (!fallback && appOpenBackupId) { loadAppOpen(true); return; }
           setTimeout(loadAppOpen, 30000);
         });
     }
