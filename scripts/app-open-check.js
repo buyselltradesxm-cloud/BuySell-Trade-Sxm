@@ -11,6 +11,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 
 async function launch({ loadMs, tapAtMs, consentMs = 0, opts = {}, steps = [], runMs = 900, proAt = null, pro = false, consentFails = 0 }) {
   let shown = 0, loads = 0, consentCalls = 0;
+  const ids = [];
   const listeners = {};
   const doc = {
     readyState: 'complete', visibilityState: 'visible', hidden: false,
@@ -22,12 +23,16 @@ async function launch({ loadMs, tapAtMs, consentMs = 0, opts = {}, steps = [], r
     addListener() {}, initialize: async () => {}, requestConsentInfo: () => wait(consentMs).then(() => { if (++consentCalls <= consentFails) throw new Error('Request consent info failed'); return { canRequestAds: true }; }),
     showBanner: async () => {}, hideBanner: async () => {}, resumeBanner: async () => {}, removeBanner: async () => {},
     prepareInterstitial: async () => {}, showAppOpen: async () => { shown += 1; },
-    loadAppOpen: () => { loads += 1; return wait(loads === 1 ? loadMs : (opts.reloadMs || loadMs)); },
+    loadAppOpen: ({ adId }) => {
+      loads += 1; ids.push(adId);
+      if (opts.mainFails && adId === 'o') return Promise.reject(new Error('No fill.'));
+      return wait(loads === 1 ? loadMs : (opts.reloadMs || loadMs));
+    },
   };
   const win = {
     Capacitor: { isNativePlatform: () => true, getPlatform: () => 'android', isPluginAvailable: () => false, Plugins: {} },
     BSTAdMob: AdMob,
-    AdsConfig: { admob: { testing: true, banner: { android: 'b' }, appOpen: { android: 'o' },
+    AdsConfig: { admob: { testing: true, banner: { android: 'b' }, appOpen: { android: 'o' }, appOpenBackup: { android: 'ob' },
       appOpenOptions: Object.assign({ minLoadMs: 150, coldWindowMs: 600, resumeAfterMs: 30000, cooldownMs: 60000, maxPerSession: 6 }, opts) } },
     performance: { timeOrigin: Date.now() },
     __BST_AD_FREE__: proAt == null ? false : undefined,
@@ -44,7 +49,7 @@ async function launch({ loadMs, tapAtMs, consentMs = 0, opts = {}, steps = [], r
   if (proAt != null) setTimeout(() => { win.__BST_AD_FREE__ = pro; fire('w:bst:ad-free'); }, proAt);
   for (const [at, what] of steps) setTimeout(() => what === 'tap' ? fire('pointerdown') : visible(what === 'show'), at);
   await wait(runMs);
-  return opts.countLoads ? loads : shown;
+  return opts.ids ? { ids, shown } : opts.countLoads ? loads : shown;
 }
 
 (async () => {
@@ -72,5 +77,8 @@ async function launch({ loadMs, tapAtMs, consentMs = 0, opts = {}, steps = [], r
   assert.equal(await launch({ loadMs: 20, proAt: 800, pro: false }), 0, 'account check after the window: not shown');
   // Start-up retry: a failed privacy check no longer leaves the whole visit without ads.
   assert.equal(await launch({ loadMs: 20, consentFails: 1, opts: { countLoads: true }, runMs: 5400 }), 1, 'failed start: ads requested again after 5 s');
-  console.log('app-open-check: 14 checks passed');
+  // Google first: the backup unit (with Liftoff + Pangle) is asked only after the main one has no ad.
+  assert.deepEqual(await launch({ loadMs: 20, opts: { ids: true } }), { ids: ['o'], shown: 1 }, 'main unit has an ad: backup never asked');
+  assert.deepEqual(await launch({ loadMs: 20, opts: { ids: true, mainFails: true } }), { ids: ['o', 'ob'], shown: 1 }, 'main unit empty: backup asked and shown');
+  console.log('app-open-check: 16 checks passed');
 })().catch(e => { console.error(e.message); process.exit(1); });

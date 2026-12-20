@@ -112,6 +112,12 @@ window.AdsConfig = {
       android: "ca-app-pub-7816106453580174/8292769938", // SXM Android App Open
       ios: "ca-app-pub-7816106453580174/6796030440"      // SXM iOS App Open
     },
+    // Asked only when the main unit above (AdMob only) has no ad; its mediation group
+    // adds Liftoff + Pangle (owner, 2026-12-20: Google first, the others as backup).
+    appOpenBackup: {
+      android: "ca-app-pub-7816106453580174/3338968296", // SXM Android App Open Backup
+      ios: "ca-app-pub-7816106453580174/4021494572"      // SXM iOS App Open Backup
+    },
     appOpenOptions: {
       minLoadMs: 3000,        // launch ad: never before the app had 3 s to paint
       coldWindowMs: 8000,     // launch ad: shown when ready up to 8 s after launch, if the user has not tapped yet (later felt abrupt)

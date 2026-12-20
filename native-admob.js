@@ -295,17 +295,25 @@
     }
     function adExpired() { return openReady && Date.now() - openLoadedAt > OPEN_MAX_AGE_MS; }
 
-    function loadAppOpen() {
+    // Google first: the main unit is AdMob only. Only when it has no ad, the backup unit
+    // (AdMob + Liftoff + Pangle) is asked (owner, 2026-12-20).
+    var appOpenBackupId = (CFG.appOpenBackup && CFG.appOpenBackup[platform]) || "";
+    function loadAppOpen(useBackup) {
       if (adExpired()) openReady = false;
       if (!bannerAllowed || !appOpenAdId || openReady || openLoading || proMember() || !AdMob.loadAppOpen) return;
       openLoading = true;
-      AdMob.loadAppOpen({ adId: appOpenAdId, isTesting: testing })
+      AdMob.loadAppOpen({ adId: useBackup ? appOpenBackupId : appOpenAdId, isTesting: testing })
         .then(function () {
           openReady = true; openLoading = false; openLoadedAt = Date.now();
           tryColdOpen();
           if (Date.now() < resumeWaitUntil) { resumeWaitUntil = 0; showAppOpen(); }
         })
-        .catch(function (error) { openLoading = false; noteAdIssue("app open failed", error); setTimeout(loadAppOpen, 30000); });
+        .catch(function (error) {
+          openLoading = false;
+          noteAdIssue(useBackup ? "app open backup failed" : "app open failed", error);
+          if (!useBackup && appOpenBackupId) { loadAppOpen(true); return; }
+          setTimeout(loadAppOpen, 30000);
+        });
     }
     function showAppOpen() {
       if (adExpired()) { openReady = false; loadAppOpen(); return; }
