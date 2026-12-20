@@ -42,10 +42,16 @@ for (const guide of ['where-to-buy-sell-sxm', 'post-free-ad', 'sell-before-movin
 const codes = new Set(CATEGORY_PAGES.flatMap(c => c.codes));
 for (const code of ['voit', 'immo', 'elec', 'meub', 'mode', 'job', 'serv', 'pets', 'bat', 'gaming', 'beauty', 'scoot', 'locvoit', 'menag', 'food', 'lois', 'billet', 'pro', 'bonplan', 'autres']) assert(codes.has(code), `category ${code} has a page`);
 const cars = categoryPageFor(CATEGORY_PAGES.find(c => c.slug === 'cars-for-sale'), listings);
-assert(cars.includes('href="/l/57.html"') && !cars.includes('href="/l/rental-test.html"'), 'Car page lists cars only');
+const carsOwn = cars.split('Latest listings in St Maarten')[0]; // the island-wide block comes after the category's own list
+assert(carsOwn.includes('href="/l/57.html"') && !carsOwn.includes('href="/l/rental-test.html"'), 'Car page lists cars only in its own list');
 assert(cars.includes('Car &amp; trailer &lt;sale&gt;') && !cars.includes('<sale>'), 'Category pages escape titles');
 assert(cars.includes('<link rel="canonical" href="https://buyselltradesxm.com/c/cars-for-sale.html">'));
 assert(categoryPageFor(CATEGORY_PAGES[0], []).includes('No listings in this category right now'), 'Empty category still renders');
+const emptyJobs = categoryPageFor(CATEGORY_PAGES.find(c => c.slug === 'jobs'), listings);
+assert(!/right now\./.test(emptyJobs.match(/<meta name="description" content="([^"]*)"/)[1]), 'No live count in the search snippet');
+assert(!emptyJobs.includes('noindex'), 'Thin category pages stay indexable');
+assert(emptyJobs.includes('Latest listings in St Maarten / St Martin') && /href="\/l\/\d+\.html"/.test(emptyJobs), 'Thin category page shows the newest island listings');
+assert(!cars.includes('Latest listings in St Maarten') || listings.filter(l => l.category === 'voit').length < 3, 'Full category pages do not add the extra block');
 assert(sitemap.includes('<loc>https://buyselltradesxm.com/c/property.html</loc>') && directory.includes('href="/c/jobs.html"'), 'Category pages are in the sitemap and linked from the directory');
 JSON.parse(/ld\+json">([\s\S]*?)<\/script>/.exec(cars)[1]);
 const { urlsFrom } = require('./indexnow-ping');

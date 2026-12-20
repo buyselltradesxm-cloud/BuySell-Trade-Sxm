@@ -286,7 +286,13 @@ function categoryPageFor(cat, listings) {
   const pageUrl = `${SITE}/c/${cat.slug}.html`;
   const title = `${cat.en} in St Maarten / St Martin | Buy Sell Trade SXM`;
   const count = mine.length ? `${mine.length} listing${mine.length > 1 ? "s" : ""} right now` : "no listings right now";
-  const description = `${cat.en} in Saint-Martin and Sint Maarten: ${cat.about}, from local sellers on both sides of the island. Prices in dollars or euros, ${count}.`;
+  // No live count in the snippet: "no listings right now" gave searchers no reason to click.
+  const description = `${cat.en} in Saint-Martin and Sint Maarten: ${cat.about}, from local sellers on both sides of the island. Prices in dollars or euros, free to post.`;
+  // Under 3 listings the page would be nearly empty for search engines: also show the newest
+  // listings of the whole island so it always has real, fresh content (owner: keep these pages indexed).
+  const latest = mine.length < 3
+    ? listings.filter(l => !cat.codes.includes(l.category)).sort((a, b) => Number(b.id) - Number(a.id)).slice(0, 6)
+    : [];
   const ld = {
     "@context": "https://schema.org", "@type": "CollectionPage", name: `${cat.en} in St Maarten / St Martin`, url: pageUrl,
     isPartOf: { "@id": `${SITE}/#website` },
@@ -313,7 +319,9 @@ function categoryPageFor(cat, listings) {
 <p>${esc(cat.en)} on Buy Sell Trade SXM, the free local marketplace for Saint-Martin and Sint Maarten: ${esc(cat.about)}, from sellers on the French side and the Dutch side. Every listing shows its price in US dollars or euros and its area of the island; open one for photos and details, then contact the seller in the chat. There ${mine.length === 1 ? "is" : "are"} ${esc(count.replace(" right now", ""))} at the moment.</p>
 <p lang="fr">${esc(cat.fr)} à Saint-Martin et Sint Maarten sur Buy Sell Trade SXM, la marketplace locale gratuite : annonces des deux côtés de l'île, prix en euros ou en dollars, quartier indiqué.</p>
 ${mine.length ? `<ul class="listing-directory">${mine.map(l => itemFor(l)).join("\n")}</ul>` : `<p>No listings in this category right now. <a href="/#browse">See all listings</a> or <a href="/guides/post-free-ad.html">post a free ad</a>.</p>`}
-${cat.tips ? `<h2>${esc(cat.tips.h)}</h2>
+${latest.length ? `<h2>Latest listings in St Maarten / St Martin</h2>
+<ul class="listing-directory">${latest.map(l => itemFor(l, "h3")).join("\n")}</ul>
+` : ""}${cat.tips ? `<h2>${esc(cat.tips.h)}</h2>
 <ul>${cat.tips.items.map(t => `<li>${esc(t)}</li>`).join("")}</ul>
 <p lang="fr"><strong>${esc(cat.tips.hfr)} :</strong> ${esc(cat.tips.fr)}</p>
 <p>More advice: <a href="/guides/buy-sell-safely.html">buy and sell safely</a> · <a href="/guides/avoid-scams.html">avoid scams</a>.</p>
