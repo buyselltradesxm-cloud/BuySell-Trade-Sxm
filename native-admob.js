@@ -448,7 +448,8 @@
     var popupShell = layout || iosShell;
     function tryPopup() {
       accrueActiveTime();
-      if (!POPUP.enabled || !popupShell) return;
+      // Apps older than 1.0.42 have no popup screen: skip quietly (they threw a TypeError here).
+      if (!POPUP.enabled || !popupShell || typeof popupShell.sponsorPopup !== "function") return;
       if (popupShown >= (POPUP.maxPerSession || 2) || activeMs < popupNextAt) return;
       if (document.visibilityState === "hidden" || openShowing) return;
       if (document.querySelector(".modal.open") || purchaseOpen()) return;
@@ -458,7 +459,6 @@
       popupLastAt = Date.now();
       popupNextAt = activeMs + randomBetween(POPUP.gapMs, [480000, 900000]);
       var lang = document.documentElement.lang === "fr" ? "fr" : "en";
-      // Apps older than the popup build reject this call: nothing is shown.
       popupShell.sponsorPopup({ lang: lang, seconds: POPUP.countdownSeconds || 5 }).catch(function () {});
     }
     setInterval(tryPopup, 2000); // checked often so the 10 s start is on time
