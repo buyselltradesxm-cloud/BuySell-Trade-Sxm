@@ -1,3 +1,4 @@
+import "../_shared/fetch-timeout.ts";
 import { applyTransaction, verifyNotification } from "../_shared/apple.ts";
 
 Deno.serve(async req => {

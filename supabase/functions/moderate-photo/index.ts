@@ -26,6 +26,7 @@
 // then roughly $1 per 1,000 images (check current AWS pricing).
 
 // @deno-types="npm:@aws-sdk/client-rekognition@3"
+import "../_shared/fetch-timeout.ts";
 import {
   RekognitionClient,
   DetectModerationLabelsCommand,

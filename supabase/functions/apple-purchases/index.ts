@@ -1,3 +1,4 @@
+import "../_shared/fetch-timeout.ts";
 import { applyTransaction, db, products, userId } from "../_shared/apple.ts";
 
 const origins = new Set(["https://buyselltradesxm.com", "https://www.buyselltradesxm.com", "http://localhost:5173", "http://127.0.0.1:5173"]);

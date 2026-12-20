@@ -5,6 +5,7 @@
 // taken from the browser. Deploy with STRIPE_SECRET_KEY, and enable
 // "cancel subscriptions" in Stripe Dashboard > Settings > Billing > Customer portal.
 
+import "../_shared/fetch-timeout.ts";
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") || "";
 const SITE_URL = (Deno.env.get("SITE_URL") || "https://buyselltradesxm.com").replace(/\/$/, "");
 const STRIPE_KEY = Deno.env.get("STRIPE_SECRET_KEY") || "";

@@ -7,6 +7,7 @@
 // Deploy after security-hardening-v2.sql:
 //   supabase functions deploy request-password-reset
 
+import "../_shared/fetch-timeout.ts";
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") || "";
 const SITE_URL = (Deno.env.get("SITE_URL") || "https://buyselltradesxm.com").replace(/\/$/, "");
 // Legacy clients use the Edge Function as an Auth proxy. New clients request

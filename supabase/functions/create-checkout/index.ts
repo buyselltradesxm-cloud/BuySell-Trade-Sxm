@@ -4,6 +4,7 @@
 // to the fixed boost price. Deploy with STRIPE_SECRET_KEY and
 // STRIPE_PRICE_PRO_* secrets.
 
+import "../_shared/fetch-timeout.ts";
 import { BOOST_CURRENCY, BOOST_PRICE_CENTS } from "../_shared/boosts.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") || "";

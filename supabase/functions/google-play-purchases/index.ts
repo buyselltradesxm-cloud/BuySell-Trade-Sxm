@@ -1,3 +1,4 @@
+import "../_shared/fetch-timeout.ts";
 const BASE = Deno.env.get("SUPABASE_URL") || "";
 const PACKAGE = "com.korekdigitalmarketing.buyselltradesxm";
 const SERVICE_JSON = Deno.env.get("GOOGLE_PLAY_SERVICE_ACCOUNT_JSON") || "";

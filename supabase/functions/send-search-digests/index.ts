@@ -1,3 +1,4 @@
+import "../_shared/fetch-timeout.ts";
 import {processDigests} from '../_shared/search-digest.ts';
 
 const env=(name:string)=>Deno.env.get(name)||'';

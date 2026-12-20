@@ -1,4 +1,5 @@
 // Authenticated cancellation of the caller's PayPal subscription.
+import "../_shared/fetch-timeout.ts";
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") || "";
 const CLIENT_ID = Deno.env.get("PAYPAL_CLIENT_ID") || "";
 const CLIENT_SECRET = Deno.env.get("PAYPAL_CLIENT_SECRET") || "";

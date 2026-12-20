@@ -23,6 +23,7 @@
 //   APNS_TOPIC        app bundle id (default below)
 //   SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY (or SUPABASE_SECRET_KEYS)
 
+import "../_shared/fetch-timeout.ts";
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") || "";
 const VAPID_PUBLIC = Deno.env.get("VAPID_PUBLIC_KEY") || "";
 const VAPID_PRIVATE = Deno.env.get("VAPID_PRIVATE_KEY") || "";
@@ -352,7 +353,7 @@ if (import.meta.main) Deno.serve(async (req) => {
 
   let subs: Array<{ endpoint: string; p256dh: string; auth: string }>;
   try { subs = await getSubscriptions(payload.user_id); }
-  catch (e) { return json({ error: String(e) }, 502); }
+  catch (e) { console.warn("[send-push] failed:", String(e)); return json({ error: "push failed" }, 502); }
 
   let sent = 0, pruned = 0, failed = 0, skipped = 0;
   // One line per call (counts by phone type, no ids) so a missing notification can be traced in the logs.

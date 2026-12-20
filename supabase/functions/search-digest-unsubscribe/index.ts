@@ -1,5 +1,6 @@
 // GET is confirmation only: email scanners cannot silently change preferences.
 // POST also accepts RFC 8058 one-click requests. Tokens never enter analytics.
+import "../_shared/fetch-timeout.ts";
 const responseHeaders={'content-type':'text/html; charset=utf-8','cache-control':'no-store','referrer-policy':'no-referrer',
   'content-security-policy':"default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"};
 Deno.serve(async request=>{

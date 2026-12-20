@@ -23,6 +23,7 @@
 // No extra secrets needed — SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are
 // already provided to every Edge Function automatically.
 
+import "../_shared/fetch-timeout.ts";
 import { purgeUserContent } from "../_shared/purgeUser.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") || "";

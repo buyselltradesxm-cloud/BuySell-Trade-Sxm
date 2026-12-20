@@ -5,6 +5,7 @@
 // forged without actually watching an ad. A verified callback records five
 // extra messages for that listing (see supabase/rewarded-messages.sql).
 // Set this function's URL as the SSV callback on the AdMob rewarded units.
+import "../_shared/fetch-timeout.ts";
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") || "";
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
 // Required comma-separated list of accepted ad unit ids (the number after the

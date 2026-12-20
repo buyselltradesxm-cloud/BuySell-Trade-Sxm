@@ -1,5 +1,6 @@
 // Authenticated PayPal subscription launcher for website users.
 // Plan IDs and API credentials are server-side Edge Function secrets.
+import "../_shared/fetch-timeout.ts";
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") || "";
 const SITE_URL = (Deno.env.get("SITE_URL") || "https://buyselltradesxm.com").replace(/\/$/, "");
 const CLIENT_ID = Deno.env.get("PAYPAL_CLIENT_ID") || "";

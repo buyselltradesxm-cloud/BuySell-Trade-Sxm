@@ -2,6 +2,7 @@
 // the browser. Deploy with STRIPE_WEBHOOK_SECRET, STRIPE_SECRET_KEY, and one
 // STRIPE_PRICE_PRO_* secret per plan.
 
+import "../_shared/fetch-timeout.ts";
 import { BOOST_CURRENCY, BOOST_PRICE_CENTS } from "../_shared/boosts.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") || "";

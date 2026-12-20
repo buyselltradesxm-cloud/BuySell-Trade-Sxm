@@ -5,6 +5,7 @@
 // needs attention. Polled by .github/workflows/health-check.yml, which fails
 // (and so emails the repository owner) on anything but a healthy 200.
 
+import "../_shared/fetch-timeout.ts";
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") || "";
 const OPS_SECRET = Deno.env.get("OPS_HEALTH_SECRET") || "";
 

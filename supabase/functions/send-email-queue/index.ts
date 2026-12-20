@@ -1,3 +1,4 @@
+import "../_shared/fetch-timeout.ts";
 type EmailQueueRow = {
   id: string;
   user_id: string | null;
