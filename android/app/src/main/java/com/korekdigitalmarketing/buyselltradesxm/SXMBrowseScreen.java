@@ -860,7 +860,7 @@ final class SXMBrowseScreen extends ScrollView {
             }
             @Override public void onAdFailedToLoad(LoadAdError error) {
                 if (inlineAd == view) {
-                    // Our own sponsor card stays in place of the empty banner (no retry needed).
+                    // Our own sponsor card stands in; Google is asked again every 60 s (SXMSponsoredView).
                     SXMSponsoredView.replaceEmptyBanner(view, french);
                     view.setTag(Boolean.TRUE);
                     adContainer.setVisibility(adsAllowed ? View.VISIBLE : View.GONE);

@@ -7,11 +7,17 @@ import android.graphics.Color;
 import android.graphics.Rect;
 import android.net.Uri;
 import android.view.View;
+import android.view.ViewGroup;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.LinearLayout;
+
+import com.google.android.gms.ads.AdListener;
+import com.google.android.gms.ads.AdRequest;
+import com.google.android.gms.ads.AdView;
+import com.google.android.gms.ads.LoadAdError;
 
 /** Hosts one direct-sold campaign using the same renderer as iOS and the web. */
 final class SXMSponsoredView extends WebView {
@@ -45,16 +51,52 @@ final class SXMSponsoredView extends WebView {
         });
     }
 
-    /** Google and its partners had no ad: put our own sponsor card (ads/popups/ on the website) where the
-     *  banner was, so the space is never empty. Parents are LinearLayouts (HeightBridge resizes the card). */
-    static void replaceEmptyBanner(View failed, boolean french) {
-        if (!(failed.getParent() instanceof LinearLayout)) return;
-        LinearLayout parent = (LinearLayout) failed.getParent();
-        int index = parent.indexOfChild(failed);
-        parent.removeView(failed);
-        SXMSponsoredView backup = new SXMSponsoredView(failed.getContext(), "backup");
-        parent.addView(backup, index, new LinearLayout.LayoutParams(-1, 1));
-        backup.loadCampaign(french);
+    /** Sponsor card currently standing in for each empty banner (weak: a closed page frees both). */
+    private static final java.util.WeakHashMap<AdView, SXMSponsoredView> BACKUPS = new java.util.WeakHashMap<>();
+    private static final long RETRY_MS = 60000;
+
+    /** Google and its partners had no ad: show our own sponsor card (ads/popups/ on the website) where the
+     *  banner is, keep the banner hidden underneath, and ask Google again every 60 s while the screen is
+     *  on display; the first ad that comes back replaces the card (owner, 2026-12-20).
+     *  Parents are LinearLayouts (HeightBridge resizes the card). */
+    static void replaceEmptyBanner(AdView banner, boolean french) {
+        if (!(banner.getParent() instanceof LinearLayout)) return;
+        SXMSponsoredView backup = BACKUPS.get(banner);
+        // A refresh that finds nothing keeps the ad already on screen: leave it there.
+        if (backup == null && banner.getVisibility() == View.VISIBLE && banner.getHeight() > 1) return;
+        if (backup == null) {
+            LinearLayout parent = (LinearLayout) banner.getParent();
+            backup = new SXMSponsoredView(banner.getContext(), "backup");
+            parent.addView(backup, parent.indexOfChild(banner), new LinearLayout.LayoutParams(-1, 1));
+            backup.loadCampaign(french);
+            BACKUPS.put(banner, backup);
+            AdListener page = banner.getAdListener();
+            banner.setAdListener(new AdListener() {
+                @Override public void onAdLoaded() {
+                    SXMSponsoredView card = BACKUPS.remove(banner);
+                    if (card != null && card.getParent() instanceof ViewGroup) ((ViewGroup) card.getParent()).removeView(card);
+                    banner.setVisibility(View.VISIBLE);
+                    if (page != null) page.onAdLoaded();
+                }
+                // The page's own handler calls back here (if the banner is still its current one).
+                @Override public void onAdFailedToLoad(LoadAdError error) { if (page != null) page.onAdFailedToLoad(error); }
+                @Override public void onAdClicked() { if (page != null) page.onAdClicked(); }
+                @Override public void onAdImpression() { if (page != null) page.onAdImpression(); }
+                @Override public void onAdOpened() { if (page != null) page.onAdOpened(); }
+                @Override public void onAdClosed() { if (page != null) page.onAdClosed(); }
+            });
+        }
+        banner.setVisibility(View.GONE);
+        retryLater(banner);
+    }
+
+    private static void retryLater(AdView banner) {
+        banner.postDelayed(() -> {
+            if (!BACKUPS.containsKey(banner) || !(banner.getParent() instanceof View)) return; // ad came back or page closed
+            // Screen not on display, or the app is in the background: wait, ask nobody.
+            if (!((View) banner.getParent()).isShown() || banner.getWindowVisibility() != View.VISIBLE) { retryLater(banner); return; }
+            banner.loadAd(new AdRequest.Builder().build());
+        }, RETRY_MS);
     }
 
     void loadCampaign(boolean french) {

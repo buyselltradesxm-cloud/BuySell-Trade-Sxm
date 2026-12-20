@@ -1344,32 +1344,37 @@ struct SXMInlineAdSection: View {
         Group {
             if width < SXMAdReport.minimumWidth {
                 Color.clear.frame(height: 1)
-            } else if failed {
-                // Google and its partners had no ad: our own sponsor card instead of an empty space (owner, 2026-12-19).
-                SXMBackupAd(french: french)
             } else {
-                VStack(spacing: 8) {
-                    Text(french ? "PUBLICITÉ" : "ADVERTISEMENT")
-                        .font(.system(size: 10, weight: .bold)).tracking(1.2)
-                        .foregroundColor(sea)
-                        .opacity(loaded ? 1 : 0)
-                    SXMInlineAdBanner(size: size, unit: unit, onLoad: { loaded = true }, onFailure: { failed = true })
-                        .frame(width: size.size.width, height: slot)
+                VStack(spacing: 0) {
+                    // Google and its partners had no ad: our own sponsor card stands in while the banner
+                    // below stays hidden and asks again every 60 s (owner, 2026-12-19 / 2026-12-20).
+                    if failed { SXMBackupAd(french: french) }
+                    VStack(spacing: 8) {
+                        Text(french ? "PUBLICITÉ" : "ADVERTISEMENT")
+                            .font(.system(size: 10, weight: .bold)).tracking(1.2)
+                            .foregroundColor(sea)
+                            .opacity(loaded ? 1 : 0)
+                        SXMInlineAdBanner(size: size, unit: unit, onLoad: { loaded = true; failed = false }, onFailure: { failed = true })
+                            .frame(width: size.size.width, height: slot)
+                    }
+                    .padding(12)
+                    .frame(maxWidth: .infinity)
+                    .background(loaded ? Color.white : Color.clear)
+                    .clipShape(RoundedRectangle(cornerRadius: 16))
+                    .frame(height: failed ? 0 : nil)
+                    .clipped()
+                    .opacity(failed ? 0 : 1)
                 }
-                .padding(12)
-                .frame(maxWidth: .infinity)
-                .background(loaded ? Color.white : Color.clear)
-                .clipShape(RoundedRectangle(cornerRadius: 16))
             }
         }
         .onAppear { heightChanged?(slot + 48) }
-        .onChange(of: failed) { gone in if gone { heightChanged?(SXMBackupAd.height + 24) } }
+        .onChange(of: failed) { gone in heightChanged?(gone ? SXMBackupAd.height + 24 : slot + 48) }
         .accessibilityElement(children: .contain)
     }
 }
 
 /// Slim banner pinned to the bottom of the native Saved, Post and Messages screens.
-/// Full banner height from the start (Google's pattern); hidden while the keyboard is up; gone if no ad comes.
+/// Full banner height from the start (Google's pattern); hidden while the keyboard is up; our sponsor card while Google has no ad.
 struct SXMBottomAd: View {
     let french: Bool
     @State private var loaded = false
@@ -1377,20 +1382,21 @@ struct SXMBottomAd: View {
     @State private var keyboardUp = false
     var body: some View {
         let size = currentOrientationAnchoredAdaptiveBanner(width: UIScreen.main.bounds.width)
-        Group {
-            if !failed {
-                SXMInlineAdBanner(size: size, unit: SXMAdUnit.bottomBar, onLoad: { loaded = true }, onFailure: { failed = true })
-                    .frame(width: size.size.width, height: size.size.height)
-                    .background(loaded ? Color.white : Color.clear)
-                    .frame(height: keyboardUp ? 0 : size.size.height)
-                    .clipped()
-            } else {
+        let hidden = keyboardUp || failed
+        VStack(spacing: 0) {
+            if failed {
                 SXMBackupAd(french: french)
                     .padding(.horizontal, 12)
                     .background(Color(.systemBackground))
                     .frame(height: keyboardUp ? 0 : SXMBackupAd.height)
                     .clipped()
             }
+            // Stays in place while the card shows, so it can ask Google again every 60 s.
+            SXMInlineAdBanner(size: size, unit: SXMAdUnit.bottomBar, onLoad: { loaded = true; failed = false }, onFailure: { failed = true })
+                .frame(width: size.size.width, height: size.size.height)
+                .background(loaded ? Color.white : Color.clear)
+                .frame(height: hidden ? 0 : size.size.height)
+                .clipped()
         }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in keyboardUp = true }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in keyboardUp = false }
@@ -1459,12 +1465,30 @@ private struct SXMInlineAdBanner: UIViewRepresentable {
         init(width: CGFloat, onLoad: @escaping () -> Void, onFailure: @escaping () -> Void) {
             self.width = width; self.onLoad = onLoad; self.onFailure = onFailure
         }
+        private var hasAd = false
         func bannerViewDidReceiveAd(_ bannerView: BannerView) {
+            hasAd = true
             DispatchQueue.main.async { self.onLoad() }
         }
         func bannerView(_ bannerView: BannerView, didFailToReceiveAdWithError error: Error) {
             SXMAdReport.bannerFailed(error, width: width)
+            // A refresh that finds nothing keeps the ad already on screen: leave it there.
+            if hasAd { return }
             DispatchQueue.main.async { self.onFailure() }
+            retryLater(bannerView)
+        }
+        /// Asks Google and its partners again in 60 s, only while the banner is in a window and the app
+        /// is in front; stops when the banner is gone (owner, 2026-12-20).
+        private func retryLater(_ banner: BannerView) {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 60) { [weak self, weak banner] in
+                guard let self = self, let banner = banner, !self.hasAd else { return }
+                let active = UIApplication.shared.applicationState == .active
+                if banner.window == nil || !active {
+                    self.retryLater(banner)
+                    return
+                }
+                banner.load(Request())
+            }
         }
     }
 }
