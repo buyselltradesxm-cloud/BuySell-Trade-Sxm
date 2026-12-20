@@ -125,21 +125,23 @@ window.AdsConfig = {
      * Foreground time must reach firstSessionDelayMs before the first ad
      * and cooldownMs between each later ad. */
     interstitialOptions: {
-      cooldownMs: 300000,          // 5 minutes of foreground use between ads (owner, 2026-12-15)
+      cooldownMs: 420000,          // 7 minutes of foreground use between ads (owner, 2026-12-20)
       firstSessionDelayMs: 120000, // first ad only after 2 minutes of foreground use (owner, 2026-12-15)
       maxPerSession: 5             // hard cap per session
     },
 
-    /* Popup sponsored ads (apps only): full-screen flyer from ads/popups/, picked at random,
-     * close button counts down from countdownSeconds, "Visit website" opens the sponsor's link.
-     * Times count foreground use only. Every plan sees them, Pro included (owner, 2026-12-19);
-     * never over Post, Messages, a listing or a payment, never within 30 s after a Google
-     * full-screen ad. enabled: false turns them off everywhere without an app update. */
+    /* Popup sponsored ads (apps only): full-screen flyer from ads/popups/, picked at random
+     * among flyers not yet seen this cycle (see sponsor-popup.js), so repeats only happen
+     * once every flyer in the list has been shown. Close button counts down from
+     * countdownSeconds, "Visit website" opens the sponsor's link. Times count foreground use
+     * only. Every plan sees them, Pro included (owner, 2026-12-19); never over Post, Messages,
+     * a listing or a payment, never within 30 s after a Google full-screen ad. enabled: false
+     * turns them off everywhere without an app update. */
     sponsorPopup: {
       enabled: true,
       countdownSeconds: 5,
-      firstAfterMs: [10000, 10000],   // first popup after 10 s in the app (owner, 2026-12-19)
-      gapMs: [480000, 900000],        // then a random 8 to 15 minutes before the next one
+      firstAfterMs: [30000, 30000],   // first popup after 30 s in the app (owner, 2026-12-20)
+      gapMs: [300000, 300000],        // then every 5 minutes (owner, 2026-12-20)
       maxPerSession: 2
     }
     // testingDevices: ["YOUR_DEVICE_ID"], // needed to see real-looking test ads on a physical device

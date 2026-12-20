@@ -1,6 +1,7 @@
 /* Full-screen sponsored popup, shown by the apps in their own window (see native-admob.js).
-   Picks a random flyer from ads/popups/list.json (never the same one twice in a row),
-   tells the app once the picture is ready, then counts the close button down. */
+   Picks a random flyer from ads/popups/list.json, never repeating one until every flyer in
+   the list has been shown once (owner, 2026-12-20), tells the app once the picture is ready,
+   then counts the close button down. */
 (function () {
   "use strict";
   var fr = /[?&]lang=fr\b/.test(location.search);
@@ -57,11 +58,18 @@
           return ad && /^https:\/\//.test(ad.url) && /^\/ads\/popups\//.test(ad.image);
         });
         if (!ads.length) return tellApp("close");
-        var last = "";
-        try { last = localStorage.getItem("bst-popup-last") || ""; } catch (e) {}
-        var choices = ads.length > 1 ? ads.filter(function (ad) { return ad.id !== last; }) : ads;
+        var seen = [];
+        try { seen = JSON.parse(localStorage.getItem("bst-popup-seen") || "[]"); } catch (e) {}
+        if (!Array.isArray(seen)) seen = [];
+        var ids = ads.map(function (ad) { return ad.id; });
+        // Flyers not yet shown this cycle; if every current flyer is already in the seen
+        // set (list exhausted, or shrank below it), start a fresh cycle instead.
+        var choices = ads.filter(function (ad) { return seen.indexOf(ad.id) === -1; });
+        if (!choices.length) { seen = []; choices = ads; }
         var ad = choices[Math.floor(Math.random() * choices.length)];
-        try { localStorage.setItem("bst-popup-last", ad.id); } catch (e) {}
+        seen = seen.filter(function (id) { return ids.indexOf(id) !== -1; }); // drop removed flyers
+        seen.push(ad.id);
+        try { localStorage.setItem("bst-popup-seen", JSON.stringify(seen)); } catch (e) {}
         show(ad);
       })
       .catch(function () { tellApp("close"); });
