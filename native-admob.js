@@ -266,6 +266,9 @@
     var openReady = false, openLoading = false, openShowing = false;
     var openShownCount = 0, openLastShownAt = 0, openLoadedAt = 0, openClosedAt = 0;
     var resumeWaitUntil = 0;
+    // When the app last put one of its own full-screen ads up: the page hides for it, and that
+    // return must not count as the user coming back (no ad right after an ad).
+    var ownAdAt = 0;
     // Counted from when the page started loading, so the user always gets the
     // full delay with the app in front of them, however fast consent resolves.
     var startedAt = (window.performance && performance.timeOrigin) || Date.now();
@@ -332,14 +335,17 @@
       openReady = false;
       openShownCount += 1;
       openLastShownAt = Date.now();
+      ownAdAt = Date.now();
       AdMob.showAppOpen()
         .catch(function () {})
         .then(function () { openShowing = false; openClosedAt = Date.now(); setTimeout(loadAppOpen, 1000); });
     }
     document.addEventListener("visibilitychange", function () {
       if (document.visibilityState === "hidden") { hiddenAt = Date.now(); return; }
-      // Back from a real absence: the open ad is allowed again.
-      if (hiddenAt && Date.now() - hiddenAt >= OPEN_RESUME_AFTER_MS) {
+      // Back in the app (owner, 2026-12-20: every time, both stores), unless the page only
+      // hid for one of our own full-screen ads.
+      var ownAd = hiddenAt - ownAdAt < (openOpts.ownAdGapMs == null ? 5000 : openOpts.ownAdGapMs);
+      if (hiddenAt && !ownAd && Date.now() - hiddenAt >= OPEN_RESUME_AFTER_MS) {
         if (adExpired() || !openReady) {
           // Not ready yet (or too old): give a fresh load a short moment, then show it.
           resumeWaitUntil = Date.now() + OPEN_RESUME_WAIT_MS;
@@ -404,7 +410,7 @@
             ssv: { userId: String(userId), customData: String(listingId) } });
         })
         // showRewardVideoAd only resolves once the reward is earned; closing early ends via the Dismissed event.
-        .then(function () { AdMob.showRewardVideoAd().then(function () { earned = true; }).catch(function () {}); return closed; })
+        .then(function () { ownAdAt = Date.now(); AdMob.showRewardVideoAd().then(function () { earned = true; }).catch(function () {}); return closed; })
         .then(function () {
           if (!earned) return "skipped";
           // Google's callback reaches the server within seconds; wait for it (max ~20 s).
@@ -433,6 +439,7 @@
       lastShownActiveMs = activeMs;
       shownThisSession += 1;
       isPrepared = false;
+      ownAdAt = Date.now();
       AdMob.showInterstitial().catch(function () {});
       // Preload the next one immediately so the following transition
       // doesn't have to wait on a network round-trip.
@@ -463,6 +470,7 @@
       if (shownThisSession > 0 && activeMs - lastShownActiveMs < 30000) return;
       popupShown += 1;
       popupLastAt = Date.now();
+      ownAdAt = popupLastAt;
       popupNextAt = activeMs + randomBetween(POPUP.gapMs, [480000, 900000]);
       var lang = document.documentElement.lang === "fr" ? "fr" : "en";
       popupShell.sponsorPopup({ lang: lang, seconds: POPUP.countdownSeconds || 5 }).catch(function () {});

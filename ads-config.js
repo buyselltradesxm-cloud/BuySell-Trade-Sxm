@@ -121,9 +121,11 @@ window.AdsConfig = {
     appOpenOptions: {
       minLoadMs: 3000,        // launch ad: never before the app had 3 s to paint
       coldWindowMs: 8000,     // launch ad: shown when ready up to 8 s after launch, if the user has not tapped yet (later felt abrupt)
-      resumeAfterMs: 300000,  // back in the app after 5 min away (owner, 2026-12-15); shorter absences show no ad
-      cooldownMs: 180000,     // never two open ads within 3 minutes (owner, 2026-12-14: fewer ads, users stay)
-      maxPerSession: 4
+      // Every time the user comes back into the app, both stores (owner, 2026-12-20). The 2 s only
+      // ignores system flickers; returns from our own full-screen ads never count (native-admob.js).
+      resumeAfterMs: 2000,
+      cooldownMs: 0,
+      maxPerSession: 1000
     },
 
     /* Interstitial eligibility is checked only at natural transitions

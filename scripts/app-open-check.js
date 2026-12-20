@@ -72,6 +72,16 @@ async function launch({ loadMs, tapAtMs, consentMs = 0, opts = {}, steps = [], r
   // Fix 2: an ad older than maxAgeMs is reloaded instead of shown stale.
   assert.equal(await launch({ loadMs: 20, tapAtMs: 10, opts: Object.assign({ maxAgeMs: 100, reloadMs: 50 }, resume),
     steps: [[50, 'hide'], [300, 'show']], runMs: 700 }), 1, 'expired ad: reloaded, then shown');
+  // Every return shows the ad (owner, 2026-12-20, both stores), but not a return from our own ad.
+  const every = { cooldownMs: 0, resumeAfterMs: 100, coldWindowMs: 1, maxPerSession: 1000, ownAdGapMs: 300 };
+  assert.equal(await launch({ loadMs: 20, opts: every,
+    steps: [[50, 'hide'], [200, 'show'], [700, 'hide'], [1500, 'show'], [2000, 'hide'], [2200, 'show']], runMs: 2500 }), 3, 'every return: ad each time');
+  assert.equal(await launch({ loadMs: 20, opts: every,
+    steps: [[50, 'hide'], [200, 'show'], [250, 'hide'], [1500, 'show']], runMs: 1800 }), 1, 'page hid for our own ad: no second ad on its return');
+  for (const platform of ['android', 'ios']) {
+    assert.equal(await launch({ loadMs: 20, opts: Object.assign({ platform }, every),
+      steps: [[50, 'hide'], [200, 'show'], [700, 'hide'], [1500, 'show']], runMs: 1800 }), 2, platform + ': every return');
+  }
   // Pro timing gap: the account check finishes after the ad is ready.
   assert.equal(await launch({ loadMs: 20, proAt: 400, pro: true }), 0, 'late account check says Pro: not shown');
   assert.equal(await launch({ loadMs: 20, proAt: 400, pro: false }), 1, 'late account check says not Pro: shown then');
@@ -88,5 +98,5 @@ async function launch({ loadMs, tapAtMs, consentMs = 0, opts = {}, steps = [], r
   const late = await launch({ loadMs: 800, runMs: 1000, opts: { reports: true } });
   assert.equal(late.shown, 0, 'late ad not shown');
   assert.ok(late.reports.some(m => m.includes('android app open ready too late')), 'late ad reported');
-  console.log('app-open-check: 20 checks passed');
+  console.log('app-open-check: 24 checks passed');
 })().catch(e => { console.error(e.message); process.exit(1); });
