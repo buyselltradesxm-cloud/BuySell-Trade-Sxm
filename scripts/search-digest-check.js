@@ -1,7 +1,7 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
 const {transformSync,buildSync}=require('esbuild');
 function load(file,extra={}) {
-  const c={module:{exports:{}},URL,Intl,Response,Request,AbortSignal,TextEncoder,crypto,...extra};
+  const c={module:{exports:{}},require:p=>{if(p.endsWith('fetch-timeout.ts'))return {};throw new Error('unexpected require '+p);},URL,Intl,Response,Request,AbortSignal,TextEncoder,crypto,...extra};
   vm.createContext(c);vm.runInContext(transformSync(fs.readFileSync(path.join(__dirname,'..',file),'utf8'),{loader:'ts',format:'cjs',target:'es2022'}).code,c);return c.module;
 }
 const {buildDigestEmail,processDigests}=load('supabase/functions/_shared/search-digest.ts').exports;
