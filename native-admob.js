@@ -313,7 +313,7 @@
       AdMob.loadAppOpen({ adId: useBackup ? appOpenBackupId : appOpenAdId, isTesting: testing })
         .then(function () {
           openReady = true; openLoading = false; openLoadedAt = Date.now();
-          if (coldLateWatch) { coldLateWatch = false; noteAdIssue("app open ready too late", { message: "after the " + OPEN_COLD_WINDOW_MS + " ms launch window" }); }
+          if (coldLateWatch || (platform === "android" && coldPending && Date.now() > coldDeadline)) { coldLateWatch = false; noteAdIssue("app open ready too late", { message: "after the " + OPEN_COLD_WINDOW_MS + " ms launch window" }); }
           tryColdOpen();
           if (Date.now() < resumeWaitUntil) { resumeWaitUntil = 0; showAppOpen(); }
         })
