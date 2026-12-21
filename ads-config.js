@@ -224,6 +224,7 @@ window.AdsConfig = {
       end: "2026-12-31",
       sponsor: "Your advertiser name",
       url: "https://example.com",
+      website: "",                                 // the sponsor's website when url is WhatsApp: adds a "Visit website" button
       image: "/ads/example-1200x300.jpg",          // optional; remove line for text-only
       alt: { fr: "Texte alternatif de l’image", en: "Image alt text" },
       headline: { fr: "Titre de la publicité", en: "Ad headline" },
@@ -246,6 +247,7 @@ window.AdsConfig = {
       id: "majesty-car-rental",
       sponsor: "Majesty Car Rental",
       url: "https://wa.me/17215503417",
+      website: "https://majestycarrental.com/",
       video: "/ads/majesty-experience.mp4?v=small",   // the Majesty Experience (Tahoe), plays muted
       image: "/ads/majesty-video-poster.webp",          // shown until the video starts
       seconds: 25,                                       // stays longer than the photos (8 s)
@@ -259,6 +261,7 @@ window.AdsConfig = {
       id: "majesty-arrival",
       sponsor: "Majesty Car Rental",
       url: "https://wa.me/17215503417",
+      website: "https://majestycarrental.com/",
       image: "/ads/majesty-arrival-rail.webp",           // 724 x 2172 flyer
       fit: "contain",                                    // flyer with text: show it whole, never cut the edges
       aspect: "724 / 2172",                              // box takes the flyer's shape: no black bars

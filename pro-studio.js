@@ -14,7 +14,8 @@ const STUDIO_MAX_ITEMS = 20;
 const STUDIO_MAX_LINES = 40;
 const STUDIO_MAX_PHOTOS = 20; // Studio Pro is for Pro plans only, which get 20 photos per listing
 // Keys stored on the listing itself rather than in details.f.
-const STUDIO_LISTING_KEYS = new Set(["title", "price", "desc", "area", "phone", "cur"]);
+// website belongs to the business profile: the form only edits it (studioSaveWebsite).
+const STUDIO_LISTING_KEYS = new Set(["title", "price", "desc", "area", "phone", "cur", "website"]);
 const STUDIO_VEHICLE_KEYS = new Set(["year", "km", "color", "fuel", "transmission"]);
 
 function tr(pair){ return Array.isArray(pair) ? pair[state.lang === "fr" ? 0 : 1] : (pair || ""); }
@@ -72,6 +73,23 @@ const STUDIO_TEMPLATES = [
       SF.chips("equipment",["Équipements","Equipment"],[STUDIO_AC,["4x4","4x4","4x4"],["convertible","Cabriolet","Convertible"],["child-seat","Siège enfant","Child seat"],["carplay","CarPlay / Android Auto","CarPlay / Android Auto"]], {more:true}),
       SF.text("km",["Kilométrage inclus","Included mileage"],{ph:["Ex. Illimité","E.g. Unlimited"], more:true})]},
 
+  // One ad for the whole rental business, no car details (owner, 2026-12-21). It fills the public page (pro-page.js).
+  // Opened from the "Car rentals" tile, so it has no tile of its own.
+  {id:"rentalbiz", icon:"car", cat:"locvoit", hidden:true, biz:"location",
+    modes:[["Une seule annonce pour toute la flotte.","One ad for your whole fleet."],["Ajouter des voitures","Add cars one by one"],["Une annonce par voiture.","One ad for each car."]],
+    l:["Entreprise de location","Car rental business"], s:["",""], sub:()=>"rental-car",
+    one:["ma page","my page"], many:["pages","pages"], add:["",""], unit:["/ jour","/ day"],
+    shared:[SF.area(["Zone principale","Main area"]), SF.phone(["WhatsApp de réservation","Booking WhatsApp"]), SF.cur(),
+      {...SF.hours("hours",["Horaires","Opening hours"]), more:true}],
+    item:[SF.title(["Nom de l'entreprise","Business name"],["Ex. Island Car Rental","E.g. Island Car Rental"]),
+      SF.chips("fleet",["Véhicules (facultatif)","Vehicles (optional)"],[["economy","Économiques","Economy"],["suv","SUV / 4x4","SUV / 4x4"],["seven","7 places et plus","7+ seats"],["luxury","Luxe","Luxury"],["convertible","Cabriolets","Convertibles"],["pickup","Pick-up","Pickups"],["van","Minibus","Vans"],["scooter","Scooters / quads","Scooters / ATVs"],["driver","VIP avec chauffeur","VIP with driver"]]),
+      SF.chips("handover",["Livraison (facultatif)","Delivery (optional)"],[["airport-sxm","Aéroport Juliana","Juliana Airport"],["airport-gce","Aéroport Grand Case","Grand Case Airport"],["port","Port","Port"],["hotel","À l'hôtel","At your hotel"]]),
+      SF.money("price",["Prix à partir de, par jour (facultatif)","Price from, per day (optional)"],{ph:["Vide = prix sur demande","Empty = price on request"]}),
+      SF.desc(),
+      SF.chips("included",["Inclus","Included"],[["insurance","Assurance de base","Basic insurance"],["unlimited","Kilométrage illimité","Unlimited mileage"],["assistance","Assistance 24/7","24/7 roadside assistance"],["second-driver","2e conducteur gratuit","Free second driver"],["child-seat","Siège enfant","Child seat"],["free-cancel","Annulation gratuite","Free cancellation"]],{more:true}),
+      SF.text("deposit",["Caution","Deposit"],{half:true, ph:["Ex. 500 $","E.g. $500"], more:true}),
+      SF.text("minAge",["Âge minimum","Minimum age"],{half:true, ph:["Ex. 21 ans","E.g. 21"], more:true})]},
+
   {id:"vehicles", icon:"tag", cat:"voit", multi:true, vehicle:true,
     l:["Véhicules à vendre","Vehicles for sale"], s:["Voitures, motos, bateaux","Cars, motorbikes, boats"],
     one:["véhicule","vehicle"], many:["véhicules","vehicles"], add:["Ajouter un véhicule","Add a vehicle"],
@@ -98,6 +116,26 @@ const STUDIO_TEMPLATES = [
       SF.num("length",["Longueur (pieds)","Length (feet)"],{half:true, when:(v)=>["boat","jetski"].includes(v.kind)}),
       SF.num("engineHours",["Heures moteur","Engine hours"],{half:true, when:(v)=>["boat","jetski"].includes(v.kind)}),
       SF.money("price",["Prix","Price"],{req:true}), SF.desc()]},
+
+  // The same for real estate: one ad for the whole agency, opened from the "Real estate" tile (owner, 2026-12-21).
+  {id:"realbiz", icon:"home", cat:"immo", hidden:true, biz:"immo",
+    modes:[["Une page pour toute votre agence.","One page for your whole agency."],["Ajouter des biens","Add properties one by one"],["Une annonce par bien.","One ad for each property."]],
+    l:["Agence immobilière","Real estate agency"], s:["",""], sub:()=>"immo-other",
+    one:["ma page","my page"], many:["pages","pages"], add:["",""], unit:()=>null,
+    shared:[SF.area(["Bureau ou zone principale","Office or main area"]), SF.phone(["WhatsApp de l'agence","Agency WhatsApp"]), SF.cur(),
+      {...SF.hours("hours",["Horaires","Opening hours"]), more:true}],
+    item:[SF.title(["Nom de l'agence","Agency name"],["Ex. Island Homes","E.g. Island Homes"]),
+      SF.chips("offers",["Vos services (facultatif)","Your services (optional)"],[["sale","Vente","Sales"],["rent","Location à l'année","Long-term rentals"],["seasonal","Location saisonnière","Vacation rentals"],["management","Gestion locative","Property management"],["valuation","Estimation gratuite","Free valuation"],["newbuild","Programmes neufs","New developments"],["business","Commerces et bureaux","Shops and offices"]]),
+      SF.chips("ptypes",["Types de biens (facultatif)","Property types (optional)"],[["apartment","Appartements","Apartments"],["villa","Villas","Villas"],["house","Maisons","Houses"],["studio","Studios","Studios"],["land","Terrains","Land"],["commercial","Locaux commerciaux","Commercial"]]),
+      SF.chips("zones",["Secteurs couverts (facultatif)","Areas covered (optional)"],[["fr","Côté français","French side"],["nl","Côté hollandais","Dutch side"],["anguilla","Anguilla","Anguilla"],["barths","Saint-Barthélemy","St. Barts"]]),
+      SF.money("saleFrom",["Ventes à partir de (facultatif)","Sales from (optional)"],{half:true}),
+      SF.money("rentFrom",["Loyers dès, par mois (facultatif)","Rentals from, per month (optional)"],{half:true}),
+      SF.money("nightFrom",["Saisonnier dès, par nuit (facultatif)","Vacation from, per night (optional)"],{half:true}),
+      SF.desc(),
+      SF.chips("languages",["Langues parlées","Languages spoken"],[["en","Anglais","English"],["fr","Français","French"],["nl","Néerlandais","Dutch"],["es","Espagnol","Spanish"],["ht","Créole haïtien","Haitian Creole"],["it","Italien","Italian"]],{more:true}),
+      SF.chips("extras",["Accompagnement","Support"],[["video","Visite vidéo","Video viewings"],["notary","Accompagnement notaire","Notary support"],["finance","Aide au financement","Financing help"],["abroad","Acheteurs à l'étranger","Overseas buyers"],["concierge","Conciergerie","Concierge"],["maintenance","Entretien et réparations","Maintenance and repairs"]],{more:true}),
+      SF.text("fees",["Honoraires d'agence","Agency fees"],{half:true, ph:["Ex. 5 %","E.g. 5%"], more:true}),
+      SF.text("licence",["N° carte professionnelle","Licence number"],{half:true, more:true})]},
 
   {id:"immo", icon:"home", cat:"immo", multi:true,
     l:["Immobilier","Real estate"], s:["Vente, location, saisonnier","Sale, rental, vacation"],
@@ -254,6 +292,8 @@ const STUDIO_ICONS = {
   camera:'<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
   back:'<path d="M15 18l-6-6 6-6"/>'
 };
+// Every activity can show the business website.
+STUDIO_TEMPLATES.forEach(t=>t.shared.push(SF.url("website",["Site internet (facultatif)","Website (optional)"],{ph:["Ex. mon-entreprise.com","E.g. my-business.com"]})));
 function studioIcon(name, size=22){
   return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${STUDIO_ICONS[name] || ""}</svg>`;
 }
@@ -280,10 +320,21 @@ function studioImgSrc(p){
   return typeof p?.dataUrl === "string" && p.dataUrl.startsWith("data:image/") ? p.dataUrl : safeUrl(p?.thumb || p?.url);
 }
 function studioNewItem(){ return {v:{}, photos:[]}; }
+function studioBizName(){ return String(state.user?.businessName || state.user?.name || "").trim(); }
+// The whole-business template of an activity ("location" -> rentalbiz), or that template itself.
+function studioBizTpl(id){ return STUDIO_TEMPLATES.find(t=>t.biz && (t.biz === id || t.id === id)) || null; }
+// The seller's own business ad, if already published: one per activity, so it is edited, not duplicated.
+function studioBizAd(id){ return L.find(l=>l.details?.tpl === id && isOwnListing(l)) || null; }
+function studioBizOpen(id){
+  const mine = studioBizAd(id);
+  if(mine) openEditListing(mine.id); else studioPickTemplate(id);
+}
 function studioDefaults(tpl){
   const shared = {cur: state.cur === "eur" ? "eur" : "usd",
-    phone: state.user?.businessWhatsapp || state.user?.businessPhone || ""};
-  return {userId: state.user?.id, tpl: tpl.id, shared, items:[studioNewItem()], open:0, editingId:null, busy:false};
+    phone: state.user?.businessWhatsapp || state.user?.businessPhone || "", website: state.user?.businessWebsite || ""};
+  const first = studioNewItem();
+  if(tpl.biz) first.v.title = studioBizName();
+  return {userId: state.user?.id, tpl: tpl.id, shared, items:[first], open:0, editingId:null, busy:false};
 }
 function studioRemaining(){
   const limit = listingLimitFor(state.user);
@@ -313,7 +364,7 @@ function openProStudio(){
 function studioPickTemplate(id){
   const tpl = studioTpl(id);
   if(!tpl) return;
-  try { localStorage.setItem("bst-studio-main", id); } catch(e){}
+  try { localStorage.setItem("bst-studio-main", tpl.biz || id); } catch(e){}
   studio = studioDefaults(tpl);
   renderStudio();
 }
@@ -325,7 +376,7 @@ function studioHome(){
   renderStudio();
 }
 function studioHasContent(){
-  return !!studio && (studio.items.some(it=>it.photos.length || Object.values(it.v).some(v=>!studioEmpty(v))));
+  return !!studio && (studio.items.some(it=>it.photos.length || Object.entries(it.v).some(([k, v])=>!studioEmpty(v) && !(k === "title" && v === studioBizName()))));
 }
 function studioClassicForm(){
   closeModal("proStudioModal");
@@ -339,7 +390,7 @@ function openStudioEdit(listing){
   const tpl = studioTpl(listing?.details?.tpl);
   if(!tpl || !isOwnListing(listing) || !studioCanUse()) return false;
   const f = listing.details.f && typeof listing.details.f === "object" ? listing.details.f : {};
-  const shared = {cur: listing.cur === "eur" ? "eur" : "usd", phone: listing.sellerPhone || "", area: listing.area || ""};
+  const shared = {cur: listing.cur === "eur" ? "eur" : "usd", phone: listing.sellerPhone || "", area: listing.area || "", website: state.user.businessWebsite || ""};
   const own = listing.details.own;
   const v = {title: listing.t || "", desc: typeof own === "string" ? own : listing.details.autoDesc ? "" : (listing.desc || ""), area: listing.area || ""};
   if(tpl.id === "location") v.rentalType = listing.sub || f.rentalType || "";
@@ -399,11 +450,13 @@ function studioHomeHTML(){
     </section>
     <div><h3 class="ps-h">${fr ? "Raccourcis par activité" : "Activity shortcuts"}</h3>
       <p class="ps-muted">${fr ? "Gagnez du temps avec un formulaire adapté à votre activité." : "Save time with a form tailored to your activity."}${main ? (fr ? " Votre activité principale est en premier." : " Your main activity comes first.") : ""}</p></div>
-    <div class="ps-tiles">${tpls.map(t=>`<button type="button" class="ps-tile${t.id === main ? " main" : ""}" data-click="studioPickTemplate" data-click-args='${dataArgs([t.id])}'>
+    <div class="ps-tiles">${tpls.map(t=>`<button type="button" class="ps-tile${t.id === main ? " main" : ""}" data-click="studioPickTemplate" data-click-args='${dataArgs([studioTileTarget(t.id)])}'>
       <span class="ps-ico">${studioIcon(t.icon)}</span><span class="ps-tn">${esc(tr(t.l))}</span><span class="ps-ts">${esc(tr(t.s))}</span></button>`).join("")}</div>
   </div>`;
 }
 
+// A business without its page yet starts with the page.
+function studioTileTarget(id){ const biz = studioBizTpl(id); return biz && !studioBizAd(biz.id) ? biz.id : id; }
 function studioEditorHTML(tpl){
   const fr = state.lang === "fr";
   const n = studio.items.length;
@@ -416,11 +469,13 @@ function studioEditorHTML(tpl){
   const items = studio.items.map((it, i)=>i === studio.open ? studioItemOpenHTML(tpl, it, i) : studioItemClosedHTML(tpl, it, i)).join("");
   const canAdd = tpl.multi && !editing && n < Math.min(STUDIO_MAX_ITEMS, remaining);
   const label = editing ? (fr ? "Enregistrer les modifications" : "Save changes")
+    : tpl.biz ? (fr ? "Publier ma page" : "Publish my page")
     : `${fr ? "Publier" : "Publish"} ${n} ${tr(n > 1 ? tpl.many : tpl.one)}`;
   const after = Number.isFinite(remaining) && !editing
     ? `<span class="ps-muted center">${fr ? `Après publication : ${Math.max(0, remaining - n)} offre(s) disponible(s)` : `After publishing: ${Math.max(0, remaining - n)} offer(s) left`}</span>` : "";
   return `<div class="ps-editor">
     <button type="button" class="ps-link back" data-click="studioHome">${studioIcon("back", 18)}${fr ? "Toutes les activités" : "All activities"}</button>
+    ${!editing && studioBizTpl(tpl.id) ? studioBizSwitchHTML(tpl.id) : ""}
     ${tpl.multi && !tpl.itemsFirst ? sharedCard : ""}
     ${tpl.multi ? `<h3 class="ps-h">${fr ? `Vos ${tr(tpl.many)}` : `Your ${tr(tpl.many)}`} (${n})</h3>` : ""}
     ${items}
@@ -435,6 +490,16 @@ function studioEditorHTML(tpl){
       ${editing ? "" : `<button type="button" class="ps-btn2" data-click="studioSaveDraft">${fr ? "Enregistrer le brouillon" : "Save draft"}</button>`}
       ${after}
     </footer>
+  </div>`;
+}
+
+// One ad for the whole business, or the cars / properties one by one.
+function studioBizSwitchHTML(id){
+  const fr = state.lang === "fr", biz = studioBizTpl(id), mine = studioBizAd(biz.id);
+  const card = (on, fn, args, title, text)=>`<button type="button" class="ps-mode${on ? " on" : ""}" aria-pressed="${on}" data-click="${fn}"${args}><b>${title}</b><span>${text}</span></button>`;
+  return `<div class="ps-modes">
+    ${card(id === biz.id, "studioBizOpen", ` data-click-args='${dataArgs([biz.id])}'`, mine ? (fr ? "Modifier ma page" : "Edit my page") : (fr ? "Annoncer mon entreprise" : "Advertise my business"), mine ? (fr ? "Votre page est en ligne." : "Your page is live.") : tr(biz.modes[0]))}
+    ${card(id === biz.biz, "studioPickTemplate", ` data-click-args='${dataArgs([biz.biz])}'`, tr(biz.modes[1]), tr(biz.modes[2]))}
   </div>`;
 }
 
@@ -738,6 +803,7 @@ function studioValidate(tpl, it){
   if(postFieldProfile(cat, sub).photosRequired && !it.photos.length) missing.push(fr ? "au moins une photo" : "at least one photo");
   const url = it.v.tour;
   if(url && !safeUrl(url)) missing.push(fr ? "lien valide (https://…)" : "valid link (https://…)");
+  if(!studioEmpty(studio.shared.website) && !websiteUrl(studio.shared.website)) missing.push(fr ? "site internet valide (ex. mon-entreprise.com)" : "valid website (e.g. my-business.com)");
   return missing.length ? `${fr ? "À compléter" : "Missing"} : ${missing.join(", ")}` : "";
 }
 function studioBuildListing(tpl, it, editing){
@@ -801,6 +867,17 @@ async function studioSaveOne(listing, photos, editing, userId){
   fresh.forEach((pi, k)=>{ listing.photos[pi] = up.full[k]; listing.thumbPhotos[pi] = up.thumbs[k] || up.full[k]; });
   return editing ? SB.updateListing(listing) : SB.insertListing(listing, userId);
 }
+// One website per business: changing it in any form changes it on every listing.
+async function studioSaveWebsite(text){
+  const website = websiteUrl(text), userId = state.user.id;
+  if(text === undefined || website === websiteUrl(state.user.businessWebsite)) return true; // undefined: draft saved before this field
+  if(state.user.provider === "supabase"){
+    const row = await SB.upsertProfile({business_website: website || null}).catch(()=>null);
+    if(!row || state.user?.id !== userId) return false;
+  }
+  state.user.businessWebsite = website;
+  return true;
+}
 async function studioPublish(){
   const tpl = studioTpl();
   if(!studio || !tpl || studio.busy) return;
@@ -835,6 +912,7 @@ async function studioPublish(){
     published.push(saved);
     session.items = session.items.filter(x=>x !== it);
   }
+  const websiteSaved = !published.length || await studioSaveWebsite(session.shared.website);
   session.busy = false;
   if(state.user?.id !== userId) return;
   published.forEach(l=>{
@@ -858,10 +936,13 @@ async function studioPublish(){
   if(published.length){
     await applyAutomaticIncludedBoosts({silent:true});
     render();
+    // The finished business page, with its Share button.
+    if(tpl.biz && typeof openBusinessPage === "function") openBusinessPage(userId);
   }
   showToast(editing ? (failed ? (fr ? "Modification non enregistrée. Réessayez." : "Changes not saved. Please retry.") : (fr ? "Annonce modifiée" : "Listing updated"))
     : failed ? (fr ? `${published.length} publiée(s), ${failed} à réessayer.` : `${published.length} published, ${failed} to retry.`)
     : (fr ? `${published.length} offre(s) publiée(s)` : `${published.length} offer(s) published`));
+  if(!websiteSaved) showToast(fr ? "Annonce enregistrée, mais pas le site internet. Ajoutez-le dans Mon profil." : "Listing saved, but not the website. Add it in My profile.");
 }
 
 /* ---------------- public listing page ---------------- */

@@ -183,18 +183,60 @@ function ppHoursHTML(list){
     <table>${STUDIO_DAYS.map((d, i) => `<tr${i === today ? ' class="is-today"' : ""}><th scope="row">${esc(d[state.lang === "fr" ? 1 : 2])}</th><td>${esc(String(hours[i] || "").trim().slice(0, 60) || ppT("Fermé", "Closed"))}</td></tr>`).join("")}</table></details>`;
 }
 
+// What each whole-business ad shows on the page: chip rows, "from" prices and small facts.
+const PP_BIZ = {
+  rentalbiz:{trade:"rental", intro:["Location de voitures à Saint-Martin / Sint Maarten. Réservez directement avec l'agence.", "Car rental in St. Martin / Sint Maarten. Book directly with the agency."],
+    rows:{fleet:["Véhicules", "Vehicles"], handover:["Livraison", "Delivery"], included:["Inclus", "Included"]},
+    facts:{deposit:["Caution", "Deposit"], minAge:["Âge minimum", "Minimum age"]}},
+  realbiz:{trade:"estate", intro:["Agence immobilière à Saint-Martin / Sint Maarten. Contactez-nous directement.", "Real estate agency in St. Martin / Sint Maarten. Contact us directly."],
+    rows:{offers:["Nos services", "Our services"], ptypes:["Types de biens", "Property types"], zones:["Secteurs", "Areas covered"], extras:["Accompagnement", "Support"], languages:["Langues parlées", "Languages spoken"]},
+    from:{saleFrom:["Ventes", "Sales", "", ""], rentFrom:["Location à l'année", "Long-term rentals", " / mois", " / month"], nightFrom:["Location saisonnière", "Vacation rentals", " / nuit", " / night"]},
+    facts:{fees:["Honoraires", "Agency fees"], licence:["Carte professionnelle", "Licence"]}}
+};
+const ppIsBiz = (l) => Object.hasOwn(PP_BIZ, l.details?.tpl || "");
+
+// The whole-business ad: photos, services and prices shown on the page itself.
+function ppBizHTML(biz, own){
+  const tpl = studioTpl(biz.details.tpl), f = biz.details.f || {}, show = PP_BIZ[tpl.id];
+  const chips = Object.keys(show.rows).map(k => {
+    const field = tpl.item.find(x => x.k === k);
+    const names = (Array.isArray(f[k]) ? f[k] : []).map(id => studioOption(field, id)).filter(Boolean).map(o => tr(o.slice(1, 3)));
+    return names.length ? `<div class="pp-biz-row"><b>${esc(ppPair(show.rows[k]))}</b><p>${names.map(n => `<span>${esc(n)}</span>`).join("")}</p></div>` : "";
+  }).join("");
+  const facts = Object.keys(show.facts).map(k => [ppPair(show.facts[k]), f[k]]).filter(x => typeof x[1] === "string" && x[1].trim());
+  const fr = state.lang === "fr";
+  const from = Object.entries(show.from || {}).filter(([k]) => ppNum(f[k])).map(([k, w]) =>
+    `<div><small>${esc(fr ? w[0] : w[1])}</small><b>${ppT("Dès", "From")} ${esc(listingMoney(ppNum(f[k]), biz.cur === "eur" ? "eur" : "usd"))}${esc(fr ? w[2] : w[3])}</b></div>`).join("");
+  // Owners are how an agency finds its next property: one tap, message already written.
+  const wa = whatsappNumber(biz.sellerPhone);
+  const owners = tpl.id === "realbiz" && wa && !own ? `<div class="pp-biz-owners"><div><b>${ppT("Vous avez un bien à vendre ou à louer ?", "Do you own a property to sell or rent out?")}</b>
+      <span>${ppT("Parlez-en directement avec l'agence.", "Talk to the agency directly.")}</span></div>
+    <a class="pp-btn pp-main" href="https://wa.me/${wa}?text=${encodeURIComponent(ppT("Bonjour, j'ai un bien à vendre ou à louer. J'ai trouvé votre agence sur Buy Sell Trade SXM.", "Hi, I have a property to sell or rent out. I found your agency on Buy Sell Trade SXM."))}" target="_blank" rel="noopener">${ppT("Confier mon bien", "List my property")}</a></div>` : "";
+  const photos = (biz.photos || []).map((u, i) => [safeUrl(u), safeUrl(biz.thumbPhotos?.[i] || u)]).filter(x => x[0]);
+  return `<section class="pp-biz">
+    ${photos.length ? `<div class="pp-biz-photos" tabindex="0" aria-label="Photos">${photos.map(([, small], i) => `<img src="${esc(i ? small : photos[0][0])}" alt="${esc(biz.t || "")}${i ? ` ${i + 1}` : ""}"${i ? ' loading="lazy"' : ""} data-click="openListing" data-click-args='${dataArgs([idKey(biz.id)])}'>`).join("")}</div>` : ""}
+    ${show.from ? (from ? `<div class="pp-biz-from">${from}</div>` : "") : `<div class="pp-biz-price">${listingPriceHTML(biz)}</div>`}
+    ${chips}
+    ${facts.length ? `<div class="pp-biz-facts">${facts.map(([k, v]) => `<span>${esc(k)}: <b>${esc(v)}</b></span>`).join("")}</div>` : ""}
+    ${owners}
+  </section>`;
+}
+
 function ppHeroHTML(p, own){
   const copy = PP_COPY[p.trade], i = state.lang === "fr" ? 0 : 1;
-  const latest = p.list[0];
+  const all = p.biz ? [p.biz, ...p.list] : p.list;
+  const latest = all[0];
   const logo = latest?.sellerLogo;
   const count = p.list.length;
-  const areas = [...new Set(p.list.map(l => l.area).filter(Boolean))];
-  const updated = Math.max(0, ...p.list.map(l => Date.parse(l.createdAt || "") || 0));
-  const phone = String(p.list.find(l => String(l.sellerPhone || "").trim())?.sellerPhone || "").trim();
+  const own2 = String(p.biz?.details.own || "").trim();
+  const areas = [...new Set(all.map(l => l.area).filter(Boolean))];
+  const updated = Math.max(0, ...all.map(l => Date.parse(l.createdAt || "") || 0));
+  const phone = String(all.find(l => String(l.sellerPhone || "").trim())?.sellerPhone || "").trim();
   const dial = phone.replace(/[^\d+]/g, ""), wa = whatsappNumber(phone);
   const hello = ppT(`Bonjour, je vous contacte depuis votre page sur Buy Sell Trade SXM : ${ppUrl(p.sellerId)}`,
     `Hi, I'm contacting you from your page on Buy Sell Trade SXM: ${ppUrl(p.sellerId)}`);
-  const pro = p.list.some(l => l.pro);
+  const pro = all.some(l => l.pro);
+  const site = all.map(sellerWebsite).find(Boolean) || "";
   return `<header class="pp-hero">
     <div class="pp-id">
       ${logo ? `<img class="pp-logo" src="${esc(logo)}" alt="">` : `<span class="pp-logo pp-initial" aria-hidden="true">${esc(p.name.trim().charAt(0).toUpperCase() || "?")}</span>`}
@@ -203,21 +245,23 @@ function ppHeroHTML(p, own){
         <h2>${esc(p.name)}</h2>
       </div>
     </div>
-    <p>${copy.intro[i]}</p>
+    <p class="pp-intro">${own2 ? esc(own2) : p.biz && !count ? PP_BIZ[p.biz.details.tpl].intro[i] : copy.intro[i]}</p>
     <div class="showroom-stats">
-      <span><b>${count}</b> ${copy.items[i][count > 1 ? 1 : 0]}</span>
+      ${count || !p.biz ? `<span><b>${count}</b> ${copy.items[i][count > 1 ? 1 : 0]}</span>` : ""}
       ${areas.length ? `<span>${esc(areas.slice(0, 3).join(" · "))}${areas.length > 3 ? " …" : ""}</span>` : ""}
       ${updated ? `<span>${ppT("Mis à jour le", "Updated")} ${esc(new Date(updated).toLocaleDateString(state.lang === "fr" ? "fr-FR" : "en-US", {day:"numeric", month:"short"}))}</span>` : ""}
     </div>
     <div class="pp-actions">
       ${wa && !own ? `<a class="pp-btn pp-wa" href="https://wa.me/${wa}?text=${encodeURIComponent(hello)}" target="_blank" rel="noopener">WhatsApp</a>` : ""}
       ${dial && !own ? `<a class="pp-btn" href="tel:${esc(dial)}">${ppT("Appeler", "Call")}</a>` : ""}
+      ${site ? `<a class="pp-btn" href="${esc(site)}" target="_blank" rel="noopener nofollow ugc">${ppT("Site internet", "Website")}</a>` : ""}
       <button type="button" class="pp-btn" data-click="shareProPage">${ppT("Partager la page", "Share this page")}</button>
+      ${own && p.biz ? `<button type="button" class="pp-btn pp-main" data-click="openEditListing" data-click-args='${dataArgs([idKey(p.biz.id)])}'>${ppT("Modifier ma page", "Edit my page")}</button>` : ""}
       ${own && typeof openProStudio === "function" ? `<button type="button" class="pp-btn pp-main" data-click="openProStudio">${ppT("Ajouter des annonces", "Add listings")}</button>` : ""}
       ${latest && !own ? window.SellerFollows?.buttonHTML(latest) || "" : ""}
     </div>
     ${latest ? window.SellerTrust?.cardHTML(latest) || "" : ""}
-    ${ppHoursHTML(p.list)}
+    ${ppHoursHTML(all)}
     ${own ? `<p class="pp-own-tip">${ppT("Votre page publique. Partagez son lien sur Facebook, Instagram et WhatsApp : vos clients voient tout votre stock au même endroit.", "Your public page. Share its link on Facebook, Instagram and WhatsApp: customers see all your stock in one place.")}</p>` : ""}
   </header>`;
 }
@@ -297,21 +341,27 @@ async function shareProPage(){
 }
 
 function openBusinessPage(sellerId, syncUrl = true){
-  const list = businessListings(sellerId);
+  let list = businessListings(sellerId);
   const own = idKey(state.user?.id) === idKey(sellerId) && state.user?.accountType === "business";
   if(!list.length && !own){ showToast(ppT("Aucune annonce publique pour ce vendeur.", "No public listings for this seller.")); return; }
   list.sort((a, b) => (Date.parse(b.createdAt || "") || 0) - (Date.parse(a.createdAt || "") || 0));
   const isBusiness = own || list.some(l => l.pro);
   const keep = proPage && idKey(proPage.sellerId) === idKey(sellerId) && !syncUrl ? proPage : null;
-  const name = (list[0] && (list[0].businessName || sellerName(list[0]))) || state.user?.businessName || state.user?.name || "";
-  proPage = {sellerId, trade:ppTrade(list, isBusiness), name, list,
+  const trade = ppTrade(list, isBusiness);
+  // Whole-business ads are shown on top, not in the stock; the page's own trade comes first.
+  const bizAds = list.filter(ppIsBiz).sort((a, b) => (PP_BIZ[b.details.tpl].trade === trade) - (PP_BIZ[a.details.tpl].trade === trade));
+  const biz = bizAds[0] || null;
+  list = list.filter(l => !ppIsBiz(l));
+  const name = (biz && biz.t) || (list[0] && (list[0].businessName || sellerName(list[0]))) || state.user?.businessName || state.user?.name || "";
+  proPage = {sellerId, trade, name, list, biz,
     q:keep?.q || "", facet:keep?.facet || "", pick:keep?.pick || "", sort:keep?.sort || "new"};
   if(syncUrl){ ensureOverlayHistoryEntry(); history.replaceState({bstOverlay:true}, "", ppUrl(sellerId)); }
   closeModal("profileModal");
   document.getElementById("detailTitle").textContent = name;
   document.getElementById("detailBody").innerHTML = `<section class="pp-page pp-${proPage.trade}">
     ${ppHeroHTML(proPage, own)}
-    ${list.length ? ppToolbarHTML(proPage) : `<div class="showroom-empty"><b>${ppT("Votre page est prête", "Your page is ready")}</b>${ppT("Elle s'affiche dès votre première annonce publiée.", "It goes live with your first published listing.")}</div>`}
+    ${bizAds.map(b => ppBizHTML(b, own)).join("")}
+    ${list.length ? ppToolbarHTML(proPage) : biz ? "" : `<div class="showroom-empty"><b>${ppT("Votre page est prête", "Your page is ready")}</b>${ppT("Elle s'affiche dès votre première annonce publiée.", "It goes live with your first published listing.")}</div>`}
   </section>`;
   ppRenderResults();
   openModal("detailModal");
@@ -341,7 +391,8 @@ function ppAgencies(trade){
     if(!list.length || !list.some(l => l.pro) || ppTrade(list, true) !== trade) return;
     list.sort((a, b) => (Date.parse(b.createdAt || "") || 0) - (Date.parse(a.createdAt || "") || 0));
     const logo = (list.find(l => l.sellerLogo) || {}).sellerLogo || "";
-    found.push({sellerId, name:list[0].businessName || sellerName(list[0]) || "", logo, count:list.length, cover:mediaFor(list[0])});
+    const bizAds = list.filter(ppIsBiz), biz = bizAds.find(l => PP_BIZ[l.details.tpl].trade === trade);
+    found.push({sellerId, name:biz?.t || list[0].businessName || sellerName(list[0]) || "", logo, count:list.length - bizAds.length, cover:mediaFor(biz || list[0])});
   });
   return found.sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
 }
@@ -353,7 +404,7 @@ function openAgencyDirectory(trade, syncUrl = true){
   const words = PP_COPY[trade].items[state.lang === "fr" ? 0 : 1];
   const cards = agencies.map(a => `<article class="pp-agency" data-click="openBusinessPage" data-click-args='${dataArgs([a.sellerId])}' tabindex="0" role="link">
       ${a.logo ? `<img class="pp-logo" src="${esc(a.logo)}" alt="">` : `<span class="pp-logo pp-initial" aria-hidden="true">${esc(a.name.trim().charAt(0).toUpperCase() || "?")}</span>`}
-      <span class="pp-agency-words"><b>${esc(a.name)}</b><small>${a.count} ${esc(a.count === 1 ? words[0] : words[1])}</small></span>
+      <span class="pp-agency-words"><b>${esc(a.name)}</b><small>${a.count ? `${a.count} ${esc(a.count === 1 ? words[0] : words[1])}` : ppT("Voir la page", "View page")}</small></span>
       ${a.cover?.img ? `<img class="pp-agency-cover" src="${esc(a.cover.img)}" alt="" loading="lazy">` : ""}
       <span class="pp-agency-go" aria-hidden="true">›</span>
     </article>`).join("");

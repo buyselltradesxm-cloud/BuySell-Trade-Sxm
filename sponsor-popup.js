@@ -16,13 +16,14 @@
   }
 
   function show(ad) {
-    var host = new URL(ad.url).hostname.replace(/^www\./, "");
+    var host = new URL(ad.website || ad.url).hostname.replace(/^www\./, "");
     var image = document.getElementById("image");
     var visit = document.getElementById("visit");
     var close = document.getElementById("close");
     document.getElementById("tag").textContent = fr ? "Publicité" : "Sponsored";
     document.getElementById("flyer").href = ad.url;
-    visit.href = ad.url;
+    var site = /^https:\/\//.test(ad.website || "") ? ad.website : "";
+    visit.href = site || ad.url;
     visit.textContent = fr ? "Visiter le site ›" : "Visit website ›";
     var small = document.createElement("small");
     small.textContent = host;

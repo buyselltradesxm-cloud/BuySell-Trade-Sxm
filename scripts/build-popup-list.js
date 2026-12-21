@@ -55,7 +55,8 @@ async function build() {
         .webp({ quality: 82 }).toFile(path.join(builtDir, out));
       image = "/ads/popups/built/" + encodeURIComponent(out);
     }
-    ads.push({ id: base, image, url, title: lines[1] || "", text: lines[2] || "" });
+    // line 4: the sponsor's website when line 1 is something else (WhatsApp)
+    ads.push({ id: base, image, url, title: lines[1] || "", text: lines[2] || "", website: lines[3] ? linkFor("", lines[3]) : "" });
   }
   fs.writeFileSync(path.join(folder, "list.json"), JSON.stringify({ ads }, null, 1) + "\n");
   return ads;
@@ -68,6 +69,7 @@ function selfTest() {
   assert.strictEqual(linkFor("majesty", "https://wa.me/17215503417\n"), "https://wa.me/17215503417");
   assert.strictEqual(linkFor("majesty", "javascript:alert(1)"), "");
   assert.strictEqual(linkFor("majesty", "http://example.com"), "");
+  assert.strictEqual(linkFor("", "https://majestycarrental.com"), "https://majestycarrental.com/");
   assert.strictEqual(linkFor("korekdigitalmarketing.com", "\nKorek Digital Marketing\nWebsites"), "https://korekdigitalmarketing.com/");
   console.log("build-popup-list self-test OK");
 }

@@ -176,6 +176,18 @@
   }
 
   // ---- renderers -------------------------------------------------
+  // Every sponsor can have a website next to its main link (often WhatsApp). null: none, or the same address.
+  function siteLink(c, slot) {
+    var site = safeHttpUrl(c.website);
+    if (!site || site === c.url) return null;
+    var a = el("a", "ad-site", lang() === "fr" ? "Visiter le site ›" : "Visit website ›");
+    a.href = site;
+    a.target = "_blank";
+    a.rel = "sponsored noopener nofollow";
+    a.setAttribute("aria-label", a.textContent.replace(" ›", "") + (c.sponsor ? ": " + c.sponsor : ""));
+    a.addEventListener("click", function () { track("ad_click", { slot: slot, type: "website", id: c.id }); });
+    return a;
+  }
   function flag(text, cls) {
     var f = el("span", "ad-flag" + (cls ? " " + cls : ""), text);
     return f;
@@ -379,7 +391,7 @@
     var frame = el("div", "ad-reel-frame");
     frame.appendChild(picture);
     frame.appendChild(show.tap);
-    [frame, bar, text].forEach(function (part) { card.appendChild(part); });
+    [frame, bar, text, siteLink(c, key)].forEach(function (part) { if (part) card.appendChild(part); });
     mount(container, card, "campaign", c.id);
     track("ad_impression", { slot: key, type: "campaign", id: c.id });
   }
@@ -451,7 +463,9 @@
       caption.appendChild(document.createTextNode(L(note.text)));
       a.appendChild(caption);
     }
-    mount(container, a, "campaign", c.id);
+    var site = siteLink(c, key), unit = a;
+    if (site) { unit = el("div", "ad-with-site"); unit.appendChild(a); unit.appendChild(site); }
+    mount(container, unit, "campaign", c.id);
     track("ad_impression", { slot: key, type: "campaign", id: c.id });
   }
 
@@ -684,7 +698,7 @@
       var mapped = rows.filter(function (r) { return r.active !== false; }).map(function (r) {
         return {
           id: r.id, placements: r.placements || [], weight: r.weight == null ? 1 : r.weight,
-          start: r.start_date, end: r.end_date, sponsor: r.sponsor, url: r.url, image: r.image,
+          start: r.start_date, end: r.end_date, sponsor: r.sponsor, url: r.url, website: r.website, image: r.image,
           alt: { fr: r.alt_fr, en: r.alt_en },
           headline: { fr: r.headline_fr, en: r.headline_en },
           text: { fr: r.text_fr, en: r.text_en },
@@ -726,6 +740,8 @@
     a.style.height = h + "px";
     a.style.width = Math.min(box.clientWidth || 320, Math.round(h * ratio[0] / ratio[1])) + "px";
     box.replaceChildren(a);
+    var site = siteLink(c, "rail-feed");
+    if (site) box.appendChild(site);
     box.setAttribute("data-ad-state", "filled");
     track("ad_impression", { slot: "rail-feed", type: "campaign", id: c.id });
   }
@@ -739,9 +755,11 @@
       if (!box || i >= ads.length || getComputedStyle(box).display === "none") return;
       var c = ads[(railStep + i) % ads.length];
       wait = Math.max(wait, c.seconds || base);
-      box.replaceChildren(railLink(c, side));
-      // aspect: the box takes the picture's shape (still capped by the screen height in CSS)
-      box.style.aspectRatio = c.aspect || "";
+      var ad = railLink(c, side), site = siteLink(c, "rail-" + side);
+      box.replaceChildren(ad);
+      if (site) box.appendChild(site);
+      // aspect: the ad takes the picture's shape (still capped by the screen height in CSS)
+      ad.style.aspectRatio = c.aspect || "";
       box.style.height = c.aspect ? "auto" : "";
       box.style.minHeight = c.aspect ? "0" : "";
       box.classList.add("ad-rail-filled");
@@ -872,7 +890,19 @@
       /* side columns: as tall as the screen below the sticky header (top:118px) */
       /* side columns: same tall box as the page's placeholder cards, the ad fills it edge to edge */
       ".ad-rail.ad-rail-filled{width:100%;max-width:280px;height:min(620px,calc(100vh - 136px));min-height:420px;max-height:calc(100vh - 136px);background:#132a2e;}",
-      ".ad-rail-link{position:relative;display:block;height:100%;color:#fff;text-decoration:none;animation:ad-rail-in .5s ease;}",
+      ".ad-site{display:flex;align-items:center;justify-content:center;flex:none;min-height:44px;padding:8px 12px;border-radius:999px;background:var(--sea-deep,#0a5a66);color:#fff;font-size:14px;font-weight:800;line-height:1.2;text-align:center;text-decoration:none;}",
+      ".ad-site:focus-visible{outline:3px solid #F2B705;outline-offset:-3px;}",
+      /* phones: on the same line as the main link, so the card stays compact */
+      ".ad-reel-card{position:relative;}",
+      ".ad-reel-card .ad-site{position:absolute;right:10px;bottom:5px;min-height:34px;padding:6px 14px;font-size:13px;}",
+      ".ad-reel-text:has(+.ad-site) b{margin-top:8px;}",
+      "@media(max-width:374px){.ad-reel-card .ad-site{position:static;margin:0 12px 10px;}.ad-reel-text:has(+.ad-site) b{margin-top:0;}}",
+      ".ad-with-site>.ad-site{margin-top:8px;}",
+      ".ad-rail .ad-site{border-radius:0;background:#F2B705;color:#0A1F3B;}",
+      ".rail-feed .ad-site{align-self:stretch;}",
+      ".ad-rail.ad-rail-filled{display:flex;flex-direction:column;}",
+      "@media(max-width:1023px){.ad-rail.ad-rail-filled{display:none;}}",
+      ".ad-rail-link{position:relative;display:block;flex:1 1 auto;min-height:0;color:#fff;text-decoration:none;animation:ad-rail-in .5s ease;}",
       "@keyframes ad-rail-in{from{opacity:0}to{opacity:1}}",
       "@media(prefers-reduced-motion:reduce){.ad-rail-link{animation:none;}}",
       ".ad-rail-media{position:absolute;inset:0;overflow:hidden;}",
@@ -951,7 +981,7 @@
       ".mobile-sticky-ad:has(.ad-network:not(.ad-on)){visibility:hidden;pointer-events:none;}",
       /* in-grid card: span the full row of the results grid */
       ".feed-ad{grid-column:1/-1;}",
-      ".rail-feed[data-ad-state=filled]{display:flex;justify-content:center;padding:12px;border-radius:14px;background:#0A1F3B;}",
+      ".rail-feed[data-ad-state=filled]{display:flex;flex-direction:column;align-items:center;gap:12px;padding:12px;border-radius:14px;background:#0A1F3B;}",
       ".rail-feed .ad-rail-link{border-radius:10px;overflow:hidden;container-type:inline-size;max-width:100%;}",
       "@media(min-width:1024px){.rail-feed{display:none!important;}}",
       /* dismissible sticky bottom banner */
@@ -1009,9 +1039,11 @@
       ".ad-reel-text b{font-size:13px;color:var(--sea-deep,#0a5a66);}",
       /* wide screens: a full-width sponsor banner, slideshow left, text + button right (tall videos keep a narrow frame) */
       "@media(min-width:900px){",
-      "  .ad-reel-card{max-width:900px;display:grid;grid-template-columns:minmax(0,480px) 1fr;grid-template-rows:auto 1fr;}",
+      "  .ad-reel-card{max-width:900px;display:grid;grid-template-columns:minmax(0,480px) 1fr;grid-template-rows:auto 1fr auto;}",
+      "  .ad-reel-card .ad-site{position:static;grid-column:2;justify-self:start;margin:0 26px 26px;min-height:44px;padding:8px 18px;font-size:15px;background:transparent;color:var(--sea-deep,#0a5a66);border:2px solid currentColor;}",
+      "  .ad-reel-text:has(+.ad-site){padding-bottom:10px;}",
       "  .ad-reel-card.ad-reel-tall{max-width:640px;grid-template-columns:260px 1fr;}",
-      "  .ad-reel-frame{grid-row:1/3;}",
+      "  .ad-reel-frame{grid-row:1/4;}",
       "  .ad-reel-bar{grid-column:2;align-self:start;padding:16px 18px 0;}",
       "  .ad-reel-text{grid-column:2;justify-content:center;gap:8px;padding:8px 26px 26px;}",
       "  .ad-reel-text strong{font-size:24px;}",

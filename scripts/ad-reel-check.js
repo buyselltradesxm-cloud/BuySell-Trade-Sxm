@@ -4,7 +4,7 @@ const assert = require("assert"), fs = require("fs"), path = require("path");
 const { chromium } = require("playwright");
 const root = path.join(__dirname, "..");
 const types = { ".js": "text/javascript; charset=utf-8", ".webp": "image/webp", ".jpeg": "image/jpeg", ".mp4": "video/mp4" };
-const campaign = { id: "majesty-car-rental", active: true, placements: ["feed", "content-1"], weight: 1, sponsor: "Majesty Car Rental", url: "https://wa.me/17215503417", image: "/ads/majesty-rental-wide.webp",
+const campaign = { id: "majesty-car-rental", active: true, placements: ["feed", "content-1"], weight: 1, sponsor: "Majesty Car Rental", url: "https://wa.me/17215503417", website: "https://majestycarrental.com/", image: "/ads/majesty-rental-wide.webp",
   headline_fr: "Louez votre voiture à SXM", headline_en: "Rent your car in SXM", text_fr: "Véhicules 5 ou 7 places selon le modèle. Demandez tarifs et disponibilités sur WhatsApp.",
   text_en: "5- or 7-seat vehicles, depending on the model. Ask for rates and availability on WhatsApp.", cta_fr: "Demander un devis sur WhatsApp", cta_en: "Get a quote on WhatsApp" };
 const order = ["majesty-rental-wide.webp", "majesty-arrival-square.webp", "video", "majesty-rental-flyer.webp"];
@@ -111,6 +111,7 @@ function serve(route) {
     await shows(order[0]);
     assert.strictEqual(page.context().pages().length, 1, "a control tap must not open the link");
     assert.strictEqual(await page.locator(".ad-reel-text").getAttribute("href"), campaign.url);
+    assert.strictEqual(await page.locator(".ad-reel-card > .ad-site").getAttribute("href"), campaign.website);
     if (process.argv[2] && !appWithoutVisibility) {
       for (const i of [0, 1, 2]) {
         await dots.nth(i).click();

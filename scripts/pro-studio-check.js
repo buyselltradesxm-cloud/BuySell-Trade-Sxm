@@ -22,6 +22,34 @@ const user=(extra={})=>({id:'qa-biz',name:'Owner',businessName:'Island Pro',acco
 
   // Car rental: one car with a photo, duplicated, published as two listings.
   await page.getByRole('button',{name:/Location de voitures/}).click();
+  // Whole-business ad first: name filled in, no car details, then the public page opens.
+  assert.equal(await page.inputValue('#ps-i0-title'),'Island Pro');
+  await page.selectOption('#ps-s0-area','Marigot');
+  await page.getByRole('button',{name:'SUV / 4x4',exact:true}).click();
+  // Optional website: typed without https, refused when it is not an address, shown as a safe link.
+  assert.deepEqual(await page.evaluate(()=>['my-shop.com','http://my-shop.com/a','javascript:alert(1)','hello','a b.com','https://x@evil.com',''].map(websiteUrl)),
+    ['https://my-shop.com/','https://my-shop.com/a','','','','','']);
+  await page.fill('#ps-s0-website','not a site');
+  await page.locator('#psPhotos0').setInputFiles({name:'biz.png',mimeType:'image/png',buffer:png});
+  await page.locator('.ps-photo img').first().waitFor();
+  await page.locator('.ps-publish').click();
+  assert.match(await page.locator('.ps-item-open .ps-err').innerText(),/site internet/);
+  await page.fill('#ps-s0-website','my-shop.com');
+  await page.locator('.ps-publish').click();
+  await page.locator('.pp-biz').waitFor();
+  assert.equal(await page.locator('.pp-actions a',{hasText:'Site internet'}).getAttribute('href'),'https://my-shop.com/');
+  // One website for the business: saved on the profile, shown on every Pro listing, gone when Pro ends.
+  const web=await page.evaluate(()=>{const l=L.find(x=>x.details?.tpl==='rentalbiz'),other={pro:true,ownerId:'x',sellerId:'x',sellerWebsite:'https://their-shop.com/'};
+    return [state.user.businessWebsite,sellerWebsiteHTML(l),sellerWebsite(other),sellerWebsite({...other,pro:false}),sellerWebsite({...other,sellerWebsite:'javascript:alert(1)'})];});
+  assert.equal(web[0],'https://my-shop.com/');assert.match(web[1],/href="https:\/\/my-shop\.com\/"[^>]*>Voir le site internet/);assert.deepEqual(web.slice(2),['https://their-shop.com/','','']);
+  assert.match(await page.locator('.pp-page').innerText(),/Island Pro[\s\S]*Prix sur demande[\s\S]*SUV \/ 4x4/);
+  assert.equal(await page.locator('.pp-card').count(),0,'the business ad is not listed as a car');
+  // Second time: the tile opens the car form and the page is edited, never duplicated.
+  await page.evaluate(()=>{closeModal('detailModal');openProStudio();});
+  await page.getByRole('button',{name:/Location de voitures/}).click();
+  await page.getByRole('button',{name:/Modifier ma page/}).click();
+  assert.equal(await page.evaluate(()=>!!studio.editingId),true);
+  await page.evaluate(()=>{closeModal('proStudioModal');L.splice(0,L.length);userListings.splice(0,userListings.length);studio=null;openProStudio();studioPickTemplate('location');});
   await page.selectOption('#ps-s0-area','Marigot');
   await page.getByRole('button',{name:'Service VIP',exact:true}).click();
   await page.fill('#ps-i0-title','Toyota Yaris 2021');

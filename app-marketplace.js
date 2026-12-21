@@ -1688,6 +1688,15 @@ function safeUrl(u){
   if(/^\/(?!\/)/.test(u)) return u;
   return "";
 }
+// "my-shop.com" as people type it -> "https://my-shop.com/"; "" when it is not a web address.
+function websiteUrl(value){
+  const text = String(value || "").trim();
+  if(!text) return "";
+  try {
+    const url = new URL("https://" + text.replace(/^https?:\/\//i, ""));
+    return /^[^.\s%]+(\.[^.\s%]+)+$/.test(url.hostname) && !url.username && url.href.length <= 300 ? url.href : "";
+  } catch(e){ return ""; }
+}
 function idKey(id){
   return String(id ?? "");
 }
@@ -2459,10 +2468,13 @@ function listingPriceHTML(l){
   if(!hasNoStatedPrice(l)){
     const unit = priceUnitFor(l.cat, l.sub, l.details?.f?.period);
     const weekly = l.cat === "locvoit" ? Number(l.details?.f?.week) : 0;
-    return priceHTML(l) + (unit ? `<small class="price-unit">/ ${state.lang === "fr" ? unit[0] : unit[1]}</small>` : "") +
+    const from = l.details?.tpl === "rentalbiz" ? `<small class="price-unit">${state.lang === "fr" ? "Dès" : "From"} </small>` : "";
+    return from + priceHTML(l) + (unit ? `<small class="price-unit">/ ${state.lang === "fr" ? unit[0] : unit[1]}</small>` : "") +
       (weekly > 0 && Number.isFinite(weekly) ? `<small class="price-unit"> · ${listingMoney(weekly, l.cur === "eur" ? "eur" : "usd")} / ${state.lang === "fr" ? "semaine (7 jours)" : "week (7 days)"}</small>` : "");
   }
-  const label = state.lang === "fr" ? "Prix sur demande" : "Price on Request";
+  // An agency's ad sells no single property, so it shows what it is instead of a price.
+  const label = l.details?.tpl === "realbiz" ? (state.lang === "fr" ? "Agence immobilière" : "Real estate agency")
+    : state.lang === "fr" ? "Prix sur demande" : "Price on Request";
   return `<span class="amt price-request">${label}</span>`;
 }
 
@@ -2501,6 +2513,15 @@ function phoneDisplay(phone){
   if(/^590\d{9}$/.test(n)) return n.replace(/^(590)(\d{3})(\d{2})(\d{2})(\d{2})$/, "+$1 $2 $3 $4 $5");
   if(/^1721\d{7}$/.test(n)) return "+1 721 " + n.slice(4, 7) + " " + n.slice(7);
   return raw;
+}
+// The website of a business with a running Pro plan. Own listings follow the profile at once.
+function sellerWebsite(l){
+  if(!l?.pro) return "";
+  return websiteUrl(isOwnListing(l) ? state.user.businessWebsite : l.sellerWebsite);
+}
+function sellerWebsiteHTML(l){
+  const site = sellerWebsite(l);
+  return site ? `<br><a class="seller-phone-link website-link" href="${esc(site)}" target="_blank" rel="noopener nofollow ugc">${state.lang === "fr" ? "Voir le site internet" : "Visit website"}</a>` : "";
 }
 function sellerPhoneHTML(l){
   const phone = String(l?.sellerPhone || "").trim();
@@ -4743,6 +4764,9 @@ function profileEditFormHTML(user){
       <label for="pfEditBusiness">${fr ? "Nom de l'entreprise (facultatif)" : "Business name (optional)"}</label>
       <input id="pfEditBusiness" type="text" maxlength="120" autocomplete="organization" value="${esc(user.businessName || "")}">
       <p class="pf-edit-note">${fr ? "S'il est rempli, c'est ce nom qui s'affiche sur vos annonces." : "When filled in, this is the name shown on your listings."}</p>
+      <label for="pfEditWebsite">${fr ? "Site internet (facultatif)" : "Website (optional)"}</label>
+      <input id="pfEditWebsite" type="text" inputmode="url" autocapitalize="none" maxlength="300" autocomplete="url" placeholder="${fr ? "Ex. mon-entreprise.com" : "E.g. my-business.com"}" value="${esc(user.businessWebsite || "")}">
+      <p class="pf-edit-note">${fr ? "Un bouton vers votre site s'affiche sur toutes vos annonces Pro." : "A button to your website shows on all your Pro listings."}</p>
       <label>${fr ? "Logo (facultatif)" : "Logo (optional)"}</label>
       <div class="pf-logo-row">
         ${user.businessLogo ? `<img class="pf-logo-preview" src="${esc(user.businessLogo)}" alt="">` : ""}
@@ -4797,12 +4821,18 @@ async function saveProfileEdit(e){
     error.textContent = fr ? "Indiquez un nom d'au moins 2 caractères." : "Enter a name of at least 2 characters.";
     return false;
   }
+  const websiteText = document.getElementById("pfEditWebsite")?.value.trim() || "";
+  const website = websiteUrl(websiteText);
+  if(websiteText && !website){
+    error.textContent = fr ? "Vérifiez l'adresse du site, par exemple mon-entreprise.com." : "Check the website address, for example my-business.com.";
+    return false;
+  }
   const userId = state.user.id;
   if(state.user.provider === "supabase"){
     const submit = e.target.querySelector("button[type=submit]");
     if(submit) submit.disabled = true;
     let row = null;
-    try { row = await SB.upsertProfile({ name, business_name: businessName || null }); } catch(err){}
+    try { row = await SB.upsertProfile({ name, business_name: businessName || null, ...(businessInput ? { business_website: website || null } : {}) }); } catch(err){}
     if(submit) submit.disabled = false;
     if(state.user?.id !== userId) return false;
     if(!row){
@@ -4813,13 +4843,15 @@ async function saveProfileEdit(e){
     }
     state.user.name = row.name || name;
     state.user.businessName = row.business_name || "";
+    if(businessInput) state.user.businessWebsite = row.business_website || "";
     try { await SB.refreshOwnListingSellerName(state.user.businessName || state.user.name); } catch(err){}
     if(state.user?.id !== userId) return false;
   } else {
     state.user.name = name;
     state.user.businessName = businessName;
+    if(businessInput) state.user.businessWebsite = website;
     const stored = usersByEmail[(state.user.email || "").toLowerCase()];
-    if(stored){ stored.name = name; stored.businessName = businessName; }
+    if(stored){ stored.name = name; stored.businessName = businessName; stored.businessWebsite = website; }
   }
   if(!state.user.avatarUrl) state.user.avatar = initials(state.user.name, state.user.email);
   const displayName = state.user.businessName || state.user.name;
@@ -5603,6 +5635,7 @@ function adminAdRowHTML(c){
       <label>${state.lang==="fr" ? "Actif" : "Active"}<select class="ad-active"><option value="true" ${c.active !== false ? "selected" : ""}>${state.lang==="fr" ? "Oui" : "Yes"}</option><option value="false" ${c.active === false ? "selected" : ""}>${state.lang==="fr" ? "Non" : "No"}</option></select></label>
       <label>${state.lang==="fr" ? "Annonceur" : "Sponsor"}<input type="text" class="ad-sponsor" value="${esc(c.sponsor || "")}"></label>
       <label>URL<input type="text" class="ad-url" value="${esc(c.url || "")}" placeholder="https://..."></label>
+      <label>${state.lang==="fr" ? "Site internet (facultatif)" : "Website (optional)"}<input type="text" inputmode="url" class="ad-website-url" maxlength="300" value="${esc(c.website || "")}" placeholder="my-business.com"></label>
       <label>${state.lang==="fr" ? "Image (optionnel)" : "Image (optional)"}<input type="text" class="ad-image" value="${esc(c.image || "")}" placeholder="https://..."></label>
       <label>${state.lang==="fr" ? "Poids" : "Weight"}<input type="number" class="ad-weight" min="0" value="${c.weight == null ? 1 : c.weight}"></label>
       <label>${state.lang==="fr" ? "Début" : "Start"}<input type="date" class="ad-start" value="${esc(c.start_date || "")}"></label>
@@ -5661,12 +5694,14 @@ async function saveAdCampaignRow(id){
     end_date:val(".ad-end") || null,
     sponsor:val(".ad-sponsor"),
     url:val(".ad-url"),
+    website:websiteUrl(val(".ad-website-url")) || null,
     image:val(".ad-image") || null,
     headline_fr:val(".ad-headline-fr"), headline_en:val(".ad-headline-en"),
     text_fr:val(".ad-text-fr"), text_en:val(".ad-text-en"),
     cta_fr:val(".ad-cta-fr"), cta_en:val(".ad-cta-en")
   };
   if(!payload.url){ showToast(state.lang==="fr" ? "URL requise" : "URL required"); return; }
+  if(val(".ad-website-url").trim() && !payload.website){ showToast(state.lang==="fr" ? "Vérifiez l'adresse du site internet" : "Check the website address"); return; }
   const ok = await confirmedAdminWrite(()=>SB.upsertAdCampaign(payload));
   if(ok){
     payload._saved = true;
@@ -6230,6 +6265,8 @@ async function applySupabaseUser(sbUser){
     proTrialStartedAt: profile && profile.pro_trial_started_at,
     businessName: (profile && profile.business_name) || "",
     businessPhone: (profile && profile.phone) || "",
+    businessWhatsapp: (profile && profile.business_whatsapp) || "",
+    businessWebsite: (profile && profile.business_website) || "",
     role: (profile && profile.role) || "user",
     avatarUrl: (profile && profile.avatar_url) || oauthAvatar || null,
     businessLogo: (profile && profile.business_logo) || ""

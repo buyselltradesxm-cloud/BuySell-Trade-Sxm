@@ -42,6 +42,7 @@ button.ld-seller-main{cursor:pointer}
 /* WhatsApp buttons: WhatsApp green so buyers recognise them at once. */
 .whatsapp-share{color:#0e7a3e;border-color:#25d366;font-weight:700}
 .whatsapp-share:hover{background:#e9fbf0}
+.seller-phone-link.website-link{display:inline-block;margin-top:8px;padding:8px 14px;border-radius:999px;background:#0B6E7F;color:#fff;font-weight:700;text-decoration:none}
 .seller-phone-link.whatsapp-link{display:inline-block;margin-top:8px;padding:8px 14px;border-radius:999px;background:#25d366;color:#fff;font-weight:700;text-decoration:none}
 /* Share on WhatsApp sits right under the location line, where buyers see it first. */
 .ld-wa-share{justify-self:start;align-self:flex-start;display:inline-flex;align-items:center;min-height:44px}

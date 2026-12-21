@@ -31,6 +31,8 @@ Before publishing a new sponsor, check how it looks and give it a section that f
    - `placements`: which slots to run in (`desktop-leaderboard`,
      `content-1`, `home-top`, `feed`, `listing-detail`)
    - `start` / `end`: `"YYYY-MM-DD"`, inclusive
+   - `website`: always ask the sponsor for it. When `url` is WhatsApp or email, it adds
+     a "Visit website" button on the ad. Leave it out only if they have no website.
    - `sponsor`, `url`, `image`, `alt`, `headline`, `text`, `cta`
 5. Commit + push. It appears within a minute and stops itself after `end`.
 

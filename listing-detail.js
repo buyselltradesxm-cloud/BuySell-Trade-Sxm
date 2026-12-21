@@ -26,7 +26,7 @@
       <h3 class="ld-heading">${tr('Vendu par','Sold by')}</h3>
       ${head}
       ${window.SellerTrust?.cardHTML(l)||''}
-      <div class="ld-seller-actions">${window.SellerFollows?.buttonHTML(l)||''}${sellerPhoneHTML(l).replace(/^<br>/,'')}</div>
+      <div class="ld-seller-actions">${window.SellerFollows?.buttonHTML(l)||''}${sellerPhoneHTML(l).replace(/^<br>/,'')}${sellerWebsiteHTML(l)}</div>
       ${sellerTrustHTML(l)}
     </section>`;
   }

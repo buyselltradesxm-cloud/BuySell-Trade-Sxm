@@ -569,7 +569,20 @@
       if (typeof render === "function") render();
       if (typeof buildCats === "function") buildCats();
       SB.attachSellerBrands(rows);
+      SB.attachSellerWebsites(rows);
       return true;
+    },
+
+    // Pro sellers' website for the "Visit website" button (seller_websites shares only that).
+    attachSellerWebsites: async function (rows) {
+      var ids = [];
+      (rows || []).forEach(function (r) { if (r.pro && r.sellerId && ids.indexOf(r.sellerId) < 0) ids.push(r.sellerId); });
+      if (!window.db || !ids.length) return;
+      var res = await window.db.rpc("seller_websites", { p_ids: ids.slice(0, 200) });
+      if (res.error || !Array.isArray(res.data)) return;
+      var sites = {};
+      res.data.forEach(function (s) { sites[s.id] = s.website; });
+      rows.forEach(function (r) { if (sites[r.sellerId]) r.sellerWebsite = sites[r.sellerId]; });
     },
 
     // Pro sellers' logo on their cards (seller_brands shares only name + logo of running Pro plans).

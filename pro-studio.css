@@ -43,6 +43,12 @@
 .ps-draft span{font-size:14px;color:var(--mute);}
 .ps-btn2{min-height:48px;padding:0 16px;border:1.5px solid var(--sea);border-radius:14px;background:var(--white,#fff);color:var(--sea);font:inherit;font-size:15px;font-weight:700;cursor:pointer;}
 .ps-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;}
+.ps-modes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;}
+.ps-mode{display:flex;flex-direction:column;gap:4px;padding:14px;border:1px solid #CFC5B3;border-radius:14px;background:#fff;color:var(--ink);font:inherit;text-align:left;cursor:pointer;}
+.ps-mode b{font-size:15px;line-height:1.25;}
+.ps-mode span{font-size:13px;line-height:1.35;color:var(--mute);}
+.ps-mode.on{border:2px solid #0B6E7F;padding:13px;background:#E3F1F2;}
+.ps-mode:focus-visible{outline:3px solid var(--sun);outline-offset:2px;}
 .ps-more{border-top:1px solid rgba(19,42,46,.14);}
 .ps-more summary{min-height:44px;display:flex;align-items:center;justify-content:space-between;cursor:pointer;font-weight:600;color:var(--ink);}
 .ps-more summary::-webkit-details-marker{display:none;}
