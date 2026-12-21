@@ -708,7 +708,7 @@
   // Both sides take turns through AdsConfig.rails.ads: left shows ad N, right ad N+1,
   // so the two sides never show the same ad. No ads -> the page's placeholder cards stay.
   // random start: each visit picks which ad shows first (and on which side)
-  var railStep = Math.floor(Math.random() * 1000), railTimer = null;
+  var railStep = Math.floor(Math.random() * 1000), railCardBase = railStep, railTimer = null;
   function railAds() {
     return ((CFG.rails && CFG.rails.ads) || []).filter(function (c) {
       return c && safeHttpUrl(c.url) && safeImageSrc(L(c.image));
@@ -718,7 +718,8 @@
   function fillRailCard(box) {
     var ads = railAds();
     if (!ads.length || getComputedStyle(box).display === "none") { collapse(box); return; }
-    var c = ads[(railStep + (+box.getAttribute("data-rail-index") || 0)) % ads.length];
+    // railCardBase, not railStep: the side-column timer keeps moving railStep, which made both cards pick the same ad
+    var c = ads[(railCardBase + (+box.getAttribute("data-rail-index") || 0)) % ads.length];
     var ratio = String(c.aspect || "258 / 620").split("/");
     var h = Math.min(520, Math.round(window.innerHeight * 0.7));
     var a = railLink(c, "feed");
