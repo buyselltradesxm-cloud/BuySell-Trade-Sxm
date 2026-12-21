@@ -202,3 +202,12 @@ html.sxm-native-tabs body{padding-bottom:0!important}
 .similar-row .card{flex:0 0 46%;max-width:230px;scroll-snap-align:start}
 .similar-row .card .share-card{display:none}
 @media (min-width:760px){.similar-row .card{flex-basis:216px}}
+.card .card-more{order:5;width:100%;min-height:44px;margin-top:6px;padding:8px 10px;border:1.5px solid #0B6E7F;border-radius:12px;background:#E3F1F2;color:#0A5A66;font:700 14px/1.25 'Instrument Sans',sans-serif;text-align:center;cursor:pointer}
+.card .card-more small{display:block;overflow:hidden;font-weight:500;font-size:12px;text-overflow:ellipsis;white-space:nowrap}
+.card .card-more:hover{background:#0B6E7F;color:#fff}
+.card .card-more:focus-visible{outline:3px solid #F2B705;outline-offset:2px}
+.card.card-turn .photo img,.card.card-turn .ttl,.card.card-turn .price{animation:cardTurn .6s ease}
+@keyframes cardTurn{from{opacity:0}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){.card.card-turn *{animation:none}}
+/* two title lines always reserved: the page must not jump when the card changes */
+.card[data-home-seller] .ttl{min-height:2lh}

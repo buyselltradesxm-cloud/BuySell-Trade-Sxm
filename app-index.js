@@ -2662,7 +2662,7 @@ function cardHTML(l, pinned, idx){
   if(!l.sellerId) badges.push(`<span class="badge demo">${state.lang==="fr" ? "Exemple" : "Example"}</span>`);
   const isFav = state.favs.has(idKey(l.id));
   return `
-    <article class="card ${profile.photos ? "" : "no-media"} ${listingIsSold(l) ? "is-sold" : ""}" ${pinned?`style="--i:${idx}"`:""} data-click="openListing" data-click-args='${dataArgs([idParam])}' tabindex="0" data-keydown="cardKey" data-keydown-args='${dataArgs(["__EVENT__", idParam])}'>
+    <article ${homeTurnFor(l) ? `data-home-seller="${esc(idKey(l.sellerId))}" ` : ""}class="card ${profile.photos ? "" : "no-media"} ${listingIsSold(l) ? "is-sold" : ""}" ${pinned?`style="--i:${idx}"`:""} data-click="openListing" data-click-args='${dataArgs([idParam])}' tabindex="0" data-keydown="cardKey" data-keydown-args='${dataArgs(["__EVENT__", idParam])}'>
       ${pinned?`<span class="pin" aria-hidden="true"></span>`:""}
       ${String(l.sellerLogo || "").startsWith("https://szhaxlmronirhnntlwyb.supabase.co/storage/v1/object/public/") ? `<img class="card-seller-logo" src="${esc(l.sellerLogo)}" alt="${esc(l.businessName || "Pro")}" loading="lazy" title="${esc(l.businessName || "")}">` : ""}
       <span class="stripe ${esc(l.side)}" aria-hidden="true"></span>
@@ -2686,7 +2686,7 @@ function cardHTML(l, pinned, idx){
           <span class="area">${listingLocationHTML([l.area, l.side === "fr" ? t().frSide : t().nlSide].filter(Boolean).join(" · "))}</span>
         </div>
         <div class="card-footer"><span>${agoHTML(l.ph)}</span>${profile.photos ? `<span aria-hidden="true">·</span><span class="card-photos" aria-label="${photoCount} photos">${photoCount}</span>` : ""}</div>
-        ${ownerActionBarHTML(l)}
+        ${homeTurnFor(l) ? businessMoreHTML(l) : ownerActionBarHTML(l)}
       </div>
     </article>`;
 }
@@ -2750,6 +2750,106 @@ function passesFilters(l){
     if(!isNaN(pmax) && val > pmax) return false;
   }
   return true;
+}
+
+// Home feed only (no category, search, filter or sort): a Pro business with several listings gets one card
+// that takes turns through its listings, and a "See all" button to its page (owner, 2026-12-21).
+const HOME_BUSINESS_MIN = 3, HOME_TURN_MS = 8000;
+let homeBusinesses = new Map(); // seller id -> {count, order: listing ids in random order, at}
+let homeCardTouchedAt = 0;
+function shuffled(ids){
+  const a = [...ids];
+  for(let i = a.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+function setHomeBusinesses(list){
+  const before = homeBusinesses;
+  homeBusinesses = new Map();
+  if(state.cat !== "all" || state.subcat || state.q || state.area || state.seller || state.kind || state.sort !== "recent" ||
+    document.getElementById("pmin").value || document.getElementById("pmax").value) return;
+  const groups = new Map();
+  list.forEach(l=>{ if(l.pro && l.sellerId){ const k = idKey(l.sellerId); groups.set(k, [...(groups.get(k) || []), l]); } });
+  groups.forEach((all, seller)=>{
+    // The whole-business ad stays on the business page: its cars or homes take the turns here.
+    const isPage = l=>["rentalbiz","realbiz"].includes(l.details?.tpl);
+    const group = all.filter(l=>!isPage(l)), pageAds = all.filter(isPage).map(l=>idKey(l.id));
+    if(group.length < HOME_BUSINESS_MIN) return;
+    // Boosts paid for on top of the plan, and the visitor's saved listings, always keep their own card.
+    const ids = group.filter(l=>!(l.boosted && !l.boost?.auto) && !state.favs.has(idKey(l.id))).map(l=>idKey(l.id));
+    if(!ids.length) return;
+    // A redraw keeps the car on screen; only a new visit or the timer changes it.
+    // Listings added since then join the end of the turn, removed ones drop out.
+    const old = before.get(seller), kept = (old?.order || []).filter(id=>ids.includes(id));
+    const order = [...kept, ...shuffled(ids.filter(id=>!kept.includes(id)))];
+    const at = old ? old.order.slice(0, old.at).filter(id=>ids.includes(id)).length : 0;
+    homeBusinesses.set(seller, {count:group.length, pageAds, order, at:at % order.length});
+  });
+}
+// The card sits where the business's first listing would be; the others are left out.
+function onePerBusiness(list){
+  const placed = new Set();
+  return list.flatMap(l=>{
+    const seller = idKey(l.sellerId), turn = l.pro ? homeBusinesses.get(seller) : null;
+    if(!turn || !(turn.order.includes(idKey(l.id)) || turn.pageAds.includes(idKey(l.id)))) return [l];
+    if(placed.has(seller)) return [];
+    placed.add(seller);
+    return [L.find(x=>idKey(x.id) === turn.order[turn.at]) || l];
+  });
+}
+function homeTurnFor(l){
+  const turn = l.pro ? homeBusinesses.get(idKey(l.sellerId)) : null;
+  return turn && turn.order[turn.at] === idKey(l.id) ? turn : null;
+}
+function homeNextTurn(){
+  if(document.hidden || document.querySelector(".modal.open") || Date.now() - homeCardTouchedAt < 5000 ||
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  homeBusinesses.forEach((turn, seller)=>{
+    if(turn.order.length < 2) return;
+    const cards = [...document.querySelectorAll("#board .card, #grid .card")].filter(c=>c.dataset.homeSeller === seller);
+    const inUse = c=>(c.matches(":hover") && window.matchMedia("(hover: hover)").matches) || c.matches(":focus-visible") || c.querySelector(":focus-visible");
+    if(!cards.length || cards.some(inUse)) return;
+    const from = turn.order[turn.at];
+    let order = turn.order, at = turn.at + 1;
+    if(at >= order.length){ // everyone had a turn: new random order, never the same one twice in a row
+      order = shuffled(order); at = 0;
+      if(order[0] === from) order.push(order.shift());
+    }
+    const next = L.find(l=>idKey(l.id) === order[at]);
+    if(!next) return;
+    const swap = ()=>{
+      // the page changed or the visitor took hold of the card while the photo loaded
+      if(homeBusinesses.get(seller) !== turn || cards.some(c=>!c.isConnected || inUse(c)) || document.querySelector(".modal.open")) return;
+      turn.order = order; turn.at = at;
+      const slot = gridList.findIndex(l=>idKey(l.id) === from);
+      if(slot >= 0) gridList[slot] = next;
+      cards.forEach(c=>{
+        const box = document.createElement("template");
+        box.innerHTML = cardHTML(next, !!c.closest("#board"), Number(c.style.getPropertyValue("--i")) || 0).trim();
+        box.content.firstElementChild.classList.add("card-turn");
+        c.replaceWith(box.content);
+      });
+    };
+    const photo = new Image(); // loaded first, so the card never flashes empty
+    photo.onload = photo.onerror = swap;
+    photo.src = cardMediaFor(next).img || "";
+    if(!photo.src) swap();
+  });
+}
+setInterval(homeNextTurn, HOME_TURN_MS);
+document.addEventListener("pointerdown", e=>{ if(e.target.closest?.("[data-home-seller]")) homeCardTouchedAt = Date.now(); }, {passive:true});
+// The button sits inside the card: without this the tap would open the listing too.
+function openBusinessFromCard(sellerId, e){
+  if(e) e.stopPropagation();
+  openBusinessPage(sellerId);
+}
+function businessMoreHTML(l){
+  const n = homeTurnFor(l)?.count;
+  if(!n) return "";
+  const fr = state.lang === "fr";
+  const trade = typeof ppTrade === "function" ? ppTrade(businessListings(l.sellerId), true) : "";
+  const word = ({rental:["voitures","cars"], dealer:["véhicules","vehicles"], estate:["biens","properties"]})[trade] || ["annonces","listings"];
+  return `<button type="button" class="card-more" data-click="openBusinessFromCard" data-click-args='${dataArgs([l.sellerId, "__EVENT__"])}'>
+    <small>${esc(l.businessName || sellerName(l))}</small>${fr ? `Voir les ${n} ${word[0]}` : `See all ${n} ${word[1]}`} &rsaquo;</button>`;
 }
 
 function normalizeQuery(text){
@@ -3023,7 +3123,9 @@ function render(){
   restoreListingsIfNeeded();
   // featured board
   // Boosted listings first, then the newest ones, so the strip is never nearly empty (owner, 2026-12-21).
-  const feat = L.filter(l => (l.boosted || l.feat) && passesFilters(l)).sort((a, b) => !!b.boosted - !!a.boosted);
+  const matches = L.filter(passesFilters);
+  setHomeBusinesses(matches);
+  const feat = onePerBusiness(matches.filter(l => l.boosted || l.feat).sort((a, b) => !!b.boosted - !!a.boosted));
   const board = document.getElementById("board");
   board.innerHTML = feat.map((l,i)=>cardHTML(l,true,i)).join("") ||
     `<p style="padding:24px;color:var(--mute)">${t().noneB}</p>`;
@@ -3033,7 +3135,7 @@ function render(){
 
   // main grid
   renderSellerTabs();
-  gridList = sortList(L.filter(passesFilters));
+  gridList = onePerBusiness(sortList(matches));
   const filterKey = JSON.stringify([state.cat, state.subcat, state.seller, state.kind, state.q, state.area, state.sort, state.cur,
     document.getElementById("pmin").value, document.getElementById("pmax").value]);
   if(filterKey !== gridFilterKey){
@@ -3052,7 +3154,7 @@ function render(){
   window.SearchAlerts?.renderCta?.(gridList.length);
 
   document.getElementById("count").innerHTML =
-    `${t().results(gridList.length)} <small>${state.cat==="all" ? "" : "· " + CATS.find(c=>c.id===state.cat)[state.lang]}</small>`;
+    `${t().results(matches.length)} <small>${state.cat==="all" ? "" : "· " + CATS.find(c=>c.id===state.cat)[state.lang]}</small>`;
 
   document.getElementById("favCount").textContent = state.favs.size;
   setUnreadMessageCount(unreadMessageCount);
