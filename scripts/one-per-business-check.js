@@ -2,6 +2,8 @@
 const {chromium}=require('playwright');const assert=require('node:assert/strict');
 const base=process.env.QA_BASE||'http://127.0.0.1:5173';
 (async()=>{const b=await chromium.launch();try{await Promise.all(['/','/marketplace.html'].map(async route=>{const p=await b.newPage({viewport:{width:390,height:844}});const errors=[];p.on('pageerror',e=>errors.push(e.message));
+  // the page's own 8 s timer would add a turn in the middle of the test
+  await p.addInitScript(()=>{const real=window.setInterval;window.setInterval=(f,ms,...a)=>ms===8000?0:real(f,ms,...a);});
   await p.goto(base+route+'?local=1');await p.locator('.bst-c-ok').click({timeout:4000}).catch(()=>{});
   await p.mouse.move(0,0); // a mouse on the card pauses it
   const got=await p.evaluate(async()=>{const mk=(id,seller,x)=>({id,t:'T'+id,cat:'locvoit',sub:'rental-car',side:'nl',area:'Maho',cur:'usd',usd:50,eur:46,photos:['/BuySellTradeSxm.Logo.png'],sellerId:seller,sellerName:seller,pro:true,feat:true,boosted:false,createdAt:`2026-12-${10+id%10}T00:00:00Z`,...x});

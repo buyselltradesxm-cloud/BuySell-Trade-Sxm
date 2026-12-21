@@ -8035,11 +8035,15 @@ function willLoadListingsFromBackend(){
 // dataLoaded tells whether the listings on the page are the final ones: only
 // then can a missing listing be reported as gone.
 let urlListingOpened = false;
+// Sellers' logos and websites arrive just after the listings; never wait long for them.
+function afterSellerExtras(open){
+  Promise.race([window.SB?.sellerExtras, new Promise(done=>setTimeout(done, 2000))]).then(()=>setTimeout(open, 120));
+}
 function openListingFromUrl(dataLoaded = false){
   const id = new URLSearchParams(window.location.search).get("listing");
   if(!id){
     const businessId = new URLSearchParams(location.search).get("business");
-    if(businessId && dataLoaded) setTimeout(()=>openBusinessPage(businessId,false),120);
+    if(businessId && dataLoaded) afterSellerExtras(()=>openBusinessPage(businessId,false));
     const agencies = new URLSearchParams(location.search).get("agencies");
     if(agencies && dataLoaded && typeof openAgencyDirectory === "function") setTimeout(()=>openAgencyDirectory(agencies,false),120);
     return;
@@ -8047,7 +8051,7 @@ function openListingFromUrl(dataLoaded = false){
   const exists = L.some(l=>idKey(l.id)===idKey(id));
   if(exists){
     urlListingOpened = true;
-    setTimeout(()=>openListing(id, false), 120);
+    afterSellerExtras(()=>openListing(id, false));
   } else if(dataLoaded){
     clearListingFromUrl();
     showToast(state.lang==="fr" ? "Cette annonce n'est plus disponible." : "This listing is no longer available.");

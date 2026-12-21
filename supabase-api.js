@@ -568,8 +568,8 @@
       rows.forEach(function (r) { L.push(r); });
       if (typeof render === "function") render();
       if (typeof buildCats === "function") buildCats();
-      SB.attachSellerBrands(rows);
-      SB.attachSellerWebsites(rows);
+      // A shared link waits for these (openListingFromUrl), so the logo and website are on the page it opens.
+      SB.sellerExtras = Promise.allSettled([SB.attachSellerBrands(rows), SB.attachSellerWebsites(rows)]);
       return true;
     },
 
