@@ -193,7 +193,7 @@ const PP_BIZ = {
     from:{saleFrom:["Ventes", "Sales", "", ""], rentFrom:["Location à l'année", "Long-term rentals", " / mois", " / month"], nightFrom:["Location saisonnière", "Vacation rentals", " / nuit", " / night"]},
     facts:{fees:["Honoraires", "Agency fees"], licence:["Carte professionnelle", "Licence"]}}
 };
-const ppIsBiz = (l) => Object.hasOwn(PP_BIZ, l.details?.tpl || "");
+const ppIsBiz = (l) => !!l.pro && Object.hasOwn(PP_BIZ, l.details?.tpl || "");
 
 // The whole-business ad: photos, services and prices shown on the page itself.
 function ppBizHTML(biz, own){
@@ -352,7 +352,9 @@ function openBusinessPage(sellerId, syncUrl = true){
   const bizAds = list.filter(ppIsBiz).sort((a, b) => (PP_BIZ[b.details.tpl].trade === trade) - (PP_BIZ[a.details.tpl].trade === trade));
   const biz = bizAds[0] || null;
   list = list.filter(l => !ppIsBiz(l));
-  const name = (biz && biz.t) || (list[0] && (list[0].businessName || sellerName(list[0]))) || state.user?.businessName || state.user?.name || "";
+  // From the profile, never the ad title: only profile names are checked against fake staff names.
+  const named = biz || list[0];
+  const name = (own && state.user.businessName) || (named && (named.businessName || sellerName(named))) || state.user?.businessName || state.user?.name || "";
   proPage = {sellerId, trade, name, list, biz,
     q:keep?.q || "", facet:keep?.facet || "", pick:keep?.pick || "", sort:keep?.sort || "new"};
   if(syncUrl){ ensureOverlayHistoryEntry(); history.replaceState({bstOverlay:true}, "", ppUrl(sellerId)); }
@@ -392,7 +394,7 @@ function ppAgencies(trade){
     list.sort((a, b) => (Date.parse(b.createdAt || "") || 0) - (Date.parse(a.createdAt || "") || 0));
     const logo = (list.find(l => l.sellerLogo) || {}).sellerLogo || "";
     const bizAds = list.filter(ppIsBiz), biz = bizAds.find(l => PP_BIZ[l.details.tpl].trade === trade);
-    found.push({sellerId, name:biz?.t || list[0].businessName || sellerName(list[0]) || "", logo, count:list.length - bizAds.length, cover:mediaFor(biz || list[0])});
+    found.push({sellerId, name:list[0].businessName || sellerName(list[0]) || "", logo, count:list.length - bizAds.length, cover:mediaFor(biz || list[0])});
   });
   return found.sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
 }

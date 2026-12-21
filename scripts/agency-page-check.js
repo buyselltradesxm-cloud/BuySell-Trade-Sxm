@@ -25,10 +25,13 @@ const base=process.env.QA_BASE||'http://127.0.0.1:5173',shots=process.argv[2];
   // Feed card: says what it is, never "Price on Request".
   assert.equal(await page.evaluate(()=>listingPriceHTML(L[0]).replace(/<[^>]+>/g,'')),'Real estate agency');
   // Agency directory, then a visitor's view with one property under the agency.
-  const seen=await page.evaluate(()=>{const a=ppAgencies('estate');const biz=L[0];
+  const seen=await page.evaluate(()=>{L[0].businessName='Island Homes';const a=ppAgencies('estate');const biz=L[0];biz.t='Buy Sell Trade Support';
     L.push({...biz,id:991,t:'Sea view villa',sub:'sale-house',usd:450000,eur:414000,noPrice:false,photos:[],details:{tpl:'immo',v:1,f:{deal:'sale',ptype:'villa',bedrooms:3}}});
     const id=state.user.id;state.user=null;openBusinessPage(id);return a.map(x=>[x.name,x.count]);});
   assert.deepEqual(seen,[['Island Homes',0]]);
+  // The page name comes from the checked profile name, and only Pro ads make a business page.
+  assert.equal(await page.locator('.pp-page h2').innerText(),'Island Homes');
+  assert.equal(await page.evaluate(()=>ppIsBiz({details:{tpl:'realbiz'}})),false);
   assert.equal(await page.locator('.pp-card').count(),1);
   assert.match(await page.locator('.pp-biz-owners a').getAttribute('href'),/^https:\/\/wa\.me\/17215550000\?text=/);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
