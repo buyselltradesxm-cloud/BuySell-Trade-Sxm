@@ -2877,6 +2877,9 @@ function gridCardsHTML(from, to){
     const n = idx + 1;
     if(n === GOOGLE_AFTER && n < gridList.length){
       html += `<aside class="feed-ad content-ad" aria-label="${state.lang==="fr" ? "Publicité" : "Sponsored"}" data-ad-placement="content-2"></aside>`;
+    } else if((n === 6 || n === 12) && n < gridList.length){
+      // phones only (CSS hides it from 1024px, where the side columns show): the side ads as a card
+      html += `<aside class="feed-ad rail-feed" aria-label="${state.lang==="fr" ? "Publicité" : "Sponsored"}" data-ad-placement="rail-feed" data-rail-index="${n === 6 ? 0 : 1}"></aside>`;
     } else if(n < FIRST_FEED_AFTER || (n - FIRST_FEED_AFTER) % FEED_AD_INTERVAL !== 0){
       continue;
     } else if(n === 16 && n < gridList.length){

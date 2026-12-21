@@ -586,6 +586,7 @@
       }
     }
 
+    if (key === "rail-feed") { fillRailCard(container); return; }
     var c = pickCampaign(key, container);
     if (c) { renderCampaign(container, key, c); return; }
     if (DIRECT_ONLY) { collapse(container); return; }
@@ -708,10 +709,27 @@
   // so the two sides never show the same ad. No ads -> the page's placeholder cards stay.
   // random start: each visit picks which ad shows first (and on which side)
   var railStep = Math.floor(Math.random() * 1000), railTimer = null;
-  function fillRails() {
-    var ads = ((CFG.rails && CFG.rails.ads) || []).filter(function (c) {
+  function railAds() {
+    return ((CFG.rails && CFG.rails.ads) || []).filter(function (c) {
       return c && safeHttpUrl(c.url) && safeImageSrc(L(c.image));
     });
+  }
+  // Phones (no side columns): the same side ads as a card in the listings, one ad per card.
+  function fillRailCard(box) {
+    var ads = railAds();
+    if (!ads.length || getComputedStyle(box).display === "none") { collapse(box); return; }
+    var c = ads[(railStep + (+box.getAttribute("data-rail-index") || 0)) % ads.length];
+    var ratio = String(c.aspect || "258 / 620").split("/");
+    var h = Math.min(520, Math.round(window.innerHeight * 0.7));
+    var a = railLink(c, "feed");
+    a.style.height = h + "px";
+    a.style.width = Math.min(box.clientWidth || 320, Math.round(h * ratio[0] / ratio[1])) + "px";
+    box.replaceChildren(a);
+    box.setAttribute("data-ad-state", "filled");
+    track("ad_impression", { slot: "rail-feed", type: "campaign", id: c.id });
+  }
+  function fillRails() {
+    var ads = railAds();
     if (!ads.length) return;
     var base = (CFG.rails && CFG.rails.rotateSeconds) || 8, wait = base;
     ["left", "right"].forEach(function (side, i) {
@@ -932,6 +950,9 @@
       ".mobile-sticky-ad:has(.ad-network:not(.ad-on)){visibility:hidden;pointer-events:none;}",
       /* in-grid card: span the full row of the results grid */
       ".feed-ad{grid-column:1/-1;}",
+      ".rail-feed[data-ad-state=filled]{display:flex;justify-content:center;padding:12px;border-radius:14px;background:#0A1F3B;}",
+      ".rail-feed .ad-rail-link{border-radius:10px;overflow:hidden;container-type:inline-size;max-width:100%;}",
+      "@media(min-width:1024px){.rail-feed{display:none!important;}}",
       /* dismissible sticky bottom banner */
       ".ad-x{position:absolute;top:-9px;right:-9px;width:22px;height:22px;border-radius:50%;",
       "  background:#132a2e;color:#fff;border:2px solid #fff;font-size:13px;line-height:1;",
