@@ -22,7 +22,10 @@ struct SXMListing: Codable, Identifiable, Equatable {
     let handover: [String]?
     let equipment: [String]?
     let seats: Int?
-    enum RentalKeys: String, CodingKey { case f, week, perks, warranty, handover, equipment, seats }
+    /// Studio template (details.tpl): "rentalbiz" / "realbiz" is a whole-business page ad.
+    let tpl: String?
+    var isBusinessPage: Bool { tpl == "rentalbiz" || tpl == "realbiz" }
+    enum RentalKeys: String, CodingKey { case f, week, perks, warranty, handover, equipment, seats, tpl }
     func weeklyRateLabel(french: Bool) -> String? {
         guard category == "locvoit", let rate = weeklyRate, rate > 0 else { return nil }
         let formatter = NumberFormatter()
@@ -110,6 +113,8 @@ struct SXMListing: Codable, Identifiable, Equatable {
         title = (try? c.decode(String.self, forKey: .title)) ?? ""
         titleFr = try? c.decode(String.self, forKey: .titleFr)
         titleEn = try? c.decode(String.self, forKey: .titleEn)
+        let detailsBox = try? c.nestedContainer(keyedBy: RentalKeys.self, forKey: .details)
+        tpl = detailsBox.flatMap { try? $0.decode(String.self, forKey: .tpl) }
         if let details = try? c.nestedContainer(keyedBy: RentalKeys.self, forKey: .details),
            let rates = try? details.nestedContainer(keyedBy: RentalKeys.self, forKey: .f) {
             weeklyRate = (try? rates.decode(Double.self, forKey: .week)) ?? (try? rates.decode(String.self, forKey: .week)).flatMap(Double.init)
@@ -511,6 +516,10 @@ final class SXMBrowseModel: ObservableObject {
     var manage: (SXMListing) -> Void = { _ in }
     /// Opens the website's directory of agencies: "estate" or "rental" (pro-page.js, ?agencies=).
     var agencies: (String) -> Void = { _ in }
+    /// Opens the website's page of one business (pro-page.js, ?business=seller id).
+    var business: (String) -> Void = { _ in }
+    /// Listing pages on screen: the home cards don't change while one is open (a changed link would close it).
+    var detailsOpen = 0
     var messages: () -> Void = {}
     var alerts: () -> Void = {}
     var languageChanged: (Bool) -> Void = { _ in }
@@ -623,15 +632,19 @@ extension SXMListing {
         try c.encode(title, forKey: .title)
         try c.encodeIfPresent(titleFr, forKey: .titleFr)
         try c.encodeIfPresent(titleEn, forKey: .titleEn)
-        if weeklyRate != nil || perks != nil || warranty != nil || handover != nil || equipment != nil || seats != nil {
+        let hasRates = weeklyRate != nil || perks != nil || warranty != nil || handover != nil || equipment != nil || seats != nil
+        if hasRates || tpl != nil {
             var details = c.nestedContainer(keyedBy: RentalKeys.self, forKey: .details)
-            var rates = details.nestedContainer(keyedBy: RentalKeys.self, forKey: .f)
-            try rates.encodeIfPresent(weeklyRate, forKey: .week)
-            try rates.encodeIfPresent(perks, forKey: .perks)
-            try rates.encodeIfPresent(warranty, forKey: .warranty)
-            try rates.encodeIfPresent(handover, forKey: .handover)
-            try rates.encodeIfPresent(equipment, forKey: .equipment)
-            try rates.encodeIfPresent(seats, forKey: .seats)
+            try details.encodeIfPresent(tpl, forKey: .tpl)
+            if hasRates {
+                var rates = details.nestedContainer(keyedBy: RentalKeys.self, forKey: .f)
+                try rates.encodeIfPresent(weeklyRate, forKey: .week)
+                try rates.encodeIfPresent(perks, forKey: .perks)
+                try rates.encodeIfPresent(warranty, forKey: .warranty)
+                try rates.encodeIfPresent(handover, forKey: .handover)
+                try rates.encodeIfPresent(equipment, forKey: .equipment)
+                try rates.encodeIfPresent(seats, forKey: .seats)
+            }
         }
         try c.encodeIfPresent(isPro, forKey: .isPro)
         try c.encodeIfPresent(description, forKey: .description)
@@ -746,6 +759,10 @@ struct SXMBrowseView: View {
     /// One page of the feed, same as the website: it stops here until "Show more listings" is tapped.
     @State private var visibleLimit = SXMBrowseView.feedPage
     static let feedPage = 12
+    /// Business cards on the home feed show their next listing every 8 s (website HOME_TURN_MS).
+    @State private var turn = 0
+    private let turnTimer = Timer.publish(every: 8, on: .main, in: .common).autoconnect()
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private var fr: Bool { model.french }
     private var showroomMode: SXMShowroomMode? {
         if model.showingSaved { return nil }
@@ -766,6 +783,36 @@ struct SXMBrowseView: View {
             (terms.isEmpty || l.matches(terms, model.searchWords)) &&
             kindMatches(l)
         }
+    }
+    /// Plain home feed: no category, search, place or seller-type filter (same rule as the website).
+    private var homeFeed: Bool {
+        !model.showingSaved && category == nil && subcategory == nil && side == nil && area == nil &&
+            query.trimmingCharacters(in: .whitespaces).isEmpty && kindFilter.isEmpty
+    }
+    private var feed: (rows: [SXMListing], counts: [String: Int]) {
+        homeFeed ? SXMBrowseView.onePerBusiness(shown, turn: turn) : (shown, [:])
+    }
+    /// Home feed (owner, 2026-12-21, same as the website): a Pro business with 3+ listings gets one card,
+    /// where its first listing would be, that takes turns through its listings. Its whole-business page ad
+    /// stays on its business page. counts: seller id -> number of listings, for the "See all" button.
+    static func onePerBusiness(_ rows: [SXMListing], turn: Int) -> (rows: [SXMListing], counts: [String: Int]) {
+        var groups: [String: [SXMListing]] = [:]
+        for l in rows where l.isPro == true && !l.isBusinessPage {
+            if let seller = l.sellerId { groups[seller, default: []].append(l) }
+        }
+        groups = groups.filter { $0.value.count >= 3 }
+        if groups.isEmpty { return (rows, [:]) }
+        var placed = Set<String>()
+        var out: [SXMListing] = []
+        for l in rows {
+            guard l.isPro == true, let seller = l.sellerId, let group = groups[seller] else { out.append(l); continue }
+            if placed.insert(seller).inserted {
+                // A different starting listing per business and per app launch (hashValue is seeded each launch).
+                let start = (seller.hashValue & Int.max) % group.count
+                out.append(group[(start + turn) % group.count])
+            }
+        }
+        return (out, groups.mapValues { $0.count })
     }
     private func kindMatches(_ l: SXMListing) -> Bool {
         switch kindFilter {
@@ -838,8 +885,10 @@ struct SXMBrowseView: View {
                             }
                         }.foregroundColor(ink).frame(maxWidth: .infinity).padding(24)
                     } else {
-                        SXMListingGrid(listings: Array(shown.prefix(visibleLimit)), model: model, sponsoredRevision: sponsoredRevision)
-                        if shown.count > visibleLimit {
+                        let home = feed
+                        SXMListingGrid(listings: Array(home.rows.prefix(visibleLimit)), model: model, sponsoredRevision: sponsoredRevision,
+                                       businessCounts: home.counts)
+                        if home.rows.count > visibleLimit {
                             // No button (owner, 2026-12-14): the next 12 appear when the visitor nears the end.
                             SXMLoadMoreTrigger {
                                 visibleLimit += SXMBrowseView.feedPage
@@ -876,6 +925,9 @@ struct SXMBrowseView: View {
         .onChange(of: category) { _ in dealerShowroom = false; showroomSeller = nil; subcategory = nil }
         // Any filter or search change gives a different result set: start that list at page one.
         .onChange(of: shown.count) { _ in visibleLimit = SXMBrowseView.feedPage }
+        .onReceive(turnTimer) { _ in
+            if homeFeed && model.discoverVisible && model.detailsOpen == 0 && !reduceMotion { turn += 1 }
+        }
     }
     private var header: some View {
         HStack(spacing: 12) {
@@ -1079,6 +1131,8 @@ struct SXMListingGrid: View {
     let listings: [SXMListing]
     @ObservedObject var model: SXMBrowseModel
     var sponsoredRevision: Int? = nil
+    /// Home feed business cards: seller id -> listing count, shown as "See all N cars".
+    var businessCounts: [String: Int] = [:]
     @Environment(\.sizeCategory) private var sizeCategory
     /// Order (owner, 2026-12-03, same as the website): 2 posts, the Google ad, 2 posts, the
     /// sponsor box (Majesty), then small banners after post 8 and post 20, restaurant after 16.
@@ -1139,13 +1193,46 @@ struct SXMListingGrid: View {
         }
     }
 
+    /// Website businessMoreHTML: business name, then "See all 8 cars", opening the business page.
+    private func seeAllButton(_ l: SXMListing, seller: String, count: Int) -> some View {
+        let fr = model.french
+        let word: String
+        if l.category == "locvoit" {
+            word = fr ? "voitures" : "cars"
+        } else if l.category == "immo" {
+            word = fr ? "biens" : "properties"
+        } else if l.subcategory == "dealer-inventory" {
+            word = fr ? "véhicules" : "vehicles"
+        } else {
+            word = fr ? "annonces" : "listings"
+        }
+        let action = fr ? "Voir les " + String(count) + " " + word : "See all " + String(count) + " " + word
+        let name = l.sellerName ?? ""
+        return Button { model.business(seller) } label: {
+            VStack(spacing: 1) {
+                if !name.isEmpty { Text(name).font(.caption).lineLimit(1) }
+                Text(action + " ›").font(.subheadline.weight(.bold))
+            }
+            .foregroundColor(Color(red: 10.0 / 255, green: 90.0 / 255, blue: 102.0 / 255))
+            .frame(maxWidth: .infinity, minHeight: 44).padding(.horizontal, 8).padding(.vertical, 4)
+            .background(RoundedRectangle(cornerRadius: 12).fill(Color(red: 227.0 / 255, green: 241.0 / 255, blue: 242.0 / 255)))
+            .overlay(RoundedRectangle(cornerRadius: 12).stroke(sea, lineWidth: 1.5))
+        }
+        .buttonStyle(.plain)
+    }
     private func listingRows(_ rows: [SXMListing]) -> some View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: sizeCategory.isAccessibilityCategory ? 280 : 130), spacing: 14)], spacing: 16) {
             ForEach(rows) { l in
-                NavigationLink(destination: SXMListingDetail(listing: l, model: model)) {
-                    SXMListingCard(listing: l, french: model.french, logo: l.sellerId.flatMap { model.brandLogos[$0] })
+                VStack(spacing: 6) {
+                    NavigationLink(destination: SXMListingDetail(listing: l, model: model)) {
+                        SXMListingCard(listing: l, french: model.french, logo: l.sellerId.flatMap { model.brandLogos[$0] })
+                    }
+                    .buttonStyle(.plain)
+                    if let seller = l.sellerId, let count = businessCounts[seller] {
+                        seeAllButton(l, seller: seller, count: count)
+                    }
                 }
-                .buttonStyle(.plain)
+                .transition(.opacity)
                 .overlay(alignment: .topTrailing) {
                     Button { model.toggleSaved(l) } label: {
                         Image(systemName: model.isSaved(l) ? "heart.fill" : "heart")
@@ -1800,7 +1887,8 @@ struct SXMListingDetail: View {
         .background(paper.ignoresSafeArea())
         .task(id: listing.id) { await loadFollow() }
         .task(id: listing.id) { trust = await SXMSellerTrust.load(listing.sellerId) }
-        .onDisappear { model.detailClosed() }
+        .onAppear { model.detailsOpen += 1 }
+        .onDisappear { model.detailsOpen = max(0, model.detailsOpen - 1); model.detailClosed() }
         // Pinned, so it shows while the buyer looks at the photos and reads the description,
         // not only after scrolling past the map. One Google ad on this screen.
         .bottomAd(model.adsAllowed, french: model.french)

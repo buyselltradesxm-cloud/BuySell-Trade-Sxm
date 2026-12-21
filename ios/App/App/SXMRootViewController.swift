@@ -51,6 +51,7 @@ final class SXMRootViewController: UIViewController, UITabBarDelegate {
         model.post = { [weak self] in self?.open(.post) }
         model.manage = { [weak self] listing in self?.showInWeb(listing: listing.id) }
         model.agencies = { [weak self] trade in self?.showAgencies(trade) }
+        model.business = { [weak self] seller in self?.showWebPage("business", seller) }
         model.messages = { [weak self] in self?.open(.messages) }
         model.alerts = { [weak self] in self?.open(.alerts) }
         model.languageChanged = { [weak self] useFrench in self?.setBrowseLanguage(useFrench) }
@@ -389,10 +390,16 @@ final class SXMRootViewController: UIViewController, UITabBarDelegate {
     /// The website's directory of real estate ("estate") or car rental ("rental") agencies.
     func showAgencies(_ trade: String) {
         guard trade == "estate" || trade == "rental" else { return }
+        showWebPage("agencies", trade)
+    }
+
+    /// A website page opened from the native home: ?agencies=estate or ?business=<seller uuid> (pro-page.js).
+    func showWebPage(_ name: String, _ value: String) {
+        guard value.range(of: "^[A-Za-z0-9-]+$", options: .regularExpression) != nil else { return }
         showNativeBrowse(false)
         guard let webView = web.webView, let bridge = web.bridge else { return }
         var parts = URLComponents(url: bridge.config.serverURL, resolvingAgainstBaseURL: false)
-        parts?.queryItems = [URLQueryItem(name: "agencies", value: trade)]
+        parts?.queryItems = [URLQueryItem(name: name, value: value)]
         if let url = parts?.url { webView.load(URLRequest(url: url)) }
     }
 

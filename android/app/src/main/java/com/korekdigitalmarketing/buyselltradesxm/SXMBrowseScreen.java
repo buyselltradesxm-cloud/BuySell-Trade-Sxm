@@ -207,6 +207,35 @@ final class SXMBrowseScreen extends ScrollView {
     private volatile int generation; // read by the photo threads
     private static final int FEED_PAGE = 12;
     private int visibleLimit = FEED_PAGE;
+    /** Home feed business cards (owner, 2026-12-21, same as the website): next listing every 8 s. */
+    private static final int TURN_MS = 8000;
+    private int turn;
+    private final int turnSeed = new java.util.Random().nextInt(1000);
+    private java.util.Map<String, List<JSONObject>> businessGroups = new java.util.HashMap<>();
+    /** Drawn business cards: [row, card view, seller id], swapped in place on each turn. */
+    private final List<Object[]> businessSlots = new ArrayList<>();
+    private final Runnable turnTick = new Runnable() {
+        @Override public void run() {
+            postDelayed(this, TURN_MS);
+            boolean noMotion = android.provider.Settings.Global.getFloat(getContext().getContentResolver(),
+                android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f;
+            if (!isShown() || businessSlots.isEmpty() || noMotion) return;
+            turn++;
+            for (Object[] slot : businessSlots) {
+                LinearLayout row = (LinearLayout) slot[0];
+                View old = (View) slot[1];
+                String seller = (String) slot[2];
+                int index = row.indexOfChild(old);
+                List<JSONObject> group = businessGroups.get(seller);
+                if (index < 0 || group == null || group.size() < 2) continue;
+                View next = businessCard(turnOf(seller, group, turn, turnSeed), seller, group.size(), generation);
+                row.removeViewAt(index);
+                row.addView(next, index, old.getLayoutParams());
+                next.setAlpha(0f); next.animate().alpha(1f).setDuration(600);
+                slot[1] = next;
+            }
+        }
+    };
 
     SXMBrowseScreen(Context context, Consumer<String> open, Runnable post, Runnable alerts,
                     Consumer<Boolean> languageChanged, boolean french) {
@@ -589,6 +618,65 @@ final class SXMBrowseScreen extends ScrollView {
             cp.rightMargin = dp(8); row.addView(chip, cp);
             chip.setOnClickListener(v -> { kindFilter = value; visibleLimit = FEED_PAGE; buildFilters(); render(); });
         }
+    }
+    /** Whole-business page ad (Studio "rentalbiz" / "realbiz"): it stays on the business page. */
+    static boolean isBusinessPage(JSONObject l) {
+        JSONObject details = l.optJSONObject("details");
+        String tpl = details == null ? "" : details.optString("tpl");
+        return tpl.equals("rentalbiz") || tpl.equals("realbiz");
+    }
+    /** Pro sellers with 3+ listings in this list (page ads left out), in feed order. */
+    static java.util.Map<String, List<JSONObject>> businessGroups(List<JSONObject> rows) {
+        java.util.Map<String, List<JSONObject>> groups = new java.util.LinkedHashMap<>();
+        for (JSONObject l : rows) {
+            String seller = l.optString("seller_id", "");
+            if (!l.optBoolean("is_pro") || seller.isEmpty() || seller.equals("null") || isBusinessPage(l)) continue;
+            groups.computeIfAbsent(seller, k -> new ArrayList<>()).add(l);
+        }
+        groups.values().removeIf(group -> group.size() < 3);
+        return groups;
+    }
+    /** The listing a business card shows: a different start per business and per app launch, then in turn. */
+    static JSONObject turnOf(String seller, List<JSONObject> group, int turn, int seed) {
+        int start = Math.floorMod(seller.hashCode() + seed, group.size());
+        return group.get((start + turn) % group.size());
+    }
+    /** One card per grouped business, where its first listing (or page ad) would be; the others are left out. */
+    static List<JSONObject> onePerBusiness(List<JSONObject> rows, java.util.Map<String, List<JSONObject>> groups, int turn, int seed) {
+        java.util.Set<String> placed = new java.util.HashSet<>();
+        List<JSONObject> out = new ArrayList<>();
+        for (JSONObject l : rows) {
+            String seller = l.optString("seller_id", "");
+            List<JSONObject> group = l.optBoolean("is_pro") ? groups.get(seller) : null;
+            if (group == null) out.add(l);
+            else if (placed.add(seller)) out.add(turnOf(seller, group, turn, seed));
+        }
+        return out;
+    }
+    /** The card plus the website's "See all 8 cars" button that opens the business page. */
+    private View businessCard(JSONObject l, String seller, int count, int currentGeneration) {
+        LinearLayout box = new LinearLayout(getContext());
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.addView(card(l, currentGeneration), new LinearLayout.LayoutParams(-1, 0, 1));
+        String cat = l.optString("category");
+        String word = cat.equals("locvoit") ? (french ? "voitures" : "cars") : cat.equals("immo") ? (french ? "biens" : "properties") :
+            "dealer-inventory".equals(l.optString("subcategory")) ? (french ? "véhicules" : "vehicles") : (french ? "annonces" : "listings");
+        String name = l.optString("seller_name", "").trim();
+        String action = (french ? "Voir les " + count + " " : "See all " + count + " ") + word + " ›";
+        TextView more = label((name.isEmpty() || name.equals("null") ? "" : name + "\n") + action, 14, true);
+        more.setTextColor(Color.rgb(10, 90, 102));
+        more.setGravity(Gravity.CENTER);
+        more.setMaxLines(2);
+        more.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        more.setMinHeight(dp(44));
+        more.setPadding(dp(8), dp(6), dp(8), dp(6));
+        GradientDrawable fill = new GradientDrawable();
+        fill.setColor(Color.rgb(227, 241, 242)); fill.setCornerRadius(dp(12)); fill.setStroke(dp(2), SEA);
+        more.setBackground(fill);
+        more.setOnClickListener(v -> open.accept("?business=" + seller));
+        LinearLayout.LayoutParams mp = new LinearLayout.LayoutParams(-1, -2); mp.topMargin = dp(6);
+        box.addView(more, mp);
+        return box;
     }
     private boolean kindMatches(JSONObject l) {
         switch (kindFilter) {
@@ -1034,7 +1122,12 @@ final class SXMBrowseScreen extends ScrollView {
             shown.add(l);
         }
         String showroom = showroomMode();
+        businessSlots.clear();
         if (!showroom.isEmpty()) { renderShowroom(showroom, shown); return; }
+        boolean homeFeed = !savedOnly && category.isEmpty() && subcategory.isEmpty() && side.isEmpty() && area.isEmpty() &&
+            terms.length == 0 && kindFilter.isEmpty();
+        businessGroups = homeFeed ? businessGroups(shown) : new java.util.HashMap<>();
+        if (!businessGroups.isEmpty()) shown = onePerBusiness(shown, businessGroups, turn, turnSeed);
         if (category.equals("voit") && !savedOnly) {
             LinearLayout.LayoutParams entryParams = new LinearLayout.LayoutParams(-1, -2); entryParams.bottomMargin = dp(14);
             grid.addView(showroomEntry(), entryParams);
@@ -1060,7 +1153,11 @@ final class SXMBrowseScreen extends ScrollView {
             LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-1, -2); rp.bottomMargin = dp(16);
             grid.addView(row, rp);
             for (int j = i; j < Math.min(shown.size(), Math.min(visibleLimit, i + (twoColumns ? 2 : 1))); j++) {
-                View card = card(shown.get(j), generation);
+                JSONObject item = shown.get(j);
+                String seller = item.optString("seller_id", "");
+                List<JSONObject> group = item.optBoolean("is_pro") ? businessGroups.get(seller) : null;
+                View card = group == null ? card(item, generation) : businessCard(item, seller, group.size(), generation);
+                if (group != null) businessSlots.add(new Object[]{row, card, seller});
                 // Full row height, so the location badge and date line up across the two cards.
                 LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(0, -1, 1);
                 if (j > i) cp.leftMargin = dp(14); row.addView(card, cp);
@@ -1914,7 +2011,13 @@ final class SXMBrowseScreen extends ScrollView {
         if (sponsoredFeed != null) sponsoredFeed.refreshVisibility();
     }
 
+    @Override protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        removeCallbacks(turnTick);
+        postDelayed(turnTick, TURN_MS);
+    }
     @Override protected void onDetachedFromWindow() {
+        removeCallbacks(turnTick);
         clearSearchAd();
         clearBottomAd();
         super.onDetachedFromWindow();

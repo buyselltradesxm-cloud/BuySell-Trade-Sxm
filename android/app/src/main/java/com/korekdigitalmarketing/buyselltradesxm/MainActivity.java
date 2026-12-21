@@ -244,8 +244,8 @@ public class MainActivity extends BridgeActivity {
         browse.setVisibility(View.GONE);
         renderBar();
         syncWebBanner(false);
-        // "?agencies=estate" / "?agencies=rental" opens that website page; anything else is a listing id.
-        boolean page = id.equals("?agencies=estate") || id.equals("?agencies=rental");
+        // "?agencies=estate" / "?agencies=rental" / "?business=<seller id>" opens that website page; anything else is a listing id.
+        boolean page = id.equals("?agencies=estate") || id.equals("?agencies=rental") || id.matches("\\?business=[A-Za-z0-9-]+");
         web.loadUrl("https://buyselltradesxm.com/" + (page ? id : "?listing=" + android.net.Uri.encode(id)));
         web.postDelayed(this::hideWebNavigation, 900);
         web.postDelayed(this::hideWebNavigation, 2500);
