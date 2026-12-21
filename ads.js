@@ -703,7 +703,7 @@
     }).catch(function () {});
   }
 
-  // Desktop side columns (.ad-rail left/right, shown from 1500px wide).
+  // Desktop side columns (.ad-rail left/right, shown from 1024px wide).
   // Both sides take turns through AdsConfig.rails.ads: left shows ad N, right ad N+1,
   // so the two sides never show the same ad. No ads -> the page's placeholder cards stay.
   // random start: each visit picks which ad shows first (and on which side)
