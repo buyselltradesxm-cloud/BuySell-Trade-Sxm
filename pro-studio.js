@@ -65,8 +65,8 @@ const STUDIO_TEMPLATES = [
       SF.num("seats",["Places","Seats"],{half:true}),
       SF.choice("transmission",["Boîte de vitesses","Transmission"],STUDIO_TRANS),
       SF.desc(),
-      SF.money("week",["Tarif par semaine (7 jours)","Weekly rate (7 days)"],{half:true, more:true}),
-      SF.money("month",["Tarif par mois","Monthly rate"],{half:true, more:true}),
+      SF.money("week",["Tarif par semaine (7 jours)","Weekly rate (7 days)"],{half:true, more:true, opt:true}),
+      SF.money("month",["Tarif par mois","Monthly rate"],{half:true, more:true, opt:true}),
       SF.num("year",["Année","Year"],{half:true, more:true}), SF.num("doors",["Portes","Doors"],{half:true, more:true}),
       SF.choice("fuel",["Carburant","Fuel"],STUDIO_FUEL, {more:true}),
       SF.chips("equipment",["Équipements","Equipment"],[STUDIO_AC,["4x4","4x4","4x4"],["convertible","Cabriolet","Convertible"],["child-seat","Siège enfant","Child seat"],["carplay","CarPlay / Android Auto","CarPlay / Android Auto"]], {more:true}),
@@ -488,10 +488,12 @@ function studioFieldsHTML(fields, scope, idx, values){
     ? `<details class="ps-more"${more.some(f=>!studioEmpty(values[f.k])) ? " open" : ""}><summary>${state.lang === "fr" ? "Plus de détails (facultatif)" : "More details (optional)"}</summary>${grid(more)}</details>` : "");
 }
 
+// Form label only: f.l is also shown to buyers on the listing page.
+function studioOptional(f){ return f.opt ? (state.lang === "fr" ? " (facultatif)" : " (optional)") : ""; }
 function studioFieldHTML(f, scope, idx, values){
   const id = `ps-${scope}${idx}-${f.k}`;
   const v = values[f.k];
-  const label = tr(f.l) + (f.t === "money" ? (studio?.shared.cur === "eur" ? " (€)" : " ($)") : "") + (f.req ? " *" : "");
+  const label = tr(f.l) + studioOptional(f) + (f.t === "money" ? (studio?.shared.cur === "eur" ? " (€)" : " ($)") : "") + (f.req ? " *" : "");
   const wide = ["chips", "choice", "days", "hours", "lines", "textarea"].includes(f.t) && !f.half;
   const cls = `ps-field${f.half ? " half" : ""}${wide ? " wide" : ""}`;
   const input = (type, extra="")=>`<input class="ps-input" id="${id}" type="${type}" value="${esc(v ?? "")}" ${f.ph ? `placeholder="${esc(tr(f.ph))}"` : ""} ${extra}

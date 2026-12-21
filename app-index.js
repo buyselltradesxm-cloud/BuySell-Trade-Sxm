@@ -7199,7 +7199,7 @@ function renderPostExtraFields(cat, sub){
   section.querySelector("h3").textContent = tr(studioTpl(spec.tpl).l);
   grid.innerHTML = spec.fields.map(f=>{
     const id = "newExtra-" + f.k;
-    const label = f.k === "period" ? (state.lang === "fr" ? "Salaire par" : "Pay per") : tr(f.l);
+    const label = f.k === "period" ? (state.lang === "fr" ? "Salaire par" : "Pay per") : tr(f.l) + studioOptional(f);
     const req = spec.required?.includes(f.k) ? " required" : "";
     const control = f.t === "choice"
       ? `<select id="${id}" data-extra="${f.k}"${req}><option value="">—</option>${f.o.map(o=>`<option value="${esc(o[0])}">${esc(tr(o.slice(1, 3)))}</option>`).join("")}</select>`
