@@ -2348,6 +2348,8 @@ extension SXMListing {
         words["financing"] = fr ? "Financement" : "Financing"
         words["trade-in"] = fr ? "Reprise" : "Trade-in"
         words["delivery"] = fr ? "Livraison" : "Delivery"
+        words["registration"] = fr ? "Immatriculation prise en charge" : "Registration handled"
+        words["insurance"] = fr ? "Aide à l'assurance" : "Insurance assistance"
         words["ac"] = fr ? "Climatisation" : "Air conditioning"
         words["4x4"] = "4x4"
         words["convertible"] = fr ? "Cabriolet" : "Convertible"

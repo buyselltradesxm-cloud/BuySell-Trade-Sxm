@@ -29,6 +29,8 @@ const SF = {
   url:(k, l, o={})=>({k, t:"url", l, ...o}),
   chips:(k, l, opts, o={})=>({k, t:"chips", l, o:opts, ...o}),
   choice:(k, l, opts, o={})=>({k, t:"choice", l, o:opts, ...o}),
+  // Services of one business: tick one or more, the ad is listed under each (studioPlaces); the first ticked is its main one.
+  several:(k, l, opts, o={})=>({k, t:"chips", l, o:opts, req:true, many:true, ...o}),
   days:(k, l)=>({k, t:"days", l, o:STUDIO_DAYS}),
   hours:(k, l)=>({k, t:"hours", l}),
   lines:(k, l, cols, o={})=>({k, t:"lines", l, cols, ...o}),
@@ -48,6 +50,12 @@ const STUDIO_ROAD = ["car","van","truck"]; // vehicle kinds with car-style specs
 // Concierge and island tours in Car rentals: no car details.
 const isRentalService = (v)=>RENTAL_SERVICE_SUBS.has(v?.rentalType);
 const carOnly = (f)=>({...f, when:(v)=>!isRentalService(v)});
+
+// Parts & garage: a shop can tick both. Then it is one ad for the business, without the questions about a single part.
+const hasParts = (shared)=>!!shared?.offer?.includes("part");
+const hasGarage = (shared)=>!!shared?.offer?.includes("garage");
+const isPart = (shared)=>hasParts(shared) && !hasGarage(shared);
+const fitsVehicle = (shared)=>[].concat(shared.kind || []).some(k=>k !== "helmets-gear");
 
 const STUDIO_TEMPLATES = [
   // Short form (owner, 2026-12-21): the car first, price optional; "more" fields are folded under "More details".
@@ -101,7 +109,7 @@ const STUDIO_TEMPLATES = [
     one:["véhicule","vehicle"], many:["véhicules","vehicles"], add:["Ajouter un véhicule","Add a vehicle"],
     shared:[SF.area(),
       SF.text("warranty",["Garantie","Warranty"],{ph:["Ex. 6 mois","E.g. 6 months"]}),
-      SF.chips("perks",["Services du garage","Dealer services"],[["inspection","Contrôle technique OK","Inspection passed"],["financing","Financement possible","Financing available"],["trade-in","Reprise possible","Trade-in accepted"],["delivery","Livraison possible","Delivery available"],["test-drive","Essai sur rendez-vous","Test drive by appointment"],["registration","Carte grise / immatriculation faite","Registration handled"]]),
+      SF.chips("perks",["Nos services (facultatif)","Our services (optional)"],[["financing","Financement disponible","Financing available"],["registration","Immatriculation prise en charge","Registration handled for you"],["insurance","Accompagnement assurance","Insurance assistance"],["trade-in","Reprise de votre véhicule","Trade-ins welcome"],["delivery","Livraison partout sur l'île","Island-wide delivery"]]),
       SF.hours("hours",["Horaires du garage","Opening hours"]),
       SF.cur(), SF.phone()],
     item:[SF.choice("kind",["Type","Type"],[["car","Voiture","Car",{cat:"voit",sub:"car-sale"}],["van","Fourgon / fourgonnette","Van",{cat:"voit",sub:"van-sale"}],["truck","Camion","Truck",{cat:"voit",sub:"truck-sale"}],["moto","Moto","Motorbike",{cat:"scoot",sub:"motorbike-sale"}],["scooter","Scooter","Scooter",{cat:"scoot",sub:"scooter-sale"}],["boat","Bateau","Boat",{cat:"bat",sub:"boat-sale"}],["jetski","Jet-ski","Jet ski",{cat:"bat",sub:"jet-ski-sale"}]],{req:true}),
@@ -122,6 +130,34 @@ const STUDIO_TEMPLATES = [
       SF.num("length",["Longueur (pieds)","Length (feet)"],{half:true, when:(v)=>["boat","jetski"].includes(v.kind)}),
       SF.num("engineHours",["Heures moteur","Engine hours"],{half:true, when:(v)=>["boat","jetski"].includes(v.kind)}),
       SF.money("price",["Prix","Price"],{req:true}), SF.desc()]},
+
+  // Parts shops and garages (owner, 2026-12-21). The first choice decides which questions show.
+  {id:"parts", icon:"wrench", cat:"voit", multi:true, bulkPhotos:true,
+    l:["Pièces & garage","Parts & garage"], s:["Pièces auto et moto, réparations","Car and motorbike parts, repairs"],
+    one:["article","item"], many:["articles","items"], add:["Ajouter un article","Add another"],
+    shared:[SF.several("offer",["Type","Type"],[["part","Pièces & accessoires","Parts & accessories"],["garage","Services de garage","Garage services"]],{}),
+      SF.several("kind",["Rayon","Department"],[["auto-parts","Pièces auto","Car parts",{cat:"voit",sub:"auto-parts"}],["car-accessories","Pneus, jantes & accessoires","Tyres, rims & accessories",{cat:"voit",sub:"car-accessories"}],["motorbike-parts","Pièces moto & scooter","Motorbike & scooter parts",{cat:"scoot",sub:"motorbike-parts"}],["helmets-gear","Casques & équipement","Helmets & riding gear",{cat:"scoot",sub:"helmets-gear"}],["truck-parts","Pièces utilitaires","Truck parts",{cat:"voit",sub:"truck-parts"}],["marine-parts","Pièces bateau & jet-ski","Boat & jet ski parts",{cat:"bat",sub:"marine-parts"}]],{when:hasParts}),
+      SF.several("service",["Spécialité","Speciality"],[["mechanic","Mécanique auto","Car repair",{cat:"voit",sub:"mechanic"}],["scooter-mechanic","Réparation moto & scooter","Motorbike & scooter repair",{cat:"scoot",sub:"scooter-mechanic"}],["auto-body-repair","Carrosserie & peinture","Body & paint",{cat:"voit",sub:"auto-body-repair"}],["car-installations","Audio, éclairage & accessoires","Audio, lights & accessories",{cat:"voit",sub:"car-installations"}],["car-wash","Lavage & detailing","Car wash & detailing",{cat:"voit",sub:"car-wash"}],["marine-service","Mécanique bateau & jet-ski","Boat & jet ski repair",{cat:"bat",sub:"marine-service"}]],{when:hasGarage}),
+      SF.area(), SF.cur(), SF.phone(),
+      SF.chips("partsPerks",["Services pièces","Parts services"],[["fitting","Montage possible","Fitting available"],["delivery","Livraison partout sur l'île","Island-wide delivery"],["order","Commande sur demande","Special orders welcome"],["trade","Tarifs garages & pros","Trade prices for garages"]],{when:hasParts, more:true}),
+      SF.chips("garagePerks",["Services du garage","Garage extras"],[["quote","Devis gratuit","Free quote"],["diagnostic","Diagnostic électronique","Computer diagnostics"],["mobile","Déplacement à domicile","Mobile mechanic"],["towing","Dépannage & remorquage","Breakdown & towing"],["same-day","Intervention le jour même","Same-day service"]],{when:hasGarage, more:true}),
+      SF.text("warranty",["Garantie","Warranty"],{half:true, ph:["Ex. 6 mois","E.g. 6 months"], more:true}),
+      SF.text("address",["Adresse","Address"],{half:true, more:true}),
+      {...SF.hours("hours",["Horaires","Opening hours"]), more:true}],
+    item:[{...SF.title(["Nom de la pièce ou de l'article","Part or product name"],["Ex. Plaquettes de frein avant","E.g. Front brake pads"]), when:(v, shared)=>!hasGarage(shared)},
+      {...SF.title(["Nom de l'entreprise ou du service","Business or service name"],["Ex. Garage du Port","E.g. Harbour Garage"]), when:(v, shared)=>hasGarage(shared)},
+      SF.money("price",["Prix (facultatif)","Price (optional)"],{half:true, ph:["Sur demande","On request"], when:(v, shared)=>!hasGarage(shared)}),
+      SF.money("price",["Prix à partir de (facultatif)","Price from (optional)"],{half:true, ph:["Sur demande","On request"], when:(v, shared)=>hasGarage(shared)}),
+      SF.text("fits",["Compatible avec","Fits"],{ph:["Ex. Toyota Hilux 2015–2022","E.g. Toyota Hilux 2015–2022"], when:(v, shared)=>isPart(shared) && fitsVehicle(shared)}),
+      SF.text("size",["Taille","Size"],{half:true, ph:["Ex. 205/55 R16 ou L","E.g. 205/55 R16 or L"], when:(v, shared)=>isPart(shared) && ["car-accessories","helmets-gear"].some(k=>shared.kind?.includes(k))}),
+      SF.choice("cond",["État","Condition"],[["neuf","Neuf","New"],["tbe","Occasion, très bon état","Used, very good"],["bon","Occasion, bon état","Used, good"]],{when:(v, shared)=>isPart(shared)}),
+      SF.lines("prestations",["Vos tarifs","Price list"],[["Service","Service"],["Prix","Price"]],{when:(v, shared)=>hasGarage(shared)}),
+      SF.text("makes",["Marques prises en charge","Makes covered"],{ph:["Ex. Toutes marques","E.g. All makes"], when:(v, shared)=>hasGarage(shared)}),
+      SF.desc(),
+      SF.choice("quality",["Qualité","Quality"],[["original","Pièce d'origine","Original part"],["aftermarket","Qualité équivalente","Aftermarket"]],{when:(v, shared)=>isPart(shared) && fitsVehicle(shared), more:true}),
+      SF.text("brand",["Marque","Brand"],{half:true, when:(v, shared)=>isPart(shared), more:true}),
+      SF.text("ref",["Référence de la pièce","Part number"],{half:true, when:(v, shared)=>isPart(shared), more:true}),
+      SF.num("stock",["Stock","Stock"],{half:true, when:(v, shared)=>isPart(shared), more:true})]},
 
   // The same for real estate: one ad for the whole agency, opened from the "Real estate" tile (owner, 2026-12-21).
   {id:"realbiz", icon:"home", cat:"immo", hidden:true, biz:"immo",
@@ -181,7 +217,7 @@ const STUDIO_TEMPLATES = [
     one:["fiche","page"], many:["fiches","pages"],
     shared:[SF.area(), SF.phone(["Téléphone / WhatsApp pour réserver","Phone / WhatsApp for bookings"])],
     item:[SF.title(["Nom de l'établissement","Venue name"]),
-      SF.choice("type",["Type","Type"],[["restaurants","Restaurant","Restaurant",{sub:"restaurants"}],["bars","Bar","Bar",{sub:"bars"}],["beach-clubs","Beach club","Beach club",{sub:"beach-clubs"}],["cafes","Café","Café",{sub:"cafes"}],["snack-food-trucks","Snack / food truck","Snack / food truck",{sub:"snack-food-trucks"}],["nightclubs","Club","Club",{sub:"nightclubs"}]],{req:true}),
+      SF.several("type",["Type","Type"],[["restaurants","Restaurant","Restaurant",{sub:"restaurants"}],["bars","Bar","Bar",{sub:"bars"}],["beach-clubs","Beach club","Beach club",{sub:"beach-clubs"}],["cafes","Café","Café",{sub:"cafes"}],["snack-food-trucks","Snack / food truck","Snack / food truck",{sub:"snack-food-trucks"}],["nightclubs","Club","Club",{sub:"nightclubs"}]]),
       SF.chips("cuisine",["Cuisine","Cuisine"],[["creole","Créole","Creole"],["french","Française","French"],["seafood","Fruits de mer","Seafood"],["italian","Italienne","Italian"],["grill","Grillades","Grill"],["asian","Asiatique","Asian"],["vegetarian","Végétarien","Vegetarian"],["international","Internationale","International"]]),
       SF.choice("range",["Gamme de prix","Price range"],[["1","$","$"],["2","$$","$$"],["3","$$$","$$$"],["4","$$$$","$$$$"]]),
       SF.hours("hours",["Horaires","Opening hours"]),
@@ -211,7 +247,7 @@ const STUDIO_TEMPLATES = [
     one:["fiche","page"], many:["fiches","pages"],
     shared:[SF.area(["Zone de départ habituelle","Usual base"]), SF.phone()],
     item:[SF.title(["Nom du service","Service name"],["Ex. Taxi Jean – transferts aéroport","E.g. Jean's Taxi – airport transfers"]),
-      SF.choice("service",["Service","Service"],[["taxi-driver","Taxi / chauffeur privé","Taxi / private driver",{sub:"taxi-driver"}],["airport-transfer","Transferts aéroport","Airport transfers",{sub:"airport-transfer"}],["port-transfer","Transferts port & croisières","Port & cruise transfers",{sub:"port-transfer"}],["group-shuttle","Navettes & groupes","Shuttles & groups",{sub:"group-shuttle"}]],{req:true}),
+      SF.several("service",["Service","Service"],[["taxi-driver","Taxi / chauffeur privé","Taxi / private driver",{sub:"taxi-driver"}],["airport-transfer","Transferts aéroport","Airport transfers",{sub:"airport-transfer"}],["port-transfer","Transferts port & croisières","Port & cruise transfers",{sub:"port-transfer"}],["group-shuttle","Navettes & groupes","Shuttles & groups",{sub:"group-shuttle"}]]),
       SF.choice("vehicleType",["Véhicule","Vehicle"],[["sedan","Berline","Sedan"],["suv","SUV","SUV"],["minibus","Minibus","Minibus"],["van-wheelchair","Van accessible fauteuil","Wheelchair van"]]),
       SF.num("passengers",["Passagers","Passengers"],{half:true}), SF.num("bags",["Valises","Suitcases"],{half:true}),
       SF.chips("options",["Options","Options"],[STUDIO_AC,["child-seat","Siège enfant","Child seat"],["24h","24 h / 24","24/7"],["sign","Accueil avec pancarte","Meet & greet sign"]]),
@@ -225,7 +261,7 @@ const STUDIO_TEMPLATES = [
     one:["fiche","page"], many:["fiches","pages"],
     shared:[SF.area(), SF.phone()],
     item:[SF.title(["Nom de votre activité","Business name"]),
-      SF.choice("activity",["Activité","Activity"],[["hairdresser","Coiffure","Hairdresser",{cat:"beauty",sub:"hairdresser"}],["barber","Barbier","Barber",{cat:"beauty",sub:"barber"}],["nails","Ongles","Nails",{cat:"beauty",sub:"nails"}],["makeup","Maquillage & soins","Make-up & skincare",{cat:"beauty",sub:"makeup"}],["cleaning","Ménage","Cleaning",{cat:"serv",sub:"cleaning"}],["plumber","Plomberie","Plumbing",{cat:"serv",sub:"plumber"}],["electrician","Électricité","Electrical",{cat:"serv",sub:"electrician"}],["gardening","Jardinage","Gardening",{cat:"serv",sub:"gardening"}],["construction-service","Travaux","Building work",{cat:"serv",sub:"construction-service"}],["mechanic-service","Mécanique","Mechanic",{cat:"serv",sub:"mechanic-service"}],["auto-body-repair","Carrosserie","Auto body repair",{cat:"voit",sub:"auto-body-repair"}],["moving-service","Déménagement","Moving",{cat:"serv",sub:"moving-service"}],["photographer","Photographe","Photographer",{cat:"serv",sub:"photographer"}],["web-it","Informatique & web","IT & web",{cat:"serv",sub:"web-it"}]],{req:true}),
+      SF.several("activity",["Activité","Activity"],[["hairdresser","Coiffure","Hairdresser",{cat:"beauty",sub:"hairdresser"}],["barber","Barbier","Barber",{cat:"beauty",sub:"barber"}],["nails","Ongles","Nails",{cat:"beauty",sub:"nails"}],["makeup","Maquillage & soins","Make-up & skincare",{cat:"beauty",sub:"makeup"}],["cleaning","Ménage","Cleaning",{cat:"serv",sub:"cleaning"}],["plumber","Plomberie","Plumbing",{cat:"serv",sub:"plumber"}],["electrician","Électricité","Electrical",{cat:"serv",sub:"electrician"}],["gardening","Jardinage","Gardening",{cat:"serv",sub:"gardening"}],["construction-service","Travaux","Building work",{cat:"serv",sub:"construction-service"}],["mechanic-service","Mécanique","Mechanic",{cat:"serv",sub:"mechanic-service"}],["auto-body-repair","Carrosserie","Auto body repair",{cat:"voit",sub:"auto-body-repair"}],["moving-service","Déménagement","Moving",{cat:"serv",sub:"moving-service"}],["photographer","Photographe","Photographer",{cat:"serv",sub:"photographer"}],["web-it","Informatique & web","IT & web",{cat:"serv",sub:"web-it"}]]),
       SF.choice("where",["Où","Where"],[["salon","En salon / atelier","At the salon / shop"],["home","À domicile","At the client's home"],["both","Les deux","Both"]]),
       SF.text("zone",["Zone d'intervention","Service area"],{ph:["Ex. Toute l'île","E.g. Whole island"]}),
       SF.hours("hours",["Horaires","Opening hours"]),
@@ -282,6 +318,7 @@ const STUDIO_TEMPLATES = [
 ];
 
 const STUDIO_ICONS = {
+  wrench:'<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.8-3.8a6 6 0 0 1-7.9 7.9l-6.9 6.9a2.1 2.1 0 0 1-3-3l6.9-6.9a6 6 0 0 1 7.9-7.9z"/>',
   car:'<path d="M3 13l2-6h14l2 6v4H3z"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/>',
   tag:'<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.5"/>',
   home:'<path d="M3 11l9-7 9 7v9H3z"/><path d="M9 20v-6h6v6"/>',
@@ -486,7 +523,7 @@ function studioEditorHTML(tpl){
     ${tpl.multi ? `<h3 class="ps-h">${fr ? `Vos ${tr(tpl.many)}` : `Your ${tr(tpl.many)}`} (${n})</h3>` : ""}
     ${items}
     ${canAdd ? `<button type="button" class="ps-add" data-click="studioAddItem">${studioIcon("plus", 20)}${esc(tr(tpl.add))}</button>` : ""}
-    ${canAdd && tpl.bulkPhotos ? `<label class="ps-add ghost" for="psBulkPhotos">${studioIcon("camera", 20)}${fr ? "Une photo = une fiche produit" : "One photo = one product"}</label>
+    ${canAdd && tpl.bulkPhotos && !hasGarage(studio.shared) ? `<label class="ps-add ghost" for="psBulkPhotos">${studioIcon("camera", 20)}${fr ? "Une photo = une fiche produit" : "One photo = one product"}</label>
       <input id="psBulkPhotos" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden data-change="studioBulkPhotos" data-change-args='${dataArgs(["__EVENT__"])}'>` : ""}
     ${tpl.multi && !editing ? `<p class="ps-note">${fr ? "Astuce : dupliquez une offre, puis changez seulement ce qui diffère." : "Tip: duplicate an offer, then change only what differs."}</p>` : ""}
     ${tpl.multi && !tpl.itemsFirst ? "" : sharedCard}
@@ -560,7 +597,7 @@ function studioFieldsHTML(fields, scope, idx, values){
 }
 
 // Form label only: f.l is also shown to buyers on the listing page.
-function studioOptional(f){ return f.opt ? (state.lang === "fr" ? " (facultatif)" : " (optional)") : ""; }
+function studioOptional(f){ return f.many ? (state.lang === "fr" ? " (un ou plusieurs)" : " (one or more)") : f.opt ? (state.lang === "fr" ? " (facultatif)" : " (optional)") : ""; }
 function studioFieldHTML(f, scope, idx, values){
   const id = `ps-${scope}${idx}-${f.k}`;
   const v = values[f.k];
@@ -588,7 +625,7 @@ function studioFieldHTML(f, scope, idx, values){
     case "choice":
     case "days": {
       const multiple = f.t !== "choice";
-      const sel = multiple ? (Array.isArray(v) ? v : []) : v;
+      const sel = multiple ? [].concat(v || []) : v; // a string: saved when this was a single choice
       const cls2 = f.t === "days" ? "ps-days" : "ps-chips";
       return grouped(`<div class="${cls2}">${f.o.map(o=>{
         const on = multiple ? sel.includes(o[0]) : sel === o[0];
@@ -641,8 +678,9 @@ function studioToggle(scope, idx, key, optionId, el){
       b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on));
     });
   } else {
-    const list = Array.isArray(target[key]) ? target[key] : [];
+    const list = [].concat(target[key] || []);
     target[key] = list.includes(optionId) ? list.filter(x=>x !== optionId) : [...list, optionId];
+    if(f.many && [...tpl.shared, ...tpl.item].some(x=>x.when)) { renderStudioKeepScroll(); return; }
     const on = target[key].includes(optionId);
     el.classList.toggle("on", on); el.setAttribute("aria-pressed", String(on));
   }
@@ -798,11 +836,17 @@ async function studioRestoreDraft(){
 function studioCatSub(tpl, shared, v){
   let cat = tpl.cat, sub = "";
   [...tpl.shared.map(f=>[f, shared]), ...tpl.item.map(f=>[f, v])].forEach(([f, vals])=>{
-    const to = f.t === "choice" && studioVisible(f, vals, shared) && studioOption(f, vals[f.k])?.[3];
+    const to = ["choice", "chips"].includes(f.t) && studioVisible(f, vals, shared) && studioOption(f, [].concat(vals[f.k])[0])?.[3];
     if(to){ if(to.cat) cat = to.cat; if(to.sub) sub = to.sub; }
   });
   if(typeof tpl.sub === "function") sub = tpl.sub(v);
   return {cat, sub};
+}
+// Every category a published ad belongs to when its business ticked several services.
+function studioPlaces(l){
+  const tpl = studioTpl(l.details?.tpl), f = l.details?.f || {};
+  return !tpl ? [] : [...tpl.shared, ...tpl.item].filter(x=>x.many).flatMap(x=>[].concat(f[x.k] || [])
+    .map(id=>studioOption(x, id)?.[3]).filter(Boolean).map(to=>({cat:to.cat || tpl.cat, sub:to.sub})));
 }
 function studioValidate(tpl, it){
   const fr = state.lang === "fr";
@@ -847,7 +891,7 @@ function studioBuildListing(tpl, it, editing){
     sellerPhone: String(shared.phone || "").trim().slice(0, 32),
     t: String(v.title || "").trim().slice(0, 140),
     cat, sub, area, side: AREAS.nl.includes(area) ? "nl" : "fr",
-    cond: tpl.id === "boutique" && shared.rayon !== "food" ? (v.cond || "") : "",
+    cond: f.cond || "",
     cur, price,
     eur: cur === "eur" ? price : Math.round(price * .92),
     usd: cur === "usd" ? price : Math.round(price * 1.08),

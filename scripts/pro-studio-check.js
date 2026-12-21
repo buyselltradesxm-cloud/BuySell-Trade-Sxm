@@ -18,7 +18,7 @@ const user=(extra={})=>({id:'qa-biz',name:'Owner',businessName:'Island Pro',acco
   await page.evaluate(()=>openPostModal());
   assert.equal(await page.locator('#proStudioModal').isVisible(),true);
   assert.equal(await page.locator('#postModal').isVisible(),false);
-  assert.equal(await page.locator('.ps-tile').count(),10);
+  assert.equal(await page.locator('.ps-tile').count(),11);
 
   // Car rental: one car with a photo, duplicated, published as two listings.
   await page.getByRole('button',{name:/Location de voitures/}).click();

@@ -1128,6 +1128,8 @@ final class SXMBrowseScreen extends ScrollView {
             case "financing": return french ? "Financement" : "Financing";
             case "trade-in": return french ? "Reprise" : "Trade-in";
             case "delivery": return french ? "Livraison" : "Delivery";
+            case "registration": return french ? "Immatriculation prise en charge" : "Registration handled";
+            case "insurance": return french ? "Aide à l'assurance" : "Insurance assistance";
             case "ac": return french ? "Climatisation" : "Air conditioning";
             case "4x4": return "4x4";
             case "convertible": return french ? "Cabriolet" : "Convertible";

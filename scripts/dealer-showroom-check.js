@@ -8,7 +8,7 @@ const shots = process.argv[2];
 const car = (id, seller, name, extra = {}) => ({ id, t: `${name} 2021`, te: `${name} 2021`, cat: "voit", sub: "dealer-inventory", side: "nl",
   area: "Cole Bay", cond: "tbe", cur: "usd", usd: 18900, eur: 17500, ph: 2, sellerId: seller, ownerId: seller, sellerName: seller === "d1" ? "Island Auto" : "Kia SXM",
   pro: true, photos: [], vehicle: { year: "2021", km: "35000", fuel: "gas", transmission: "automatic" },
-  details: { tpl: "vehicles", v: 1, f: { perks: ["financing", "trade-in"], warranty: "6 mois" } }, ...extra });
+  details: { tpl: "vehicles", v: 1, f: { perks: ["financing", "registration", "insurance"], warranty: "6 mois" } }, ...extra });
 
 (async () => {
   const browser = await chromium.launch();
@@ -35,7 +35,7 @@ const car = (id, seller, name, extra = {}) => ({ id, t: `${name} 2021`, te: `${n
       assert.ok(view.cards >= 3, "every dealer car is shown: " + view.cards);
       assert.ok(view.dealers >= 2, "one button per dealer");
       assert.match(view.badge, /Pro dealer/);
-      assert.match(view.perks, /Warranty 6 mois.*Financing.*Trade-in/);
+      assert.match(view.perks, /Warranty 6 mois.*Financing.*Registration handled.*Insurance assistance/);
       assert.match(view.specs, /2021.*35,000 km.*Auto.*Gas/);
       assert.match(view.action, /Go Pro/, "a visitor without Pro is invited to go Pro");
       assert.ok(view.overflow <= 0, `no sideways scroll at ${width}px (${view.overflow})`);

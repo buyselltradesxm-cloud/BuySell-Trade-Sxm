@@ -2721,6 +2721,11 @@ function samplesRetired(){
   return false;
 }
 
+// A Pro business that ticked several services is found under each of them.
+function listedIn(l, cat, sub){
+  const fits = (p)=>(cat === "all" || p.cat === cat) && (!sub || p.sub === sub);
+  return fits(l) || !!(l.pro && l.details && typeof studioPlaces === "function" && studioPlaces(l).some(fits));
+}
 function passesFilters(l){
   // Never present a seed/demo listing as a real seller on the public site.
   // The Supabase filter below is the primary guard; this also covers the
@@ -2732,8 +2737,7 @@ function passesFilters(l){
   if(listingIsSold(l)) return false;
   if(listingIsExpired(l) && !isOwnListing(l)) return false;
   if(l.sellerId && isBlockedUser(l.sellerId)) return false;
-  if(state.cat!=="all" && l.cat!==state.cat) return false;
-  if(state.subcat && l.sub !== state.subcat) return false;
+  if(!listedIn(l, state.cat, state.subcat)) return false;
   if(state.kind === "wanted" && !l.wanted) return false;
   if(state.kind === "offer" && l.wanted) return false;
   if(state.seller === "pro" && !l.pro) return false;
@@ -3028,15 +3032,15 @@ function showMoreListings(){
   document.getElementById("grid").insertAdjacentHTML("beforeend", gridCardsHTML(from, gridShown) + gridMoreHTML());
 }
 
-/* ---------------- FEATURED BOARD CAROUSEL ----------------
- * The board is a row that already scrolls sideways. Every BOARD_STEP_MS it
- * also moves by itself to the next card, left to right through the list,
- * and goes back to the first card after the last one.
+/* ---------------- FEATURED BOARD ----------------
+ * A row that scrolls sideways, in a random order that is new on every visit
+ * (owner, 2026-12-21). Every BOARD_STEP_MS it shows a new random mix in place;
+ * it never slides by itself, and stays as it is once the visitor has scrolled it.
  * It holds still while someone is using it (mouse over it, finger on it,
  * keyboard focus inside), while a window is open over the page, while the
  * board is off screen or the tab is hidden, and for visitors whose device
  * asks for less motion. The pause button stops it for good. */
-const BOARD_STEP_MS = 3500;
+const BOARD_STEP_MS = 8000;
 const BOARD_RESUME_AFTER_TOUCH_MS = 4000;
 const boardLessMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 let boardTimer = null;
@@ -3044,6 +3048,33 @@ let boardPaused = false;   // the visitor pressed pause
 let boardHeld = false;     // mouse or keyboard focus is on the board
 let boardTouchedAt = 0;
 let boardOnScreen = true;
+let boardRank = new Map(); // card -> random place in the row, kept while the page redraws
+let boardRow = [];         // the cards now in the row, in order
+
+const boardKey = (l)=>homeTurnFor(l) ? "seller:" + idKey(l.sellerId) : idKey(l.id);
+// Boosts paid for on top of a plan stay in front; everything else is mixed.
+function drawBoard(matches = L.filter(passesFilters)){
+  const board = document.getElementById("board");
+  const feat = onePerBusiness(matches.filter(l => l.boosted || l.feat));
+  feat.forEach(l=>{ if(!boardRank.has(boardKey(l))) boardRank.set(boardKey(l), Math.random()); });
+  const paid = (l)=>l.boosted && !l.boost?.auto ? 1 : 0;
+  feat.sort((a, b)=>paid(b) - paid(a) || boardRank.get(boardKey(a)) - boardRank.get(boardKey(b)));
+  board.innerHTML = feat.map((l,i)=>cardHTML(l,true,i)).join("") ||
+    `<p style="padding:24px;color:var(--mute)">${t().noneB}</p>`;
+  document.getElementById("boardTally").textContent =
+    feat.length ? `${feat.length} · ${t().onIsland}` : "";
+  boardRow = feat.map(boardKey);
+}
+function boardShuffle(){
+  const board = document.getElementById("board");
+  const cards = [...board.querySelectorAll(".card")];
+  if(board.scrollLeft > 4 || board.scrollWidth - board.clientWidth <= 4) return;
+  // The cards on screen now go to the back, so the next mix shows other posts.
+  const seen = cards.filter(c=>c.offsetLeft - cards[0].offsetLeft < board.clientWidth).length;
+  boardRank = new Map(boardRow.map((k, i)=>[k, Math.random() + (i < seen ? 1 : 0)]));
+  drawBoard();
+  board.querySelectorAll(".card").forEach(c=>c.classList.add("card-turn"));
+}
 
 function boardStep(dir){
   const board = document.getElementById("board");
@@ -3063,7 +3094,7 @@ function boardTick(){
   if(boardPaused || boardHeld || !boardOnScreen || document.hidden || boardLessMotion.matches) return;
   if(Date.now() - boardTouchedAt < BOARD_RESUME_AFTER_TOUCH_MS) return;
   if(document.querySelector(".modal.open")) return;
-  boardStep(1);
+  boardShuffle();
 }
 
 function restartBoardTimer(){
@@ -3095,8 +3126,8 @@ function syncBoardNav(){
   pause.hidden = boardLessMotion.matches;
   pause.setAttribute("aria-pressed", String(boardPaused));
   pause.setAttribute("aria-label", boardPaused
-    ? (fr ? "Relancer le défilement" : "Resume scrolling")
-    : (fr ? "Mettre le défilement en pause" : "Pause scrolling"));
+    ? (fr ? "Relancer le changement d'annonces" : "Resume changing listings")
+    : (fr ? "Arrêter le changement d'annonces" : "Stop changing listings"));
   document.getElementById("boardPrev").setAttribute("aria-label", fr ? "Annonces précédentes" : "Previous listings");
   document.getElementById("boardNext").setAttribute("aria-label", fr ? "Annonces suivantes" : "Next listings");
 }
@@ -3122,15 +3153,9 @@ function render(){
   document.querySelectorAll("[data-market-category]").forEach(b=>b.setAttribute("aria-pressed", String(b.dataset.marketCategory === state.cat)));
   restoreListingsIfNeeded();
   // featured board
-  // Boosted listings first, then the newest ones, so the strip is never nearly empty (owner, 2026-12-21).
   const matches = L.filter(passesFilters);
   setHomeBusinesses(matches);
-  const feat = onePerBusiness(matches.filter(l => l.boosted || l.feat).sort((a, b) => !!b.boosted - !!a.boosted));
-  const board = document.getElementById("board");
-  board.innerHTML = feat.map((l,i)=>cardHTML(l,true,i)).join("") ||
-    `<p style="padding:24px;color:var(--mute)">${t().noneB}</p>`;
-  document.getElementById("boardTally").textContent =
-    feat.length ? `${feat.length} · ${t().onIsland}` : "";
+  drawBoard(matches);
   syncBoardNav();
 
   // main grid

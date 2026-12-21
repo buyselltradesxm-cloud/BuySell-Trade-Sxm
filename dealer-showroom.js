@@ -53,7 +53,7 @@ function showroomAction(mode){
 
 const SHOWROOM_TEXT = {
   inspection:["Contrôle OK", "Inspected"], financing:["Financement", "Financing"], "trade-in":["Reprise", "Trade-in"],
-  delivery:["Livraison", "Delivery"], "test-drive":["Essai", "Test drive"], registration:["Immatriculation", "Registration"], ac:["Climatisation", "Air conditioning"], "4x4":["4x4", "4x4"],
+  delivery:["Livraison", "Delivery"], "test-drive":["Essai", "Test drive"], registration:["Immatriculation prise en charge", "Registration handled"], insurance:["Aide à l'assurance", "Insurance assistance"], ac:["Climatisation", "Air conditioning"], "4x4":["4x4", "4x4"],
   convertible:["Cabriolet", "Convertible"], "child-seat":["Siège enfant", "Child seat"], carplay:["CarPlay", "CarPlay"],
   "airport-sxm":["Aéroport Juliana", "Juliana Airport"], "airport-gce":["Aéroport Grand Case", "Grand Case Airport"],
   port:["Port", "Port"], hotel:["À l'hôtel", "At your hotel"]

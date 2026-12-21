@@ -26,6 +26,9 @@ const PP_COPY = {
   rental:{kicker:["Location de voitures", "Car rental agency"], items:[["voiture", "voitures"], ["car", "cars"]],
     intro:["Notre flotte avec les prix par jour et par semaine. Réservez directement avec l'agence.", "Our fleet with daily and weekly rates. Book directly with the agency."],
     search:["Rechercher un modèle…", "Search a model…"]},
+  parts:{kicker:["Pièces & garage", "Parts & garage"], items:[["offre", "offres"], ["offer", "offers"]],
+    intro:["Pièces, accessoires et réparations. Contactez-nous directement.", "Parts, accessories and repairs. Contact us directly."],
+    search:["Rechercher une pièce, une marque, un modèle…", "Search a part, a make, a model…"]},
   shop:{kicker:["Entreprise locale", "Local business"], items:[["offre", "offres"], ["offer", "offers"]],
     intro:["Toutes nos offres en ligne. Contactez-nous directement.", "All our offers online. Contact us directly."],
     search:["Rechercher…", "Search…"]},
@@ -37,13 +40,17 @@ const PP_COPY = {
 const PP_DEALS = {sale:["À vendre", "For sale"], rent:["À louer", "For rent"], seasonal:["Saisonnier", "Vacation rental"], commercial:["Local commercial", "Commercial"]};
 const PP_PTYPES = {apartment:["Appartement", "Apartment"], villa:["Villa", "Villa"], house:["Maison", "House"], studio:["Studio", "Studio"], land:["Terrain", "Land"], commercial:["Local commercial", "Commercial"]};
 
+const PP_PARTS = new Set(["auto-parts", "car-accessories", "truck-parts", "motorbike-parts", "helmets-gear", "marine-parts",
+  "mechanic", "scooter-mechanic", "auto-body-repair", "car-installations", "car-wash", "marine-service"]);
+
 // The trade most of the seller's listings belong to; a mix is a plain shop.
 function ppTrade(list, isBusiness){
   if(!isBusiness) return "seller";
-  const n = {estate:0, rental:0, dealer:0};
+  const n = {estate:0, rental:0, dealer:0, parts:0};
   list.forEach(l => {
     if(l.cat === "immo") n.estate++;
     else if(l.cat === "locvoit") n.rental++;
+    else if(PP_PARTS.has(l.sub)) n.parts++;
     else if(["voit", "scoot", "bat"].includes(l.cat)) n.dealer++;
   });
   const [trade, count] = Object.entries(n).sort((a, b) => b[1] - a[1])[0];
