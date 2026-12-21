@@ -45,12 +45,16 @@ const STUDIO_TRANS = [["automatic","Automatique","Automatic"],["manual","Manuell
 const STUDIO_AC = ["ac","Climatisation","Air conditioning"];
 const STUDIO_ROAD = ["car","van","truck"]; // vehicle kinds with car-style specs
 
+// Concierge and island tours in Car rentals: no car details.
+const isRentalService = (v)=>RENTAL_SERVICE_SUBS.has(v?.rentalType);
+const carOnly = (f)=>({...f, when:(v)=>!isRentalService(v)});
+
 const STUDIO_TEMPLATES = [
   // Short form (owner, 2026-12-21): the car first, price optional; "more" fields are folded under "More details".
   {id:"location", icon:"car", cat:"locvoit", multi:true, vehicle:true, itemsFirst:true,
     l:["Location de voitures","Car rentals"], s:["Votre flotte de location","Your rental fleet"],
     sub:(v)=>v.rentalType || "rental-car",
-    one:["voiture","car"], many:["voitures","cars"], add:["Ajouter une voiture","Add a car"], unit:["/ jour","/ day"],
+    one:["offre","offer"], many:["offres","offers"], add:["Ajouter une offre","Add another"], unit:(v)=>v.rentalType === "rental-tour" ? ["/ pers.","/ person"] : isRentalService(v) ? null : ["/ jour","/ day"],
     shared:[SF.area(["Lieu de retrait","Pick-up area"]),
       SF.phone(["WhatsApp de réservation","Booking WhatsApp"]),
       SF.cur(),
@@ -60,23 +64,25 @@ const STUDIO_TEMPLATES = [
       SF.chips("included",["Inclus dans le prix","Included in the price"],[["insurance","Assurance de base","Basic insurance"],["unlimited","Kilométrage illimité","Unlimited mileage"],["assistance","Assistance 24/7","24/7 roadside assistance"],["second-driver","2e conducteur gratuit","Free second driver"],["free-cancel","Annulation gratuite","Free cancellation"]], {more:true}),
       SF.choice("fuelPolicy",["Carburant","Fuel policy"],[["same","Rendu au même niveau","Return at same level"],["full","Plein à plein","Full to full"]], {more:true}),
       {...SF.hours("hours",["Horaires de l'agence","Opening hours"]), more:true}],
-    item:[SF.title(["Marque et modèle","Make and model"],["Ex. Toyota Yaris 2022","E.g. Toyota Yaris 2022"]),
-      SF.choice("rentalType",["Type de location","Rental type"],SUBCATS.locvoit.groups[0].items.map(s=>[s.id,s.fr,s.en])),
-      SF.money("price",["Prix / jour (facultatif)","Price / day (optional)"],{half:true, ph:["Sur demande","On request"]}),
-      SF.num("seats",["Places","Seats"],{half:true}),
-      SF.choice("transmission",["Boîte de vitesses","Transmission"],STUDIO_TRANS),
+    item:[SF.choice("rentalType",["Type de location","Rental type"],SUBCATS.locvoit.groups[0].items.map(s=>[s.id,s.fr,s.en])),
+      {...SF.title(["Marque et modèle","Make and model"],["Ex. Toyota Yaris 2022","E.g. Toyota Yaris 2022"]), when:(v)=>!isRentalService(v)},
+      {...SF.title(["Titre","Title"],["Ex. Tour de l'île en minibus","E.g. Island tour by minibus"]), when:isRentalService},
+      SF.money("price",["Prix (facultatif)","Price (optional)"],{half:true, ph:["Sur demande","On request"], when:isRentalService}),
+      carOnly(SF.money("price",["Prix / jour (facultatif)","Price / day (optional)"],{half:true, ph:["Sur demande","On request"]})),
+      carOnly(SF.num("seats",["Places","Seats"],{half:true})),
+      carOnly(SF.choice("transmission",["Boîte de vitesses","Transmission"],STUDIO_TRANS)),
       SF.desc(),
-      SF.money("week",["Tarif par semaine (7 jours)","Weekly rate (7 days)"],{half:true, more:true, opt:true}),
-      SF.money("month",["Tarif par mois","Monthly rate"],{half:true, more:true, opt:true}),
-      SF.num("year",["Année","Year"],{half:true, more:true}), SF.num("doors",["Portes","Doors"],{half:true, more:true}),
-      SF.choice("fuel",["Carburant","Fuel"],STUDIO_FUEL, {more:true}),
-      SF.chips("equipment",["Équipements","Equipment"],[STUDIO_AC,["4x4","4x4","4x4"],["convertible","Cabriolet","Convertible"],["child-seat","Siège enfant","Child seat"],["carplay","CarPlay / Android Auto","CarPlay / Android Auto"]], {more:true}),
-      SF.text("km",["Kilométrage inclus","Included mileage"],{ph:["Ex. Illimité","E.g. Unlimited"], more:true})]},
+      carOnly(SF.money("week",["Tarif par semaine (7 jours)","Weekly rate (7 days)"],{half:true, more:true, opt:true})),
+      carOnly(SF.money("month",["Tarif par mois","Monthly rate"],{half:true, more:true, opt:true})),
+      carOnly(SF.num("year",["Année","Year"],{half:true, more:true})), carOnly(SF.num("doors",["Portes","Doors"],{half:true, more:true})),
+      carOnly(SF.choice("fuel",["Carburant","Fuel"],STUDIO_FUEL, {more:true})),
+      carOnly(SF.chips("equipment",["Équipements","Equipment"],[STUDIO_AC,["4x4","4x4","4x4"],["convertible","Cabriolet","Convertible"],["child-seat","Siège enfant","Child seat"],["carplay","CarPlay / Android Auto","CarPlay / Android Auto"]], {more:true})),
+      carOnly(SF.text("km",["Kilométrage inclus","Included mileage"],{ph:["Ex. Illimité","E.g. Unlimited"], more:true}))]},
 
   // One ad for the whole rental business, no car details (owner, 2026-12-21). It fills the public page (pro-page.js).
   // Opened from the "Car rentals" tile, so it has no tile of its own.
   {id:"rentalbiz", icon:"car", cat:"locvoit", hidden:true, biz:"location",
-    modes:[["Une seule annonce pour toute la flotte.","One ad for your whole fleet."],["Ajouter des voitures","Add cars one by one"],["Une annonce par voiture.","One ad for each car."]],
+    modes:[["Une seule annonce pour toute la flotte.","One ad for your whole fleet."],["Ajouter une par une","Add one by one"],["Voitures, conciergerie, tours de l'île.","Cars, concierge, island tours."]],
     l:["Entreprise de location","Car rental business"], s:["",""], sub:()=>"rental-car",
     one:["ma page","my page"], many:["pages","pages"], add:["",""], unit:["/ jour","/ day"],
     shared:[SF.area(["Zone principale","Main area"]), SF.phone(["WhatsApp de réservation","Booking WhatsApp"]), SF.cur(),
@@ -671,9 +677,13 @@ function studioRemoveLine(scope, idx, key, row){
   renderStudioKeepScroll();
 }
 function renderStudioKeepScroll(){
+  // Folded "More details" the seller opened stay open.
+  const folded = ()=>[...document.querySelectorAll("#proStudioModal .ps-more")];
+  const open = folded().map(d=>d.open);
   const scroller = document.querySelector("#proStudioModal .dialog-body");
   const top = scroller ? scroller.scrollTop : 0;
   renderStudio();
+  folded().forEach((d, i)=>{ if(open[i]) d.open = true; });
   if(scroller) scroller.scrollTop = top;
 }
 function studioOpenItem(i){
@@ -825,7 +835,7 @@ function studioBuildListing(tpl, it, editing){
     f[x.k] = val;
   });
   const userDesc = String(v.desc || "").trim().slice(0, 2000);
-  const vehicle = tpl.vehicle ? {year:String(v.year || ""), km:String(v.km || ""), color:String(v.color || ""),
+  const vehicle = RENTAL_SERVICE_SUBS.has(sub) ? null : tpl.vehicle ? {year:String(v.year || ""), km:String(v.km || ""), color:String(v.color || ""),
     fuel:v.fuel || "", transmission:v.transmission || "", body:"", mechanical:"", docs:""} : (editing?.vehicle || null);
   const listing = {
     ...(editing || {}),

@@ -22,10 +22,19 @@ const assert=require('node:assert/strict');
       },lang);
       assert.equal(result.van,lang==='en'?'Vans':'Fourgons et fourgonnettes');
       assert.equal(result.body,lang==='en'?'Auto body repair':'Carrosserie');
-      assert.equal(result.rentals,3);assert.equal(result.week,280.5);assert.equal(result.restored,'280.5');
+      assert.equal(result.rentals,5);assert.equal(result.week,280.5);assert.equal(result.restored,'280.5');
       assert.match(result.label,/7.*\((optional|facultatif)\)/);assert.equal(result.studioSub,'rental-car');assert.equal(result.nativeTypes,true);
       console.log('PASS',route,lang,'vehicle/service categories, rental types, weekly rate save and edit');
     }
+    // Concierge services and island tours: no car questions, their own price label and unit.
+    const service=await page.evaluate(()=>{state.lang='en';const cat=document.getElementById('newCat'),sub=document.getElementById('newSubcat');
+      return ['rental-car','rental-concierge','rental-tour'].map(id=>{cat.value='locvoit';sub.value=id;applyPostFieldProfile();
+        const v={rentalType:id},shown=studioTpl('location').item.filter(f=>studioVisible(f,v,{})).map(f=>f.k);
+        return [id,sub.value===id,document.getElementById('vehicleFields').hidden,document.getElementById('postExtraFields').hidden,postPriceLabel('locvoit',id),
+          listingPriceHTML({cat:'locvoit',sub:id,cur:'usd',usd:50,eur:46}).replace(/<[^>]+>/g,''),shown.join()];});});
+    assert.deepEqual(service[0].slice(1,5),[true,false,false,'Daily rate']);assert.match(service[0][5],/\/ day$/);assert.match(service[0][6],/seats/);
+    assert.deepEqual(service[1].slice(1,5),[true,true,true,'Rate (from)']);assert.doesNotMatch(service[1][5],/\//);assert.equal(service[1][6],'rentalType,title,price,desc');
+    assert.deepEqual(service[2].slice(1,5),[true,true,true,'Price per person']);assert.match(service[2][5],/\/ person$/);assert.equal(service[2][6],'rentalType,title,price,desc');
     await page.close();
   }
 }finally{await browser.close();}})().catch(e=>{console.error(e);process.exitCode=1;});

@@ -187,20 +187,13 @@ alter table listings add column if not exists seller_phone     text;
 -- back to the full photo per-index when a thumbnail is missing.
 alter table listings add column if not exists thumb_photos     text[] default '{}';
 
-create or replace function set_listing_seller_name()
+create or replace function public.set_listing_seller_name()
 returns trigger language plpgsql security definer set search_path = public as $$
-declare
-  display_name text;
 begin
   if new.seller_id is not null then
-    select coalesce(business_name, name)
-      into display_name
-      from public.profiles
-     where id = new.seller_id;
-
-    if display_name is not null and length(trim(display_name)) > 0 then
-      new.seller_name := display_name;
-    end if;
+    new.seller_name := coalesce(
+      (select coalesce(nullif(btrim(business_name), ''), nullif(btrim(name), ''))
+         from public.profiles where id = new.seller_id), 'Member');
   end if;
   return new;
 end;

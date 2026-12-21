@@ -121,9 +121,11 @@ const SUBCATS = {
   },
   locvoit:{
     fr:"Location de voitures", en:"Car rentals",
-    groups:[{fr:"Type de location", en:"Rental type", items:[ // three only (owner, 2026-12-21)
+    groups:[{fr:"Type de location", en:"Rental type", items:[ // short list chosen by the owner, 2026-12-21
       {id:"rental-car", fr:"Location de voiture", en:"Car rental"},
       {id:"rental-vip", fr:"Service VIP", en:"VIP service"},
+      {id:"rental-concierge", fr:"Services de conciergerie", en:"Concierge services"},
+      {id:"rental-tour", fr:"Tours de l'île", en:"Island tours"},
       {id:"rental-other", fr:"Autre location", en:"Other rental"}
     ]}]
   },
@@ -453,9 +455,11 @@ const SERVICE_SUBCATS = new Set([
   "car-installations","vehicle-import","auto-body-repair"
 ]);
 
+// Services sold by rental businesses: no car details and no daily rate.
+const RENTAL_SERVICE_SUBS = new Set(["rental-concierge","rental-tour"]);
 function postFieldProfile(cat, sub){
   if(cat === "locvoit") return {photos:true, photosRequired:true, price:true, priceRequired:false, // optional (owner, 2026-12-21)
-    condition:false, delivery:true, meetup:true, negotiable:false, urgent:false, safeMeet:false, vehicle:true};
+    condition:false, delivery:true, meetup:true, negotiable:false, urgent:false, safeMeet:false, vehicle:!RENTAL_SERVICE_SUBS.has(sub)};
   if(cat === "dining") return {photos:true, photosRequired:true, price:false, priceRequired:false,
     condition:false, delivery:false, meetup:false, negotiable:false, urgent:false, safeMeet:false, vehicle:false};
   const profile = basePostFieldProfile(cat, sub);
@@ -486,7 +490,7 @@ function basePostFieldProfile(cat, sub){
 }
 
 function usesVehicleFields(cat, sub){
-  if(cat === "locvoit") return true;
+  if(cat === "locvoit") return !RENTAL_SERVICE_SUBS.has(sub);
   return new Set(["car-sale","motorbike-sale","scooter-sale","truck-sale","dealer-inventory","boat-sale","jet-ski-sale"]).has(sub);
 }
 
@@ -3018,9 +3022,8 @@ function render(){
   document.querySelectorAll("[data-market-category]").forEach(b=>b.setAttribute("aria-pressed", String(b.dataset.marketCategory === state.cat)));
   restoreListingsIfNeeded();
   // featured board
-  // "Featured" = boosted listings; when none match, the newest listings keep the strip alive.
-  let feat = L.filter(l => l.boosted && passesFilters(l));
-  if(!feat.length) feat = L.filter(l => l.feat && passesFilters(l));
+  // Boosted listings first, then the newest ones, so the strip is never nearly empty (owner, 2026-12-21).
+  const feat = L.filter(l => (l.boosted || l.feat) && passesFilters(l)).sort((a, b) => !!b.boosted - !!a.boosted);
   const board = document.getElementById("board");
   board.innerHTML = feat.map((l,i)=>cardHTML(l,true,i)).join("") ||
     `<p style="padding:24px;color:var(--mute)">${t().noneB}</p>`;
@@ -4304,7 +4307,7 @@ function sellerReply(l){
   if(l.sold) return {fr:"Désolé, l'annonce est déjà vendue.", en:"Sorry, this listing is already sold."};
   if(l.reserved) return {fr:"Elle est réservée pour l'instant, mais je vous préviens si ça se libère.", en:"It is reserved for now, but I will let you know if it becomes available."};
   if(l.cat==="immo") return {fr:"Oui, c'est disponible. Vous voulez organiser une visite ?", en:"Yes, it is available. Would you like to arrange a viewing?"};
-  if(l.cat==="locvoit") return {fr:"Oui, la voiture est disponible. Vous la voulez pour quelles dates ?", en:"Yes, the car is available. What dates do you need it for?"};
+  if(l.cat==="locvoit" && !RENTAL_SERVICE_SUBS.has(l.sub)) return {fr:"Oui, la voiture est disponible. Vous la voulez pour quelles dates ?", en:"Yes, the car is available. What dates do you need it for?"};
   if(l.cat==="job") return {fr:"Merci pour votre message. Vous pouvez envoyer vos disponibilités ici.", en:"Thanks for your message. You can send your availability here."};
   if(l.cat==="serv") return {fr:"Oui, je suis disponible. Dites-moi la zone et le jour souhaité.", en:"Yes, I am available. Tell me the area and preferred day."};
   return {fr:t().instantReply, en:I18N.en.instantReply};
@@ -7178,6 +7181,8 @@ const IMMO_NO_ROOMS = new Set(["sale-land","rent-parking","commercial","offices"
 
 // What the price means, shared by the post form label and the price shown on listings.
 function priceUnitFor(cat, sub, period){
+  if(sub === "rental-concierge") return null;
+  if(sub === "rental-tour") return ["pers.","person"];
   if(cat === "locvoit") return ["jour","day"];
   if(cat === "immo" && IMMO_NIGHTLY_SUBCATS.has(sub)) return ["nuit","night"];
   if(cat === "immo" && IMMO_MONTHLY_SUBCATS.has(sub)) return ["mois","month"];
@@ -7187,6 +7192,8 @@ function priceUnitFor(cat, sub, period){
 }
 function postPriceLabel(cat, sub){
   const pick = (fr, en)=>state.lang === "fr" ? fr : en;
+  if(sub === "rental-concierge") return pick("Tarif (à partir de)", "Rate (from)");
+  if(sub === "rental-tour") return pick("Prix par personne", "Price per person");
   if(cat === "locvoit") return pick("Tarif par jour", "Daily rate");
   if(cat === "immo" && IMMO_NIGHTLY_SUBCATS.has(sub)) return pick("Prix par nuit", "Price per night");
   if(cat === "immo" && IMMO_MONTHLY_SUBCATS.has(sub)) return pick("Loyer par mois", "Monthly rent");
@@ -7211,7 +7218,7 @@ function postExtraFieldSpec(cat, sub){
     if(spec) spec.furnished = !IMMO_NO_ROOMS.has(sub) && (IMMO_MONTHLY_SUBCATS.has(sub) || IMMO_NIGHTLY_SUBCATS.has(sub));
     return spec;
   }
-  if(cat === "locvoit") return pick("location", ["week"]);
+  if(cat === "locvoit") return RENTAL_SERVICE_SUBS.has(sub) ? null : pick("location", ["week"]);
   if(cat === "job") return ["looking-work","cv"].includes(sub) ? null : pick("emploi", ["contract","period"]);
   if(cat === "pets" && ["dogs","cats","birds-fish","other-animals"].includes(sub)) return pick("animaux", ["breed","age","sex","vaccinated"]);
   if(cat === "bat" && ["boat-sale","jet-ski-sale"].includes(sub)) return pick("vehicles", ["length","engineHours"]);
@@ -7284,6 +7291,7 @@ const CATEGORY_HINTS = {
   "island-tour":"tour ile island visite sightseeing excursion decouverte discover plages beaches",
   "rental-car":"rent rental louer location hire",
   "rental-vip":"vip chauffeur driver tahoe limousine limo escalade suburban mariage wedding transfert transfer luxe luxury",
+  "rental-concierge":"concierge conciergerie",
   "auto-body-repair":"carrosserie carrossier tolerie peinture bosse bosses debosselage rayure rayures body bodywork paint dent dents scratch scratches collision",
   "bicycle-sale":"velo velos bicycle bicycles bike bikes vtt bmx ebike",
   "scooter-sale":"scooter scooters",
