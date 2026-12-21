@@ -212,7 +212,8 @@ public class MainActivity extends BridgeActivity {
         root.addView(content, new LinearLayout.LayoutParams(-1, 0, 1));
         content.addView(web, new FrameLayout.LayoutParams(-1, -1));
         browse = new SXMBrowseScreen(this, this::openListing, () -> select("post"),
-            () -> select("alerts"), this::setLanguage, french);
+            () -> select("alerts"), this::setLanguage, french, () -> select("messages"),
+            (js, result) -> web.evaluateJavascript(js, result));
         content.addView(browse, new FrameLayout.LayoutParams(-1, -1));
         pageAdSection = new LinearLayout(this);
         pageAdSection.setOrientation(LinearLayout.VERTICAL);
@@ -234,6 +235,15 @@ public class MainActivity extends BridgeActivity {
         root.addView(bar, barParams);
         androidx.core.view.ViewCompat.requestApplyInsets(root);
         select("browse");
+        // Back closes an open listing page first. A dispatcher callback: Android 16 skips onBackPressed().
+        getOnBackPressedDispatcher().addCallback(this, new androidx.activity.OnBackPressedCallback(true) {
+            @Override public void handleOnBackPressed() {
+                if (browse.getVisibility() == View.VISIBLE && browse.closeDetail()) return;
+                setEnabled(false);
+                getOnBackPressedDispatcher().onBackPressed();
+                setEnabled(true);
+            }
+        });
         web.postDelayed(this::hideWebNavigation, 800);
     }
 
@@ -246,6 +256,7 @@ public class MainActivity extends BridgeActivity {
     }
 
     private void openListing(String id) {
+        browse.closeDetails();
         setPageAdAllowed(false);
         setTopAdAllowed(false);
         selected = "browse";
@@ -261,6 +272,7 @@ public class MainActivity extends BridgeActivity {
     }
 
     private void select(String tab) {
+        browse.closeDetails();
         if (!selected.equals(tab)) { setPageAdAllowed(false); setTopAdAllowed(false); }
         selected = tab;
         boolean nativeBrowse = tab.equals("browse") || tab.equals("saved");

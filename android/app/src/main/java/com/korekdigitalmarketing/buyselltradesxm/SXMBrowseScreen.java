@@ -48,7 +48,7 @@ final class SXMBrowseScreen extends ScrollView {
     private static final int SEA = Color.rgb(11, 110, 127), INK = Color.rgb(19, 42, 46);
     private static final int PAPER = Color.rgb(251, 247, 239);
     private static final String ENDPOINT = "https://szhaxlmronirhnntlwyb.supabase.co/rest/v1/listings" +
-        "?select=id,title,title_fr,title_en,details,description,category,subcategory,area,side,currency,price_eur,price_usd,photos,thumb_photos,created_at,search_keywords,is_boosted,is_pro,is_wanted,seller_name,seller_id,vehicle" +
+        "?select=id,title,title_fr,title_en,details,description,category,subcategory,area,side,currency,price_eur,price_usd,photos,thumb_photos,created_at,search_keywords,is_boosted,is_pro,is_wanted,seller_name,seller_id,vehicle,condition,delivery,negotiable,seller_phone" +
         // Boosted (paid or Pro-included) first, then newest: same rule as the website and iPhone.
         "&seller_id=not.is.null&or=(status.is.null,status.in.(active,reserved))&order=is_boosted.desc.nullslast,created_at.desc&limit=300";
     // Public publishable key; protected writes continue through the signed-in WebView.
@@ -164,6 +164,8 @@ final class SXMBrowseScreen extends ScrollView {
     private final Consumer<String> open;
     private final Consumer<Boolean> languageChanged;
     private final Runnable post, alerts;
+    private final Runnable messages;
+    private final java.util.function.BiConsumer<String, android.webkit.ValueCallback<String>> scripts;
     private boolean french;
     private final LinearLayout grid, filters;
     private final LinearLayout adContainer;
@@ -240,9 +242,11 @@ final class SXMBrowseScreen extends ScrollView {
     };
 
     SXMBrowseScreen(Context context, Consumer<String> open, Runnable post, Runnable alerts,
-                    Consumer<Boolean> languageChanged, boolean french) {
+                    Consumer<Boolean> languageChanged, boolean french, Runnable messages,
+                    java.util.function.BiConsumer<String, android.webkit.ValueCallback<String>> scripts) {
         super(context);
         this.open = open; this.post = post; this.alerts = alerts;
+        this.messages = messages; this.scripts = scripts;
         this.languageChanged = languageChanged; this.french = french;
         saved = new HashSet<>(context.getSharedPreferences("sxm.browse", 0).getStringSet("saved", new HashSet<>()));
         try {
@@ -759,26 +763,7 @@ final class SXMBrowseScreen extends ScrollView {
         // The website's list (order and names) when it has arrived; otherwise the same list built in.
         List<String> idList = new ArrayList<>(), nameList = new ArrayList<>();
         idList.add(""); nameList.add(french ? "Toutes" : "All");
-        JSONArray cats = catalog == null ? null : catalog.optJSONArray("cats");
-        if (cats != null && cats.length() > 0) {
-            for (int i = 0; i < cats.length(); i++) {
-                JSONArray c = cats.optJSONArray(i);
-                if (c != null) { idList.add(c.optString(0)); nameList.add(c.optString(1)); }
-            }
-        } else {
-            String[] ids = {"voit", "scoot", "locvoit", "immo", "elec", "meub", "menag", "mode", "job", "serv",
-                "beauty", "pets", "bat", "gaming", "lois", "billet", "food", "dining", "tourism", "transport",
-                "pro", "autres"};
-            String[] fr = {"Véhicules", "Motos, scooters & vélos", "Location de voitures", "Immobilier", "Électronique",
-                "Maison & meubles", "Électroménager", "Mode", "Emploi", "Services", "Beauté", "Animaux", "Bateaux",
-                "Jeux vidéo", "Loisirs & sport", "Billetterie", "Alimentation", "Restaurants & bars",
-                "Excursions & activités", "Taxis & transferts", "Matériel pro", "Plus"};
-            String[] en = {"Vehicles", "Motorbikes, scooters & bikes", "Car rentals", "Property", "Electronics",
-                "Home & furniture", "Household equipment", "Fashion", "Jobs", "Services", "Beauty", "Pets", "Boats",
-                "Gaming", "Leisure & sport", "Tickets", "Food & drinks", "Restaurants & bars", "Tours & activities",
-                "Taxis & transfers", "Business gear", "More"};
-            for (int i = 0; i < ids.length; i++) { idList.add(ids[i]); nameList.add(french ? fr[i] : en[i]); }
-        }
+        categoryLists(idList, nameList);
         new android.app.AlertDialog.Builder(getContext())
             .setTitle(french ? "Catégorie" : "Category")
             .setItems(nameList.toArray(new String[0]), (dialog, which) -> {
@@ -1769,108 +1754,666 @@ final class SXMBrowseScreen extends ScrollView {
             post(() -> { if (photoURL.equals(photo.getTag())) photo.setImageBitmap(ready); });
         });
     }
-    private void showDetail(JSONObject l) {
-        String id = l.optString("id");
-        LinearLayout content = new LinearLayout(getContext());
-        content.setOrientation(LinearLayout.VERTICAL); content.setPadding(dp(18), dp(12), dp(18), dp(20));
-        ImageView photo = new ImageView(getContext()); photo.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        content.addView(photo, new LinearLayout.LayoutParams(-1, dp(260)));
-        JSONArray photos = l.optJSONArray("photos");
-        if (photos == null || photos.length() == 0) photos = l.optJSONArray("thumb_photos");
-        final JSONArray gallery = photos;
-        final int[] page = {0};
-        // This window is only a quick preview: after PREVIEW_MS the full listing page opens
-        // (all details + chat). Opening the full-screen photo viewer keeps the preview.
-        final boolean[] stay = {false};
-        TextView opening = label(french ? "Ouverture de l’annonce complète…" : "Opening the full listing…", 13, true);
-        opening.setTextColor(SEA);
-        content.addView(opening);
-        if (gallery != null && gallery.length() > 0) {
-            loadPhoto(gallery.optString(0), photo, generation, 2);
-            photo.setContentDescription(french ? "Voir la photo en grand" : "View photo full screen");
-            photo.setOnClickListener(v -> { stay[0] = true; opening.setVisibility(View.GONE); showPhotoViewer(l, gallery, page[0]); });
-        }
-        if (gallery != null && gallery.length() > 1) {
-            LinearLayout controls = new LinearLayout(getContext());
-            TextView prev = label("◀", 22, true), next = label("▶", 22, true);
-            prev.setContentDescription(french ? "Photo précédente" : "Previous photo");
-            next.setContentDescription(french ? "Photo suivante" : "Next photo");
-            controls.addView(prev, new LinearLayout.LayoutParams(0, dp(48), 1));
-            controls.addView(next, new LinearLayout.LayoutParams(0, dp(48), 1));
-            content.addView(controls);
-            prev.setOnClickListener(v -> {
-                page[0] = (page[0] + gallery.length() - 1) % gallery.length();
-                loadPhoto(gallery.optString(page[0]), photo, generation, 2);
-            });
-            next.setOnClickListener(v -> {
-                page[0] = (page[0] + 1) % gallery.length();
-                loadPhoto(gallery.optString(page[0]), photo, generation, 2);
-            });
-        }
-        TextView title = label(displayTitle(l, french), 22, true); content.addView(title);
-        content.addView(locationLabel(l, 14));
-        String amount = price(l);
-        // No price: "Price on Request" in the price spot, like the cards and the website.
-        TextView value = label(amount.isEmpty() ? (french ? "Prix sur demande" : "Price on Request") : amount, 20, true);
-        value.setTextColor(SEA); content.addView(value);
-        if (!weeklyRate(l).isEmpty()) content.addView(label(weeklyRate(l), 15, false));
-        addSellerTrust(content, l.optString("seller_id"));
-        String descText = l.optString("description").trim();
-        if (!descText.isEmpty()) {
-            // Own tinted box so the description stands apart (website colours #EAF4F5, rgba(11,110,127,.22)).
-            TextView description = label(descText, 15, false);
-            description.setPadding(dp(14), dp(12), dp(14), dp(12));
-            description.setBackground(outlinedShape(Color.rgb(234, 244, 245), 16, Color.argb(56, 11, 110, 127)));
-            LinearLayout.LayoutParams desc = new LinearLayout.LayoutParams(-1, -2);
-            desc.topMargin = dp(12); content.addView(description, desc);
-        }
-        TextView save = label("", 16, true);
-        Runnable paintSave = () -> {
-            boolean on = saved.contains(id);
-            save.setText(on ? (french ? "Enregistré" : "Saved") : (french ? "Enregistrer" : "Save"));
-            actionIcon(save, on ? R.drawable.ic_heart_filled : R.drawable.tab_saved, on ? Color.rgb(208, 70, 54) : INK);
-        };
-        paintSave.run();
-        save.setOnClickListener(v -> { toggleSaved(id); paintSave.run(); });
-        content.addView(save);
-        TextView share = label(french ? "Partager l’annonce" : "Share listing", 16, true);
-        actionIcon(share, R.drawable.ic_share, INK);
-        share.setOnClickListener(v -> {
-            stay[0] = true; opening.setVisibility(View.GONE);
-            Intent send = new Intent(Intent.ACTION_SEND);
-            send.setType("text/plain");
-            send.putExtra(Intent.EXTRA_TEXT, "https://buyselltradesxm.com/?listing=" + Uri.encode(id));
-            getContext().startActivity(Intent.createChooser(send, null));
-        });
-        content.addView(share);
-        String area = l.optString("area");
-        if (!area.isEmpty()) {
-            TextView map = label(french ? "Voir le secteur sur la carte" : "View area on map", 16, true);
-            actionIcon(map, R.drawable.ic_location, INK);
-            map.setOnClickListener(v -> {
-                stay[0] = true; opening.setVisibility(View.GONE);
-                Uri uri = Uri.parse("geo:0,0?q=" + Uri.encode(area +
-                    (l.optString("side").equals("nl") ? ", Sint Maarten" : ", Saint-Martin")));
-                Intent intent = new Intent(Intent.ACTION_VIEW, uri);
-                try { getContext().startActivity(intent); }
-                catch (android.content.ActivityNotFoundException ignored) {}
-            });
-            content.addView(map);
-        }
-        TextView contact = button(french ? "Voir l’annonce complète" : "View full listing");
-        LinearLayout.LayoutParams contactParams = new LinearLayout.LayoutParams(-1, dp(52));
-        contactParams.topMargin = dp(18); content.addView(contact, contactParams);
+    /** Listing pages opened over the feed (a "You may also like" card opens one more); the tab bar stays visible. */
+    private final List<View> detailPages = new ArrayList<>();
+    /** Back button: closes the top listing page. False when none is open. */
+    boolean closeDetail() {
+        if (detailPages.isEmpty()) return false;
+        View page = detailPages.remove(detailPages.size() - 1);
+        if (page.getTag() instanceof AdView) ((AdView) page.getTag()).destroy();
+        ((ViewGroup) getParent()).removeView(page);
+        return true;
+    }
+    /** A tab was tapped or a website page opened: back to the feed. */
+    void closeDetails() { while (closeDetail()) { /* all of them */ } }
+    /** Page = top bar + scrolling content + one pinned banner, same as the iPhone listing page. */
+    private LinearLayout openPage(String title, LinearLayout topActions, LinearLayout content, boolean withAd) {
+        LinearLayout page = new LinearLayout(getContext());
+        page.setOrientation(LinearLayout.VERTICAL);
+        page.setBackgroundColor(PAPER);
+        page.setClickable(true); // taps must not fall through to the feed underneath
+        LinearLayout top = new LinearLayout(getContext());
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        top.setPadding(dp(6), dp(4), dp(10), dp(4));
+        TextView back = label(french ? "Retour" : "Back", 17, false);
+        back.setTextColor(SEA);
+        back.setCompoundDrawablesRelative(icon(R.drawable.ic_chevron_left, SEA, 28), null, null, null);
+        back.setGravity(Gravity.CENTER_VERTICAL); back.setMinHeight(dp(48)); back.setPadding(0, 0, dp(10), 0);
+        back.setOnClickListener(v -> closeDetail());
+        top.addView(back);
+        TextView name = label(title, 17, true);
+        name.setSingleLine(true); name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        name.setGravity(Gravity.CENTER);
+        top.addView(name, new LinearLayout.LayoutParams(0, -2, 1));
+        if (topActions != null) top.addView(topActions);
+        else top.addView(new View(getContext()), new LinearLayout.LayoutParams(dp(80), 1));
+        page.addView(top, new LinearLayout.LayoutParams(-1, dp(56)));
         ScrollView scroll = new ScrollView(getContext());
         scroll.addView(content);
-        android.app.AlertDialog dialog = new android.app.AlertDialog.Builder(getContext()).setView(scroll)
-            .setNegativeButton(french ? "Fermer" : "Close", (d, which) -> {}).create();
-        contact.setOnClickListener(v -> { dialog.dismiss(); open.accept(id); });
-        dialog.show();
-        postDelayed(() -> {
-            if (dialog.isShowing() && !stay[0]) { dialog.dismiss(); open.accept(id); }
-        }, PREVIEW_MS);
+        page.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+        if (withAd) {
+            LinearLayout adBox = new LinearLayout(getContext());
+            adBox.setOrientation(LinearLayout.VERTICAL);
+            adBox.setPadding(dp(16), 0, dp(16), dp(6));
+            AdView ad = viewerAd(adBox, R.string.admob_browse_banner_id, SEA);
+            if (ad != null) { page.setTag(ad); page.addView(adBox, new LinearLayout.LayoutParams(-1, -2)); }
+        }
+        ViewGroup parent = (ViewGroup) getParent();
+        parent.addView(page, parent.indexOfChild(this) + 1 + detailPages.size(), new android.widget.FrameLayout.LayoutParams(-1, -1));
+        detailPages.add(page);
+        return page;
     }
-    private static final long PREVIEW_MS = 3000;
+    private TextView roundIcon(int res, int color, String description) {
+        TextView b = new TextView(getContext());
+        b.setBackground(shape(Color.WHITE, 22));
+        b.setElevation(dp(2));
+        android.graphics.drawable.Drawable d = icon(res, color, 24);
+        b.setCompoundDrawablesRelative(d, null, null, null);
+        b.setPadding(dp(10), dp(10), dp(10), dp(10));
+        b.setContentDescription(description);
+        return b;
+    }
+    private TextView heading(String text) {
+        TextView h = label(text, 20, true);
+        h.setPadding(0, dp(14), 0, dp(6));
+        return h;
+    }
+    private View divider() {
+        View line = new View(getContext());
+        line.setBackgroundColor(Color.argb(30, 19, 42, 46));
+        line.setLayoutParams(new LinearLayout.LayoutParams(-1, dp(1)));
+        return line;
+    }
+    /** Full-width rounded button: filled (white text) or outlined in the given colour. */
+    private TextView wideButton(String text, int iconRes, int color, boolean filled) {
+        TextView b = label(text, 16, true);
+        b.setTextColor(filled ? Color.WHITE : color);
+        b.setGravity(Gravity.CENTER);
+        b.setMinHeight(dp(50));
+        b.setBackground(filled ? shape(color, 14) : outlinedShape(Color.TRANSPARENT, 14, color));
+        if (!filled) ((GradientDrawable) b.getBackground()).setStroke(dp(1.5f), color);
+        if (iconRes != 0) {
+            b.setCompoundDrawablesRelative(icon(iconRes, filled ? Color.WHITE : color, 20), null, null, null);
+            b.setCompoundDrawablePadding(dp(8));
+            b.setPadding(dp(16), 0, dp(16), 0);
+        }
+        return b;
+    }
+    private LinearLayout.LayoutParams spaced(int top) {
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
+        p.topMargin = dp(top);
+        return p;
+    }
+    /** Category ids and names: the website's list when it has arrived, otherwise the same list built in. */
+    private void categoryLists(List<String> idList, List<String> nameList) {
+        JSONArray cats = catalog == null ? null : catalog.optJSONArray("cats");
+        if (cats != null && cats.length() > 0) {
+            for (int i = 0; i < cats.length(); i++) {
+                JSONArray c = cats.optJSONArray(i);
+                if (c != null) { idList.add(c.optString(0)); nameList.add(c.optString(1)); }
+            }
+            return;
+        }
+        String[] ids = {"voit", "scoot", "locvoit", "immo", "elec", "meub", "menag", "mode", "job", "serv",
+            "beauty", "pets", "bat", "gaming", "lois", "billet", "food", "dining", "tourism", "transport",
+            "pro", "autres"};
+        String[] fr = {"Véhicules", "Motos, scooters & vélos", "Location de voitures", "Immobilier", "Électronique",
+            "Maison & meubles", "Électroménager", "Mode", "Emploi", "Services", "Beauté", "Animaux", "Bateaux",
+            "Jeux vidéo", "Loisirs & sport", "Billetterie", "Alimentation", "Restaurants & bars",
+            "Excursions & activités", "Taxis & transferts", "Matériel pro", "Plus"};
+        String[] en = {"Vehicles", "Motorbikes, scooters & bikes", "Car rentals", "Property", "Electronics",
+            "Home & furniture", "Household equipment", "Fashion", "Jobs", "Services", "Beauty", "Pets", "Boats",
+            "Gaming", "Leisure & sport", "Tickets", "Food & drinks", "Restaurants & bars", "Tours & activities",
+            "Taxis & transfers", "Business gear", "More"};
+        for (int i = 0; i < ids.length; i++) { idList.add(ids[i]); nameList.add(french ? fr[i] : en[i]); }
+    }
+    private String categoryName(String id) {
+        List<String> ids = new ArrayList<>(), names = new ArrayList<>();
+        categoryLists(ids, names);
+        int at = ids.indexOf(id);
+        return at < 0 ? "" : names.get(at);
+    }
+    private String subcategoryName(String cat, String sub) {
+        JSONObject subs = catalog == null ? null : catalog.optJSONObject("subs");
+        JSONArray list = subs == null ? null : subs.optJSONArray(cat);
+        if (list == null || sub.isEmpty()) return "";
+        for (int i = 0; i < list.length(); i++) {
+            JSONArray s = list.optJSONArray(i);
+            if (s != null && sub.equals(s.optString(0))) return s.optString(1);
+        }
+        return "";
+    }
+    /** Full international number for wa.me (same rules as the website's whatsappNumber and the iPhone). */
+    static String whatsappNumber(String phone) {
+        String raw = phone == null ? "" : phone.trim();
+        if (raw.isEmpty() || raw.equals("null")) return null;
+        String d = raw.replaceAll("[^0-9]", "");
+        if (raw.startsWith("+")) return d.length() >= 8 ? d : null;
+        if (d.startsWith("00")) return d.substring(2);
+        if (d.length() == 10 && (d.startsWith("0690") || d.startsWith("0691") || d.startsWith("0590"))) return "590" + d.substring(1);
+        if (d.length() == 7) return "1721" + d;
+        if (d.length() == 10 && d.startsWith("721")) return "1" + d;
+        return d.length() >= 10 ? d : null;
+    }
+    /** Avatar colour from the seller name: same palette and hash as the website and the iPhone. */
+    static int avatarColor(String name) {
+        int[][] palette = {{11, 110, 127}, {31, 122, 77}, {180, 84, 45}, {107, 79, 160}, {163, 54, 107}, {47, 93, 138}};
+        int hash = 0;
+        for (int i = 0; i < name.length(); ) {
+            int c = name.codePointAt(i);
+            hash = hash * 31 + c;
+            i += Character.charCount(c);
+        }
+        int[] rgb = palette[(int) (Integer.toUnsignedLong(hash) % palette.length)];
+        return Color.rgb(rgb[0], rgb[1], rgb[2]);
+    }
+    private static final java.util.Set<String> VEHICLE_SUBS = new java.util.HashSet<>(java.util.Arrays.asList(
+        "car-sale", "motorbike-sale", "scooter-sale", "truck-sale", "dealer-inventory", "boat-sale", "jet-ski-sale"));
+    /** Same rows, labels and order as the website's vehicleDetailsHTML() and the iPhone. */
+    private List<String[]> vehicleSpecs(JSONObject l) {
+        List<String[]> rows = new ArrayList<>();
+        JSONObject v = l.optJSONObject("vehicle");
+        String cat = l.optString("category");
+        if (v == null || !(cat.equals("locvoit") || VEHICLE_SUBS.contains(l.optString("subcategory")))) return rows;
+        String km = text(v, "km");
+        if (km != null) {
+            try { km = java.text.NumberFormat.getIntegerInstance(french ? java.util.Locale.FRANCE : java.util.Locale.US)
+                .format(Double.parseDouble(km.replace(" ", ""))) + " km"; } catch (NumberFormatException ignored) { /* shown as typed */ }
+        }
+        String fuel = text(v, "fuel");
+        if ("gas".equals(fuel)) fuel = french ? "Essence" : "Gasoline";
+        else if ("diesel".equals(fuel)) fuel = "Diesel";
+        else if ("hybrid".equals(fuel)) fuel = french ? "Hybride" : "Hybrid";
+        else if ("electric".equals(fuel)) fuel = french ? "Électrique" : "Electric";
+        else if ("other".equals(fuel)) fuel = french ? "Autre" : "Other";
+        String gear = text(v, "transmission");
+        if ("automatic".equals(gear)) gear = french ? "Automatique" : "Automatic";
+        else if ("manual".equals(gear)) gear = french ? "Manuelle" : "Manual";
+        else if ("other".equals(gear)) gear = french ? "Autre" : "Other";
+        addRow(rows, french ? "Année" : "Year", text(v, "year"));
+        if (!cat.equals("locvoit")) {
+            addRow(rows, french ? "Kilométrage" : "Mileage", km);
+            addRow(rows, french ? "Couleur" : "Color", text(v, "color"));
+        }
+        addRow(rows, french ? "Motorisation" : "Engine", fuel);
+        addRow(rows, "Transmission", gear);
+        addRow(rows, french ? "Intérieur / extérieur" : "Interior / exterior", text(v, "body"));
+        addRow(rows, french ? "Mécanique & entretien" : "Mechanics & maintenance", text(v, "mechanical"));
+        addRow(rows, french ? "Papiers & disponibilité" : "Paperwork & availability", text(v, "docs"));
+        return rows;
+    }
+    /** "Les informations clés": same rows, labels and order as the website (listing-detail.js) and the iPhone. */
+    private List<String[]> keyInfo(JSONObject l) {
+        List<String[]> rows = new ArrayList<>();
+        String condition = l.optString("condition");
+        String c = null;
+        if (condition.equals("neuf")) c = french ? "Neuf" : "New";
+        else if (condition.equals("tbe")) c = french ? "Très bon état" : "Very good";
+        else if (condition.equals("bon")) c = french ? "Bon état" : "Good";
+        else if (condition.equals("corr")) c = french ? "État correct" : "Fair";
+        else if (condition.equals("piece")) c = french ? "Pour pièces" : "For parts";
+        addRow(rows, french ? "État" : "Condition", c);
+        String cat = categoryName(l.optString("category"));
+        addRow(rows, french ? "Catégorie" : "Category", cat.isEmpty() ? null : cat);
+        String type = subcategoryName(l.optString("category"), l.optString("subcategory"));
+        addRow(rows, "Type", type.isEmpty() ? null : type);
+        List<String> places = new ArrayList<>();
+        String area = text(l, "area");
+        if (area != null) places.add(area);
+        String side = l.optString("side");
+        if (side.equals("fr")) places.add(french ? "Côté français" : "French side");
+        if (side.equals("nl")) places.add(french ? "Côté Sint Maarten" : "Sint Maarten side");
+        addRow(rows, french ? "Lieu" : "Location", places.isEmpty() ? null : android.text.TextUtils.join(" · ", places));
+        String delivery = l.optString("delivery");
+        String d = null;
+        if (delivery.equals("pickup")) d = french ? "Retrait uniquement" : "Pickup only";
+        else if (delivery.equals("delivery")) d = french ? "Livraison possible" : "Delivery possible";
+        else if (delivery.equals("meetup")) d = french ? "Rendez-vous possible" : "Meetup possible";
+        addRow(rows, french ? "Remise" : "Handover", d);
+        if (l.optBoolean("negotiable")) addRow(rows, french ? "Prix" : "Price", french ? "Prix négociable" : "Negotiable price");
+        return rows;
+    }
+    private static String text(JSONObject o, String key) {
+        if (o.isNull(key)) return null;
+        String value = o.optString(key).trim();
+        return value.isEmpty() ? null : value;
+    }
+    private static void addRow(List<String[]> rows, String label, String value) {
+        if (value != null) rows.add(new String[]{label, value});
+    }
+    private void addInfoRows(LinearLayout content, List<String[]> rows, boolean halfAndHalf) {
+        for (String[] row : rows) {
+            LinearLayout line = new LinearLayout(getContext());
+            line.setPadding(0, dp(9), 0, dp(9));
+            TextView name = label(row[0], 15, false);
+            name.setTextColor(Color.argb(166, 19, 42, 46));
+            TextView value = label(row[1], 15, true);
+            if (halfAndHalf) {
+                line.addView(name, new LinearLayout.LayoutParams(0, -2, 1));
+                line.addView(value, new LinearLayout.LayoutParams(0, -2, 1));
+            } else {
+                value.setGravity(Gravity.END);
+                line.addView(name, new LinearLayout.LayoutParams(-2, -2));
+                LinearLayout.LayoutParams vp = new LinearLayout.LayoutParams(0, -2, 1);
+                vp.setMarginStart(dp(12));
+                line.addView(value, vp);
+            }
+            line.setContentDescription(row[0] + ": " + row[1]);
+            content.addView(line);
+        }
+    }
+    /** Runs a line of JavaScript in the signed-in website (MainActivity's WebView) and hands back its result. */
+    private void script(String js, Consumer<String> result) {
+        if (scripts == null) { result.accept(null); return; }
+        scripts.accept(js, value -> post(() -> result.accept(value)));
+    }
+    private static String unquote(String value) {
+        if (value == null || value.equals("null")) return "";
+        return value.startsWith("\"") && value.endsWith("\"") && value.length() >= 2 ? value.substring(1, value.length() - 1) : value;
+    }
+    /** Follow state through the website's SellerFollows (same as the iPhone's follow bridge): "on", "off" or "err". */
+    private void follow(String sellerId, boolean change, Consumer<String> done) {
+        if (!sellerId.matches("[A-Za-z0-9-]+")) { done.accept("err"); return; }
+        String set = change
+            ? "SellerFollows.set('" + sellerId + "',false,false).then(function(c){return SellerFollows.set('" + sellerId + "',!c)})"
+            : "SellerFollows.set('" + sellerId + "',false,false)";
+        script("(function(){window.__sxmFollow='wait';try{" + set + ".then(function(v){window.__sxmFollow=v?'on':'off'}," +
+            "function(){window.__sxmFollow='err'})}catch(e){window.__sxmFollow='err'}return 1})()", started -> {
+            if (started == null) { done.accept("err"); return; }
+            pollFollow(done, 0);
+        });
+    }
+    private void pollFollow(Consumer<String> done, int attempt) {
+        script("window.__sxmFollow||''", value -> {
+            String state = unquote(value);
+            if (!state.equals("wait") && !state.isEmpty()) done.accept(state);
+            else if (attempt < 25) postDelayed(() -> pollFollow(done, attempt + 1), 300);
+            else done.accept("err");
+        });
+    }
+
+    /** The listing page: same sections, order and wording as the iPhone (SXMListingDetail). */
+    private void showDetail(JSONObject l) {
+        String id = l.optString("id");
+        String sellerId = l.optString("seller_id");
+        String shareLink = "https://buyselltradesxm.com/?listing=" + Uri.encode(id);
+        String title = displayTitle(l, french);
+        LinearLayout content = new LinearLayout(getContext());
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(0, 0, 0, dp(24));
+
+        // Top bar: save and share, like the iPhone toolbar.
+        LinearLayout actions = new LinearLayout(getContext());
+        android.widget.ImageButton heart = new android.widget.ImageButton(getContext());
+        heart.setBackground(null);
+        Runnable paintHeart = () -> {
+            boolean on = saved.contains(id);
+            heart.setImageResource(on ? R.drawable.ic_heart_filled : R.drawable.tab_saved);
+            heart.setColorFilter(on ? Color.rgb(208, 70, 54) : SEA);
+            heart.setContentDescription(on ? (french ? "Retirer des favoris" : "Remove from saved") : (french ? "Enregistrer" : "Save"));
+        };
+        paintHeart.run();
+        heart.setOnClickListener(v -> { toggleSaved(id); paintHeart.run(); });
+        actions.addView(heart, new LinearLayout.LayoutParams(dp(44), dp(48)));
+        android.widget.ImageButton shareIcon = new android.widget.ImageButton(getContext());
+        shareIcon.setBackground(null);
+        shareIcon.setImageResource(R.drawable.ic_share);
+        shareIcon.setColorFilter(SEA);
+        shareIcon.setContentDescription(french ? "Partager" : "Share");
+        Runnable share = () -> {
+            Intent send = new Intent(Intent.ACTION_SEND);
+            send.setType("text/plain");
+            send.putExtra(Intent.EXTRA_TEXT, title + " " + shareLink);
+            getContext().startActivity(Intent.createChooser(send, null));
+        };
+        shareIcon.setOnClickListener(v -> share.run());
+        actions.addView(shareIcon, new LinearLayout.LayoutParams(dp(44), dp(48)));
+
+        // Photos: swipe or ‹ › between them, tap for full screen.
+        JSONArray photos = l.optJSONArray("photos");
+        if (photos == null || photos.length() == 0) photos = l.optJSONArray("thumb_photos");
+        final JSONArray gallery = photos == null ? new JSONArray() : photos;
+        android.widget.FrameLayout frame = new android.widget.FrameLayout(getContext());
+        frame.setBackgroundColor(Color.BLACK);
+        ImageView photo = new ImageView(getContext());
+        photo.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        frame.addView(photo, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        content.addView(frame, new LinearLayout.LayoutParams(-1, dp(340)));
+        final int[] page = {0};
+        TextView dots = label("", 11, false);
+        dots.setTextColor(Color.WHITE);
+        dots.setShadowLayer(dp(2), 0, 0, Color.BLACK);
+        Runnable showPhoto = () -> {
+            if (gallery.length() == 0) return;
+            loadPhoto(gallery.optString(page[0]), photo, generation, 2);
+            StringBuilder marks = new StringBuilder();
+            for (int i = 0; i < gallery.length(); i++) marks.append(i == page[0] ? "● " : "○ ");
+            dots.setText(marks.toString().trim());
+        };
+        if (gallery.length() > 1) {
+            TextView prev = roundIcon(R.drawable.ic_chevron_left, INK, french ? "Photo précédente" : "Previous photo");
+            TextView next = roundIcon(R.drawable.ic_chevron_right, INK, french ? "Photo suivante" : "Next photo");
+            android.widget.FrameLayout.LayoutParams pp = new android.widget.FrameLayout.LayoutParams(dp(44), dp(44), Gravity.START | Gravity.CENTER_VERTICAL);
+            pp.setMarginStart(dp(12));
+            android.widget.FrameLayout.LayoutParams np = new android.widget.FrameLayout.LayoutParams(dp(44), dp(44), Gravity.END | Gravity.CENTER_VERTICAL);
+            np.setMarginEnd(dp(12));
+            frame.addView(prev, pp);
+            frame.addView(next, np);
+            prev.setOnClickListener(v -> { page[0] = (page[0] + gallery.length() - 1) % gallery.length(); showPhoto.run(); });
+            next.setOnClickListener(v -> { page[0] = (page[0] + 1) % gallery.length(); showPhoto.run(); });
+            android.widget.FrameLayout.LayoutParams dp2 = new android.widget.FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+            dp2.bottomMargin = dp(10);
+            frame.addView(dots, dp2);
+            android.view.GestureDetector swipe = new android.view.GestureDetector(getContext(), new android.view.GestureDetector.SimpleOnGestureListener() {
+                @Override public boolean onDown(android.view.MotionEvent e) { return true; }
+                @Override public boolean onSingleTapUp(android.view.MotionEvent e) { showPhotoViewer(l, gallery, page[0]); return true; }
+                @Override public boolean onFling(android.view.MotionEvent a, android.view.MotionEvent b, float vx, float vy) {
+                    if (Math.abs(vx) < Math.abs(vy)) return false;
+                    page[0] = (page[0] + (vx < 0 ? 1 : gallery.length() - 1)) % gallery.length();
+                    showPhoto.run();
+                    return true;
+                }
+            });
+            photo.setOnTouchListener((v, e) -> swipe.onTouchEvent(e));
+        } else if (gallery.length() == 1) {
+            photo.setOnClickListener(v -> showPhotoViewer(l, gallery, 0));
+        }
+        photo.setContentDescription(french ? "Voir la photo en grand" : "View photo full screen");
+        showPhoto.run();
+
+        // Title, price, place, date.
+        LinearLayout head = new LinearLayout(getContext());
+        head.setOrientation(LinearLayout.VERTICAL);
+        head.setPadding(dp(16), dp(14), dp(16), 0);
+        head.addView(label(title, 22, true));
+        String amount = price(l);
+        TextView value = label(amount.isEmpty() ? (french ? "Prix sur demande" : "Price on Request") : amount, 20, true);
+        value.setTextColor(SEA);
+        head.addView(value, spaced(6));
+        if (!weeklyRate(l).isEmpty()) { TextView weekly = label(weeklyRate(l), 15, false); weekly.setTextColor(SEA); head.addView(weekly); }
+        String area = l.optString("area");
+        String where = (area.isEmpty() ? "" : area + ", ") + (l.optString("side").equals("nl") ? "Sint Maarten" : "Saint-Martin");
+        String cat = categoryName(l.optString("category"));
+        TextView place = label(where + (cat.isEmpty() ? "" : " · " + cat), 15, false);
+        place.setTextColor(Color.argb(178, 19, 42, 46));
+        place.setCompoundDrawablesRelative(icon(R.drawable.ic_location, Color.rgb(185, 28, 28), 18), null, null, null);
+        place.setCompoundDrawablePadding(dp(6));
+        place.setGravity(Gravity.CENTER_VERTICAL);
+        head.addView(place, spaced(8));
+        String ago = ago(l.optString("created_at"), french);
+        if (!ago.isEmpty()) {
+            TextView posted = label((french ? "Publiée " : "Posted ") + Character.toLowerCase(ago.charAt(0)) + ago.substring(1), 15, false);
+            posted.setTextColor(Color.argb(178, 19, 42, 46));
+            head.addView(posted, spaced(4));
+        }
+        content.addView(head);
+
+        // Contact (or "Manage your listing" for the seller), filled in once the signed-in account is known.
+        LinearLayout contact = new LinearLayout(getContext());
+        contact.setOrientation(LinearLayout.VERTICAL);
+        contact.setPadding(dp(16), 0, dp(16), 0);
+        content.addView(contact, spaced(14));
+
+        // Sold by.
+        LinearLayout seller = new LinearLayout(getContext());
+        seller.setOrientation(LinearLayout.VERTICAL);
+        seller.setPadding(dp(16), 0, dp(16), 0);
+        content.addView(seller, spaced(14));
+        seller.addView(divider());
+        seller.addView(heading(french ? "Vendu par" : "Sold by"));
+        String sellerName = l.optString("seller_name").trim();
+        if (sellerName.isEmpty() || sellerName.equals("null")) sellerName = french ? "Vendeur" : "Seller";
+        int count = 0;
+        for (JSONObject other : listings) if (!sellerId.isEmpty() && sellerId.equals(other.optString("seller_id"))) count++;
+        LinearLayout sellerCard = new LinearLayout(getContext());
+        sellerCard.setGravity(Gravity.CENTER_VERTICAL);
+        sellerCard.setPadding(dp(14), dp(14), dp(14), dp(14));
+        sellerCard.setBackground(outlinedShape(Color.WHITE, 16, Color.argb(51, 19, 42, 46)));
+        ((GradientDrawable) sellerCard.getBackground()).setStroke(dp(1.5f), Color.argb(51, 19, 42, 46));
+        String initial = sellerName.substring(0, sellerName.offsetByCodePoints(0, 1)).toUpperCase(java.util.Locale.ROOT);
+        TextView avatar = label(initial, 22, true);
+        avatar.setTextColor(Color.WHITE);
+        avatar.setGravity(Gravity.CENTER);
+        GradientDrawable circle = new GradientDrawable();
+        circle.setShape(GradientDrawable.OVAL);
+        circle.setColor(avatarColor(sellerName));
+        avatar.setBackground(circle);
+        avatar.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        sellerCard.addView(avatar, new LinearLayout.LayoutParams(dp(52), dp(52)));
+        LinearLayout who = new LinearLayout(getContext());
+        who.setOrientation(LinearLayout.VERTICAL);
+        who.setPadding(dp(14), 0, dp(8), 0);
+        who.addView(label(sellerName, 17, true));
+        if (count > 0) {
+            TextView many = label(count == 1 ? (french ? "1 annonce" : "1 listing") : count + (french ? " annonces" : " listings"), 15, false);
+            many.setTextColor(Color.argb(166, 19, 42, 46));
+            who.addView(many);
+        }
+        sellerCard.addView(who, new LinearLayout.LayoutParams(0, -2, 1));
+        if (count > 0) {
+            ImageView chevron = new ImageView(getContext());
+            chevron.setImageDrawable(icon(R.drawable.ic_chevron_right, INK, 24));
+            sellerCard.addView(chevron, new LinearLayout.LayoutParams(dp(24), dp(24)));
+            final String shownName = sellerName;
+            sellerCard.setOnClickListener(v -> showSellerListings(sellerId, shownName));
+        }
+        seller.addView(sellerCard);
+        addSellerTrust(seller, sellerId);
+        TextView followButton = label(french ? "Suivre" : "Follow", 15, true);
+        followButton.setGravity(Gravity.CENTER);
+        followButton.setMinHeight(dp(44));
+        followButton.setPadding(dp(18), 0, dp(18), 0);
+        followButton.setVisibility(View.GONE);
+        TextView followNote = label("", 13, false);
+        followNote.setTextColor(Color.argb(178, 19, 42, 46));
+        followNote.setVisibility(View.GONE);
+        LinearLayout.LayoutParams fp = new LinearLayout.LayoutParams(-2, -2);
+        fp.topMargin = dp(10);
+        seller.addView(followButton, fp);
+        seller.addView(followNote, spaced(6));
+        Consumer<Boolean> paintFollow = on -> {
+            followButton.setText(on ? (french ? "Suivi ✓" : "Following ✓") : (french ? "Suivre" : "Follow"));
+            followButton.setTextColor(on ? Color.WHITE : SEA);
+            GradientDrawable pill = outlinedShape(on ? SEA : Color.WHITE, 22, SEA);
+            pill.setStroke(dp(1.5f), SEA);
+            followButton.setBackground(pill);
+            followButton.setTag(on);
+            followButton.setVisibility(View.VISIBLE);
+        };
+
+        // Key information, vehicle details, description.
+        LinearLayout details = new LinearLayout(getContext());
+        details.setOrientation(LinearLayout.VERTICAL);
+        details.setPadding(dp(16), 0, dp(16), 0);
+        content.addView(details, spaced(14));
+        List<String[]> info = keyInfo(l);
+        if (!info.isEmpty()) {
+            details.addView(divider());
+            details.addView(heading(french ? "Les informations clés" : "Key information"));
+            addInfoRows(details, info, true);
+        }
+        List<String[]> specs = vehicleSpecs(l);
+        if (!specs.isEmpty()) {
+            TextView vh = label(french ? "Détails véhicule" : "Vehicle details", 17, true);
+            vh.setPadding(0, dp(14), 0, dp(4));
+            details.addView(vh);
+            addInfoRows(details, specs, false);
+        }
+        String descText = l.optString("description").trim();
+        if (!descText.isEmpty() && !descText.equals("null")) {
+            LinearLayout box = new LinearLayout(getContext());
+            box.setOrientation(LinearLayout.VERTICAL);
+            box.setPadding(dp(16), dp(16), dp(16), dp(12));
+            // Website colours #EAF4F5 and rgba(11,110,127,.22).
+            GradientDrawable tint = outlinedShape(Color.rgb(234, 244, 245), 16, Color.argb(56, 11, 110, 127));
+            tint.setStroke(dp(1.5f), Color.argb(56, 11, 110, 127));
+            box.setBackground(tint);
+            box.addView(label("Description", 20, true));
+            TextView body = label(descText, 16, false);
+            body.setTextIsSelectable(true);
+            box.addView(body, spaced(8));
+            boolean long_ = descText.length() > 320 || descText.split("\n").length > 6;
+            if (long_) {
+                body.setMaxLines(6);
+                body.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                TextView more = label(french ? "Voir plus" : "See more", 15, true);
+                more.setPaintFlags(more.getPaintFlags() | android.graphics.Paint.UNDERLINE_TEXT_FLAG);
+                more.setMinHeight(dp(44));
+                more.setGravity(Gravity.CENTER_VERTICAL);
+                more.setOnClickListener(v -> {
+                    boolean open = body.getMaxLines() == 6;
+                    body.setMaxLines(open ? Integer.MAX_VALUE : 6);
+                    more.setText(open ? (french ? "Voir moins" : "See less") : (french ? "Voir plus" : "See more"));
+                });
+                box.addView(more);
+            }
+            details.addView(box, spaced(16));
+        }
+
+        // Area: Android has no map in the app, so the button opens the maps app on that area.
+        if (!area.isEmpty()) {
+            details.addView(heading(french ? "Secteur" : "Area"));
+            TextView map = wideButton(french ? "Voir le secteur sur la carte" : "View area on map", R.drawable.ic_location, SEA, false);
+            map.setOnClickListener(v -> {
+                Uri uri = Uri.parse("geo:0,0?q=" + Uri.encode(area + (l.optString("side").equals("nl") ? ", Sint Maarten" : ", Saint-Martin")));
+                try { getContext().startActivity(new Intent(Intent.ACTION_VIEW, uri)); }
+                catch (android.content.ActivityNotFoundException ignored) { /* no maps app */ }
+            });
+            details.addView(map);
+        }
+
+        // You may also like: same category, same subcategory first (same rule as the website and iPhone).
+        List<JSONObject> sameSub = new ArrayList<>(), sameCat = new ArrayList<>();
+        String category = l.optString("category"), sub = l.optString("subcategory");
+        if (!category.isEmpty()) {
+            for (JSONObject other : listings) {
+                if (id.equals(other.optString("id")) || !category.equals(other.optString("category"))) continue;
+                if (!sub.isEmpty() && sub.equals(other.optString("subcategory"))) sameSub.add(other); else sameCat.add(other);
+            }
+        }
+        sameSub.addAll(sameCat);
+        if (!sameSub.isEmpty()) {
+            LinearLayout similar = new LinearLayout(getContext());
+            similar.setOrientation(LinearLayout.VERTICAL);
+            similar.setPadding(dp(16), 0, dp(16), 0);
+            similar.addView(divider());
+            similar.addView(heading(french ? "Ces annonces peuvent vous intéresser" : "You may also like"));
+            content.addView(similar, spaced(14));
+            HorizontalScrollView strip = new HorizontalScrollView(getContext());
+            strip.setHorizontalScrollBarEnabled(false);
+            strip.setClipToPadding(false);
+            strip.setPadding(dp(16), 0, dp(16), dp(4));
+            LinearLayout row = new LinearLayout(getContext());
+            for (int i = 0; i < sameSub.size() && i < 12; i++) {
+                LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(dp(164), -1);
+                if (i > 0) cp.setMarginStart(dp(14));
+                row.addView(card(sameSub.get(i), generation), cp);
+            }
+            strip.addView(row);
+            content.addView(strip);
+        }
+
+        openPage("", actions, content, true);
+
+        // Who is signed in decides: "Contact the seller" or "Manage your listing" (same as the iPhone).
+        script("(function(){try{return (state.user&&state.user.id)||''}catch(e){return ''}})()", me -> {
+            String myId = unquote(me);
+            boolean own = !myId.isEmpty() && myId.equals(sellerId);
+            int green = Color.rgb(37, 211, 102);
+            if (own) {
+                LinearLayout panel = new LinearLayout(getContext());
+                panel.setOrientation(LinearLayout.VERTICAL);
+                panel.setPadding(dp(16), dp(16), dp(16), dp(16));
+                GradientDrawable box = outlinedShape(Color.WHITE, 16, Color.argb(51, 19, 42, 46));
+                box.setStroke(dp(1.5f), Color.argb(51, 19, 42, 46));
+                panel.setBackground(box);
+                LinearLayout top = new LinearLayout(getContext());
+                top.setGravity(Gravity.CENTER_VERTICAL);
+                top.addView(label(french ? "Gérer votre annonce" : "Manage your listing", 20, true), new LinearLayout.LayoutParams(0, -2, 1));
+                TextView online = label(french ? "En ligne" : "Online", 13, true);
+                online.setTextColor(Color.rgb(21, 128, 61));
+                online.setPadding(dp(10), dp(4), dp(10), dp(4));
+                online.setBackground(shape(Color.rgb(231, 245, 236), 14));
+                top.addView(online);
+                panel.addView(top);
+                TextView help = label(french ? "Les acheteurs vous écrivent depuis cette page. Leurs messages arrivent dans Messages."
+                    : "Buyers write to you from this page. Their messages arrive in Messages.", 15, false);
+                help.setTextColor(Color.argb(178, 19, 42, 46));
+                panel.addView(help, spaced(8));
+                TextView manage = wideButton(french ? "Modifier, marquer vendue ou supprimer" : "Edit, mark as sold or delete", R.drawable.ic_tune, SEA, false);
+                manage.setOnClickListener(v -> open.accept(id));
+                panel.addView(manage, spaced(10));
+                TextView inbox = wideButton(french ? "Messages des acheteurs" : "Messages from buyers", R.drawable.ic_chat, SEA, true);
+                inbox.setOnClickListener(v -> messages.run());
+                panel.addView(inbox, spaced(10));
+                contact.addView(panel);
+            } else {
+                TextView ask = wideButton(french ? "Contacter le vendeur" : "Contact the seller", R.drawable.ic_chat, SEA, true);
+                ask.setOnClickListener(v -> open.accept(id));
+                contact.addView(ask);
+                String number = whatsappNumber(l.optString("seller_phone"));
+                if (number != null) {
+                    String hello = french ? "Bonjour, votre annonce « " + title + " » est-elle toujours disponible ? " + shareLink
+                        : "Hi, is your listing \"" + title + "\" still available? " + shareLink;
+                    TextView wa = wideButton(french ? "WhatsApp le vendeur" : "WhatsApp the seller", R.drawable.ic_chat, green, true);
+                    wa.setOnClickListener(v -> openLink("https://wa.me/" + number + "?text=" + Uri.encode(hello)));
+                    contact.addView(wa, spaced(10));
+                }
+            }
+            TextView waShare = wideButton(french ? "Partager sur WhatsApp" : "Share on WhatsApp", R.drawable.ic_share, green, false);
+            waShare.setOnClickListener(v -> openLink("https://wa.me/?text=" + Uri.encode(title + " - " + shareLink)));
+            contact.addView(waShare, spaced(10));
+            TextView shareAll = wideButton(french ? "Partager (Facebook, Instagram, Messages…)" : "Share (Facebook, Instagram, Messages…)", R.drawable.ic_share, SEA, false);
+            shareAll.setOnClickListener(v -> share.run());
+            contact.addView(shareAll, spaced(10));
+            if (own || sellerId.isEmpty()) return;
+            follow(sellerId, false, state -> paintFollow.accept(state.equals("on")));
+            followButton.setOnClickListener(v -> {
+                if (myId.isEmpty()) {
+                    followNote.setText(french ? "Connectez-vous pour suivre ce vendeur." : "Log in to follow this seller.");
+                    followNote.setVisibility(View.VISIBLE);
+                    return;
+                }
+                followButton.setEnabled(false);
+                followNote.setVisibility(View.GONE);
+                follow(sellerId, true, state -> {
+                    followButton.setEnabled(true);
+                    if (state.equals("err")) {
+                        followNote.setText(french ? "Action non confirmée. Réessayez." : "Not confirmed. Please try again.");
+                    } else {
+                        paintFollow.accept(state.equals("on"));
+                        followNote.setText(state.equals("on") ? (french ? "Vous serez prévenu de ses nouvelles annonces." : "You will be notified of their new listings.") : "");
+                    }
+                    followNote.setVisibility(followNote.getText().length() > 0 ? View.VISIBLE : View.GONE);
+                });
+            });
+        });
+    }
+    private void openLink(String link) {
+        try { getContext().startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(link))); }
+        catch (android.content.ActivityNotFoundException ignored) { /* no app for it */ }
+    }
+    /** All loaded listings of one seller, opened from the "Sold by" card (iPhone SXMSellerListings). */
+    private void showSellerListings(String sellerId, String name) {
+        LinearLayout content = new LinearLayout(getContext());
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(dp(16), dp(8), dp(16), dp(24));
+        LinearLayout row = null;
+        int column = 0;
+        for (JSONObject other : listings) {
+            if (!sellerId.equals(other.optString("seller_id"))) continue;
+            if (column == 0) {
+                row = new LinearLayout(getContext());
+                content.addView(row, spaced(content.getChildCount() == 0 ? 0 : 18));
+            }
+            LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(0, -1, 1);
+            if (column == 1) cp.setMarginStart(dp(14));
+            row.addView(card(other, generation), cp);
+            column = 1 - column;
+        }
+        if (row != null && column == 1) row.addView(new View(getContext()), new LinearLayout.LayoutParams(0, 1, 1));
+        openPage(name, null, content, false);
+    }
     /** Stars and "Trusted seller", set by the admin (seller_trust). Stays hidden for a seller not judged yet. */
     private void addSellerTrust(LinearLayout content, String sellerId) {
         TextView line = label("", 15, true);
@@ -1973,7 +2516,8 @@ final class SXMBrowseScreen extends ScrollView {
         viewer.show();
     }
     /** One small banner (max 60dp) under the viewer's caption; stays hidden until Google fills it. */
-    private AdView viewerAd(LinearLayout parent) {
+    private AdView viewerAd(LinearLayout parent) { return viewerAd(parent, R.string.admob_photo_viewer_id, Color.rgb(140, 214, 226)); }
+    private AdView viewerAd(LinearLayout parent, int unit, int labelColor) {
         if (!adsAllowed || !UserMessagingPlatform.getConsentInformation(getContext()).canRequestAds()) return null;
         int width = Math.min(420, getResources().getConfiguration().screenWidthDp - 32);
         if (width < 250) return null;
@@ -1983,11 +2527,11 @@ final class SXMBrowseScreen extends ScrollView {
         box.setVisibility(View.GONE);
         box.setPadding(0, dp(10), 0, 0);
         TextView disclosure = label(french ? "PUBLICITÉ" : "ADVERTISEMENT", 10, true);
-        disclosure.setTextColor(Color.rgb(140, 214, 226));
+        disclosure.setTextColor(labelColor);
         box.addView(disclosure);
         AdView banner = new AdView(getContext());
         banner.setAdUnitId(debug ? "ca-app-pub-3940256099942544/6300978111" :
-            getResources().getString(R.string.admob_photo_viewer_id));
+            getResources().getString(unit));
         banner.setAdSize(AdSize.getInlineAdaptiveBannerAdSize(width, 60));
         box.addView(banner, new LinearLayout.LayoutParams(-1, -2));
         parent.addView(box, new LinearLayout.LayoutParams(-1, -2));
