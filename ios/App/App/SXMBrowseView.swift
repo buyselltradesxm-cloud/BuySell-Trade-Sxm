@@ -1224,12 +1224,16 @@ struct SXMListingGrid: View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: sizeCategory.isAccessibilityCategory ? 280 : 130), spacing: 14)], spacing: 16) {
             ForEach(rows) { l in
                 VStack(spacing: 6) {
-                    NavigationLink(destination: SXMListingDetail(listing: l, model: model)) {
+                    let link = NavigationLink(destination: SXMListingDetail(listing: l, model: model)) {
                         SXMListingCard(listing: l, french: model.french, logo: l.sellerId.flatMap { model.brandLogos[$0] })
                     }
                     .buttonStyle(.plain)
                     if let seller = l.sellerId, let count = businessCounts[seller] {
+                        // Full card height: squeezed by the button, the square photo would shrink.
+                        link.fixedSize(horizontal: false, vertical: true)
                         seeAllButton(l, seller: seller, count: count)
+                    } else {
+                        link
                     }
                 }
                 .transition(.opacity)
