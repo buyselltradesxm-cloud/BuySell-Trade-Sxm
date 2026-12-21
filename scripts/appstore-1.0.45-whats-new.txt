@@ -1,0 +1,11 @@
+FRANÇAIS
+Nouveau sur l'accueil : une seule carte par entreprise, qui montre ses voitures ou annonces à tour de rôle, avec un bouton « Voir tout ».
+Nouveau dans Studio Pro : Pièces & garage pour les vendeurs de pièces auto et moto et les garages.
+Choisissez plusieurs services pour une même entreprise, et des services concessionnaire plus clairs (financement, immatriculation, assurance, reprise, livraison).
+Petites améliorations.
+
+ENGLISH
+New on the home page: one card per business that shows its cars or listings in turn, with a "See all" button.
+New in Studio Pro: Parts & garage for car and motorbike parts sellers and repair shops.
+Pick several services for one business, plus clearer dealer services (financing, registration, insurance, trade-ins, delivery).
+Small improvements.
