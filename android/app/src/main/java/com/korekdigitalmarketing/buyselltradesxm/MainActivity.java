@@ -220,10 +220,18 @@ public class MainActivity extends BridgeActivity {
         pageAdSection.setPadding(dp(16), dp(8), dp(16), dp(16));
         pageAdSection.setVisibility(View.GONE);
         root.addView(pageAdSection, new LinearLayout.LayoutParams(-1, -2));
+        // Floating rounded bar with a pill behind the open tab, like the iPhone tab bar (owner, 2026-12-22).
         bar = new LinearLayout(this);
-        bar.setBackgroundColor(PAPER);
-        bar.setElevation(dp(8));
-        root.addView(bar, new LinearLayout.LayoutParams(-1, dp(64)));
+        android.graphics.drawable.GradientDrawable barShape = new android.graphics.drawable.GradientDrawable();
+        barShape.setColor(Color.rgb(253, 251, 247));
+        barShape.setCornerRadius(dp(34));
+        barShape.setStroke(dp(1), Color.argb(26, 18, 35, 43));
+        bar.setBackground(barShape);
+        bar.setElevation(dp(6));
+        bar.setPadding(dp(6), dp(5), dp(6), dp(5));
+        LinearLayout.LayoutParams barParams = new LinearLayout.LayoutParams(-1, dp(68));
+        barParams.setMargins(dp(14), dp(4), dp(14), dp(8));
+        root.addView(bar, barParams);
         androidx.core.view.ViewCompat.requestApplyInsets(root);
         select("browse");
         web.postDelayed(this::hideWebNavigation, 800);
@@ -393,7 +401,10 @@ public class MainActivity extends BridgeActivity {
             item.setPadding(0, dp(8), 0, dp(6));
             item.setTypeface(null, selected.equals(tab) ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL);
             item.setSelected(selected.equals(tab));
-            item.setBackgroundColor(selected.equals(tab) ? Color.rgb(225, 241, 241) : PAPER);
+            android.graphics.drawable.GradientDrawable pill = new android.graphics.drawable.GradientDrawable();
+            pill.setColor(selected.equals(tab) ? Color.rgb(237, 233, 225) : Color.TRANSPARENT);
+            pill.setCornerRadius(dp(29));
+            item.setBackground(pill);
             item.setTextSize(12);
             item.setContentDescription(labels[i]);
             item.setTextColor(selected.equals(tab) ? SEA : INK);

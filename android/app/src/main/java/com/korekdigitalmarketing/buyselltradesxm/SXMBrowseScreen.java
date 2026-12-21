@@ -185,7 +185,9 @@ final class SXMBrowseScreen extends ScrollView {
     private boolean adsAllowed;
     private long lastAdAttemptAt;
     private final TextView heading, status, header, tagline, locationSubtitle, cta;
-    private final TextView spotlightTitle, spotlightCaption, spotlightAction;
+    private final TextView spotlightEyebrow, spotlightTitle, spotlightCaption, spotlightAction;
+    /** Pull-to-refresh: where a downward drag started at the top of the page (-1 = none). */
+    private float pullStartY = -1;
     private final LinearLayout spotlight;
     private final TextView frButton, enButton, refreshButton, bellButton, locationCaption;
     private final EditText search;
@@ -256,56 +258,86 @@ final class SXMBrowseScreen extends ScrollView {
         page.setOrientation(LinearLayout.VERTICAL);
         page.setPadding(dp(16), dp(16), dp(16), dp(24));
         addView(page);
+        // Same order and look as the iPhone home (owner, 2026-12-22): logo + title, search + filters,
+        // ad, "Two sides" banner, category icons, area, Individuals / Pro, then "Fresh finds".
         LinearLayout top = new LinearLayout(context);
         top.setGravity(Gravity.CENTER_VERTICAL);
         page.addView(top, new LinearLayout.LayoutParams(-1, dp(56)));
+        ImageView logo = new ImageView(context);
+        logo.setImageResource(R.drawable.market_logo);
+        logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        logo.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        top.addView(logo, new LinearLayout.LayoutParams(dp(44), dp(44)));
         LinearLayout titleGroup = new LinearLayout(context);
         titleGroup.setOrientation(LinearLayout.VERTICAL);
-        top.addView(titleGroup, new LinearLayout.LayoutParams(0, -2, 1));
-        TextView brand = label("BUY SELL TRADE · SXM", 10, true);
-        brand.setLetterSpacing(.12f); brand.setTextColor(SEA);
+        LinearLayout.LayoutParams titleParams = new LinearLayout.LayoutParams(0, -2, 1);
+        titleParams.leftMargin = dp(10);
+        top.addView(titleGroup, titleParams);
+        // "Buy" teal, "Sell" sun, "Trade" coral, then "SXM" spaced: the iPhone SXMBrandTitle colours.
+        android.text.SpannableString brandWords = new android.text.SpannableString("Buy Sell Trade");
+        brandWords.setSpan(new android.text.style.ForegroundColorSpan(SEA), 0, 3, 0);
+        brandWords.setSpan(new android.text.style.ForegroundColorSpan(Color.rgb(242, 183, 5)), 4, 8, 0);
+        brandWords.setSpan(new android.text.style.ForegroundColorSpan(Color.rgb(228, 87, 46)), 9, 14, 0);
+        TextView brand = label("", 19, true);
+        brand.setText(brandWords);
+        brand.setTypeface(Typeface.create("sans-serif-black", Typeface.NORMAL));
+        brand.setSingleLine(true);
         titleGroup.addView(brand);
-        header = label("", 27, true); titleGroup.addView(header);
-        LinearLayout language = new LinearLayout(context);
-        language.setGravity(Gravity.CENTER);
-        language.setPadding(dp(3), dp(3), dp(3), dp(3));
-        language.setBackground(shape(INK, 16));
+        TextView brandPlace = label("SXM", 12, true);
+        brandPlace.setTypeface(Typeface.create("sans-serif-black", Typeface.NORMAL));
+        brandPlace.setLetterSpacing(.33f);
+        titleGroup.addView(brandPlace);
+        titleGroup.setContentDescription("Buy Sell Trade SXM");
+        header = label("", 1, false);
+        tagline = label("", 1, false);
         globe = new ImageView(context);
         globe.setImageResource(R.drawable.ic_globe);
         globe.setColorFilter(SEA);
-        globe.setPadding(dp(7), dp(7), dp(7), dp(7));
-        globe.setBackground(shape(Color.rgb(228, 243, 243), 18));
         globe.setContentDescription(french ? "Langue" : "Language");
-        LinearLayout.LayoutParams globeParams = new LinearLayout.LayoutParams(dp(36), dp(36));
-        globeParams.rightMargin = dp(7);
+        LinearLayout.LayoutParams globeParams = new LinearLayout.LayoutParams(dp(24), dp(24));
+        globeParams.rightMargin = dp(8);
         top.addView(globe, globeParams);
-        top.addView(language, new LinearLayout.LayoutParams(dp(98), dp(44)));
+        LinearLayout language = new LinearLayout(context);
+        language.setGravity(Gravity.CENTER);
+        language.setPadding(dp(3), dp(3), dp(3), dp(3));
+        language.setBackground(shape(Color.argb(31, 11, 110, 127), 14));
+        top.addView(language, new LinearLayout.LayoutParams(dp(86), dp(40)));
         frButton = languageOption("FR"); enButton = languageOption("EN");
         language.addView(frButton, new LinearLayout.LayoutParams(0, -1, 1));
         language.addView(enButton, new LinearLayout.LayoutParams(0, -1, 1));
         frButton.setOnClickListener(v -> changeLanguage(true));
         enButton.setOnClickListener(v -> changeLanguage(false));
+        // Pull down at the top of the page refreshes, like the iPhone (no button).
+        refreshButton = label("", 1, false);
+        bellButton = label("", 1, false);
+        bellButton.setGravity(Gravity.CENTER);
+        bellButton.setCompoundDrawables(icon(R.drawable.ic_bell, SEA, 24), null, null, null);
+        bellButton.setPadding(dp(8), 0, 0, 0);
+        bellButton.setOnClickListener(v -> alerts.run());
+        top.addView(bellButton, new LinearLayout.LayoutParams(dp(40), dp(44)));
 
-        LinearLayout intro = new LinearLayout(context);
-        intro.setGravity(Gravity.CENTER_VERTICAL);
-        page.addView(intro, new LinearLayout.LayoutParams(-1, dp(42)));
-        tagline = label("", 13, false); tagline.setTextColor(Color.rgb(89, 110, 111));
-        intro.addView(tagline, new LinearLayout.LayoutParams(0, -2, 1));
-        refreshButton = iconAction("↻", () -> refresh());
-        bellButton = iconAction("🔔", alerts);
-        intro.addView(refreshButton, new LinearLayout.LayoutParams(dp(42), dp(42)));
-        LinearLayout.LayoutParams bellParams = new LinearLayout.LayoutParams(dp(42), dp(42));
-        bellParams.leftMargin = dp(8); intro.addView(bellButton, bellParams);
+        LinearLayout searchRow = new LinearLayout(context);
+        searchRow.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams searchRowParams = new LinearLayout.LayoutParams(-1, dp(50));
+        searchRowParams.topMargin = dp(14); page.addView(searchRow, searchRowParams);
         search = new EditText(context);
         search.setSingleLine(true);
         search.setTextSize(16);
         search.setHint(french ? "Que cherchez-vous ?" : "What are you looking for?");
-        search.setBackground(outlinedShape(Color.WHITE, 16, Color.rgb(218, 227, 225)));
-        search.setCompoundDrawablesWithIntrinsicBounds(android.R.drawable.ic_menu_search, 0, 0, 0);
+        search.setBackground(shape(Color.WHITE, 16));
+        search.setCompoundDrawables(icon(R.drawable.ic_search, SEA, 22), null, null, null);
         search.setCompoundDrawablePadding(dp(10));
-        search.setPadding(dp(16), 0, dp(14), 0);
-        LinearLayout.LayoutParams searchParams = new LinearLayout.LayoutParams(-1, dp(48));
-        searchParams.topMargin = dp(3); page.addView(search, searchParams);
+        search.setPadding(dp(14), 0, dp(14), 0);
+        searchRow.addView(search, new LinearLayout.LayoutParams(0, -1, 1));
+        TextView filterButton = label("", 1, false);
+        filterButton.setGravity(Gravity.CENTER);
+        filterButton.setBackground(shape(SEA, 16));
+        filterButton.setCompoundDrawables(icon(R.drawable.ic_tune, Color.WHITE, 24), null, null, null);
+        filterButton.setPadding(dp(13), 0, 0, 0);
+        filterButton.setContentDescription(french ? "Filtres et catégories" : "Filters and categories");
+        filterButton.setOnClickListener(v -> showCategories());
+        LinearLayout.LayoutParams filterParams = new LinearLayout.LayoutParams(dp(50), dp(50));
+        filterParams.leftMargin = dp(10); searchRow.addView(filterButton, filterParams);
         searchAdContainer = new LinearLayout(context);
         searchAdContainer.setOrientation(LinearLayout.VERTICAL);
         searchAdContainer.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -314,91 +346,90 @@ final class SXMBrowseScreen extends ScrollView {
         searchAdContainer.setVisibility(View.GONE);
         LinearLayout.LayoutParams searchAdParams = new LinearLayout.LayoutParams(-1, -2);
         searchAdParams.topMargin = dp(12);
-        searchAdParams.bottomMargin = dp(12);
         page.addView(searchAdContainer, searchAdParams);
         search.addTextChangedListener(new TextWatcher() {
             public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
             public void onTextChanged(CharSequence s, int start, int before, int count) { render(); }
             public void afterTextChanged(Editable s) {}
         });
+
+        spotlight = new LinearLayout(context);
+        spotlight.setGravity(Gravity.CENTER_VERTICAL);
+        spotlight.setPadding(dp(18), dp(18), dp(18), dp(18));
+        GradientDrawable glow = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{SEA, INK});
+        glow.setCornerRadius(dp(20)); spotlight.setBackground(glow);
+        LinearLayout.LayoutParams spotlightParams = new LinearLayout.LayoutParams(-1, -2);
+        spotlightParams.topMargin = dp(18); page.addView(spotlight, spotlightParams);
+        LinearLayout spotlightCopy = new LinearLayout(context);
+        spotlightCopy.setOrientation(LinearLayout.VERTICAL);
+        spotlight.addView(spotlightCopy, new LinearLayout.LayoutParams(0, -2, 1));
+        spotlightEyebrow = label("", 10, true);
+        spotlightEyebrow.setTextColor(Color.argb(204, 255, 255, 255));
+        spotlightEyebrow.setLetterSpacing(.12f);
+        spotlightCopy.addView(spotlightEyebrow);
+        spotlightTitle = label("", 19, true); spotlightTitle.setTextColor(Color.WHITE);
+        spotlightTitle.setPadding(0, dp(4), 0, dp(4));
+        spotlightCopy.addView(spotlightTitle);
+        spotlightCaption = label("", 12, false);
+        spotlightCaption.setTextColor(Color.argb(230, 255, 255, 255));
+        spotlightCopy.addView(spotlightCaption);
+        spotlightAction = label("", 1, false);
+        spotlightAction.setBackground(shape(Color.WHITE, 21));
+        spotlightAction.setCompoundDrawables(icon(R.drawable.ic_arrow_up_right, SEA, 24), null, null, null);
+        spotlightAction.setPadding(dp(9), 0, 0, 0);
+        spotlightAction.setGravity(Gravity.CENTER_VERTICAL);
+        spotlightAction.setOnClickListener(v -> post.run());
+        LinearLayout.LayoutParams spotlightActionParams = new LinearLayout.LayoutParams(dp(42), dp(42));
+        spotlightActionParams.leftMargin = dp(12); spotlight.addView(spotlightAction, spotlightActionParams);
+
         filters = new LinearLayout(context);
         filters.setOrientation(LinearLayout.VERTICAL);
         page.addView(filters);
         locationCard = new LinearLayout(context);
         locationCard.setGravity(Gravity.CENTER_VERTICAL);
-        locationCard.setPadding(dp(12), dp(12), dp(12), dp(12));
-        locationCard.setBackground(outlinedShape(Color.WHITE, 20, Color.rgb(192, 224, 224)));
-        locationCard.setElevation(dp(3));
-        locationCard.setMinimumHeight(dp(78));
-        // Pin in a tinted tile, then eyebrow / area / caption, then a "Changer" pill.
+        locationCard.setPadding(dp(14), dp(14), dp(14), dp(14));
+        locationCard.setBackground(outlinedShape(Color.WHITE, 17, Color.argb(56, 11, 110, 127)));
+        // Pin, then "WHERE TO SEARCH?" over the area, then "EXPLORE ⌄" (iPhone locationPicker).
         ImageView pin = new ImageView(context);
         pin.setImageResource(R.drawable.ic_location);
         pin.setColorFilter(SEA);
-        pin.setPadding(dp(11), dp(11), dp(11), dp(11));
-        pin.setBackground(shape(Color.rgb(225, 241, 241), 14));
-        locationCard.addView(pin, new LinearLayout.LayoutParams(dp(48), dp(48)));
+        locationCard.addView(pin, new LinearLayout.LayoutParams(dp(26), dp(26)));
         LinearLayout locationCopy = new LinearLayout(context);
         locationCopy.setOrientation(LinearLayout.VERTICAL);
         LinearLayout.LayoutParams copyParams = new LinearLayout.LayoutParams(0, -2, 1);
         copyParams.leftMargin = dp(12);
         locationCard.addView(locationCopy, copyParams);
-        locationEyebrow = label("", 11, true);
+        locationEyebrow = label("", 10, true);
         locationEyebrow.setTextColor(SEA);
-        locationEyebrow.setLetterSpacing(0.08f);
+        locationEyebrow.setLetterSpacing(0.12f);
         locationCopy.addView(locationEyebrow);
-        locationPicker = label("", 18, true);
+        locationPicker = label("", 16, true);
         locationPicker.setTextColor(INK);
         locationPicker.setSingleLine(true);
         locationPicker.setEllipsize(android.text.TextUtils.TruncateAt.END);
         locationCopy.addView(locationPicker);
-        locationCaption = label("", 12, false);
-        locationCaption.setTextColor(Color.rgb(89, 110, 111));
-        locationCaption.setSingleLine(true);
-        locationCopy.addView(locationCaption);
-        locationAction = label("", 13, true);
-        locationAction.setTextColor(Color.WHITE);
-        locationAction.setGravity(Gravity.CENTER);
-        locationAction.setPadding(dp(12), 0, dp(12), 0);
-        locationAction.setBackground(shape(SEA, 18));
-        LinearLayout.LayoutParams exploreParams = new LinearLayout.LayoutParams(-2, dp(36));
+        locationCaption = label("", 1, false);
+        locationAction = label("", 10, true);
+        locationAction.setTextColor(SEA);
+        locationAction.setGravity(Gravity.CENTER_VERTICAL);
+        locationAction.setCompoundDrawables(null, null, icon(R.drawable.ic_chevron_down, SEA, 18), null);
+        locationAction.setCompoundDrawablePadding(dp(4));
+        LinearLayout.LayoutParams exploreParams = new LinearLayout.LayoutParams(-2, -2);
         exploreParams.leftMargin = dp(8);
         locationCard.addView(locationAction, exploreParams);
         locationCard.setOnClickListener(v -> showLocations());
         buildFilters();
-        spotlight = new LinearLayout(context);
-        spotlight.setGravity(Gravity.CENTER_VERTICAL);
-        spotlight.setPadding(dp(15), dp(10), dp(12), dp(10));
-        GradientDrawable glow = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
-            new int[]{SEA, Color.rgb(20, 65, 78)});
-        glow.setCornerRadius(dp(17)); spotlight.setBackground(glow);
-        LinearLayout.LayoutParams spotlightParams = new LinearLayout.LayoutParams(-1, dp(64));
-        spotlightParams.topMargin = dp(10); page.addView(spotlight, spotlightParams);
-        LinearLayout spotlightCopy = new LinearLayout(context);
-        spotlightCopy.setOrientation(LinearLayout.VERTICAL);
-        spotlight.addView(spotlightCopy, new LinearLayout.LayoutParams(0, -2, 1));
-        spotlightTitle = label("", 16, true); spotlightTitle.setTextColor(Color.WHITE);
-        spotlightCopy.addView(spotlightTitle);
-        spotlightCaption = label("", 11, false);
-        spotlightCaption.setTextColor(Color.rgb(221, 244, 241));
-        spotlightCopy.addView(spotlightCaption);
-        spotlightAction = label("", 12, true);
-        spotlightAction.setTextColor(Color.WHITE); spotlightAction.setGravity(Gravity.CENTER);
-        spotlightAction.setBackground(shape(Color.rgb(231, 78, 56), 12));
-        spotlightAction.setOnClickListener(v -> post.run());
-        LinearLayout.LayoutParams spotlightActionParams = new LinearLayout.LayoutParams(dp(82), dp(40));
-        spotlightActionParams.leftMargin = dp(8); spotlight.addView(spotlightAction, spotlightActionParams);
         sponsoredTop = new SXMSponsoredView(context, "content-1");
         sponsoredFeed = new SXMSponsoredView(context, "feed");
         sponsoredRestaurant = new SXMSponsoredView(context, "restaurant");
         LinearLayout.LayoutParams sponsoredParams = new LinearLayout.LayoutParams(-1, 1);
         sponsoredParams.topMargin = dp(12);
         heading = label("", 25, true);
+        heading.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
         LinearLayout.LayoutParams headingParams = new LinearLayout.LayoutParams(-1, -2);
-        headingParams.topMargin = dp(15); headingParams.bottomMargin = dp(2);
+        headingParams.topMargin = dp(18); headingParams.bottomMargin = dp(12);
         page.addView(heading, headingParams);
-        locationSubtitle = label("", 13, false);
-        locationSubtitle.setTextColor(Color.rgb(89, 110, 111));
-        page.addView(locationSubtitle);
+        locationSubtitle = label("", 1, false); // iPhone: no line under "Fresh finds"
         status = label("", 13, false); page.addView(status);
         adContainer = new LinearLayout(context);
         adContainer.setOrientation(LinearLayout.VERTICAL);
@@ -411,6 +442,10 @@ final class SXMBrowseScreen extends ScrollView {
         page.addView(sponsoredTop, sponsoredParams);
         sponsoredTop.loadCampaign(french);
         cta = button("");
+        cta.setBackground(shape(SEA, 18));
+        cta.setCompoundDrawables(icon(R.drawable.ic_camera, Color.WHITE, 20), null, null, null);
+        cta.setCompoundDrawablePadding(dp(8));
+        cta.setPadding(dp(18), 0, dp(18), 0);
         LinearLayout.LayoutParams ctaParams = new LinearLayout.LayoutParams(-1, dp(54));
         ctaParams.topMargin = dp(24); page.addView(cta, ctaParams);
         // Last block of Discover: part of the scrolling page, so it never covers a listing or the tab bar.
@@ -462,8 +497,8 @@ final class SXMBrowseScreen extends ScrollView {
         String label = side.isEmpty() ? (french ? "Toute l'île" : "Whole island") :
             side.equals("fr") ? (french ? "Côté français" : "French side") : (french ? "Côté hollandais" : "Dutch side");
         locationEyebrow.setText(french ? "OÙ CHERCHER ?" : "WHERE TO SEARCH?");
-        locationAction.setText(french ? "Changer ▾" : "Change ▾");
-        locationPicker.setText((area.isEmpty() ? "" : area + " · ") + label);
+        locationAction.setText(french ? "CHOISIR" : "EXPLORE");
+        locationPicker.setText(area.isEmpty() ? label : area);
         locationCaption.setText(area.isEmpty()
             ? (side.isEmpty() ? (french ? "Les bonnes affaires des deux côtés" : "Great finds on both sides")
                 : (french ? "Explorez tous les quartiers" : "Explore every neighborhood"))
@@ -495,18 +530,21 @@ final class SXMBrowseScreen extends ScrollView {
         search.setHint(french ? "Que cherchez-vous ?" : "What are you looking for?");
         refreshButton.setContentDescription(french ? "Actualiser les annonces" : "Refresh listings");
         bellButton.setContentDescription(french ? "Notifications" : "Notifications");
-        frButton.setBackground(shape(french ? SEA : Color.TRANSPARENT, 13));
-        enButton.setBackground(shape(french ? Color.TRANSPARENT : SEA, 13));
+        frButton.setBackground(shape(french ? SEA : Color.TRANSPARENT, 11));
+        enButton.setBackground(shape(french ? Color.TRANSPARENT : SEA, 11));
+        frButton.setTextColor(french ? Color.WHITE : INK);
+        enButton.setTextColor(french ? INK : Color.WHITE);
         frButton.setContentDescription(french ? "Français sélectionné" : "Switch to French");
         enButton.setContentDescription(french ? "Passer en anglais" : "English selected");
         frButton.setSelected(french); enButton.setSelected(!french);
         if (adDisclosure != null) adDisclosure.setText(french ? "PUBLICITÉ" : "ADVERTISEMENT");
         if (searchAdDisclosure != null) searchAdDisclosure.setText(french ? "PUBLICITÉ" : "ADVERTISEMENT");
         globe.setContentDescription(french ? "Langue" : "Language");
-        cta.setText(french ? "+  Publier une annonce" : "+  Post a listing");
+        cta.setText(french ? "Un objet à vendre ? Ajoutez vos photos" : "Selling something? Add your photos");
+        spotlightEyebrow.setText(french ? "LE MARCHÉ LOCAL · SXM" : "THE LOCAL MARKET · SXM");
         spotlightTitle.setText(french ? "Deux côtés. Un marché." : "Two sides. One market.");
         spotlightCaption.setText(french ? "Achetez et vendez sur toute l'île" : "Buy and sell across the island");
-        spotlightAction.setText(french ? "Publier ↗" : "Post ↗");
+        spotlightAction.setContentDescription(french ? "Publier" : "Post");
         buildFilters();
         updateLocationText();
         render();
@@ -521,13 +559,11 @@ final class SXMBrowseScreen extends ScrollView {
     }
     private TextView languageOption(String text) {
         TextView option = label(text, 13, true); option.setTextColor(Color.WHITE);
-        option.setGravity(Gravity.CENTER); option.setMinHeight(dp(38)); return option;
+        option.setGravity(Gravity.CENTER); option.setMinHeight(dp(34)); return option;
     }
-    private TextView iconAction(String glyph, Runnable action) {
-        TextView button = label(glyph, 24, true);
-        button.setGravity(Gravity.CENTER); button.setTextColor(SEA);
-        button.setBackground(shape(Color.rgb(228, 243, 243), 14));
-        button.setOnClickListener(v -> action.run()); return button;
+    private android.graphics.drawable.Drawable icon(int res, int color, int size) {
+        android.graphics.drawable.Drawable d = androidx.appcompat.content.res.AppCompatResources.getDrawable(getContext(), res).mutate();
+        d.setTint(color); d.setBounds(0, 0, dp(size), dp(size)); return d;
     }
     private TextView label(String text, int size, boolean bold) {
         TextView view = new TextView(getContext()); view.setText(text); view.setTextColor(INK); view.setTextSize(size);
@@ -544,57 +580,47 @@ final class SXMBrowseScreen extends ScrollView {
         buildFilters();
         render();
     }
-    private String categoryName(String id) {
-        JSONArray cats = catalog == null ? null : catalog.optJSONArray("cats");
-        for (int i = 0; cats != null && i < cats.length(); i++) {
-            JSONArray c = cats.optJSONArray(i);
-            if (c != null && id.equals(c.optString(0))) return c.optString(1);
-        }
-        return id;
-    }
     private void buildFilters() {
         filters.removeAllViews();
-        // A category picked from the full list shows its name on the first chip.
-        boolean quick = category.isEmpty() || category.equals("voit") || category.equals("immo") || category.equals("elec");
-        String first = quick ? (french ? "Tout ▾" : "All ▾") : categoryName(category) + " ▾";
-        addFilterRow(french ? new String[]{first, "Véhicules", "Immobilier", "Électronique", "Plus ▾"} :
-            new String[]{first, "Vehicles", "Property", "Electronics", "More ▾"},
-            new String[]{quick ? "" : category, "voit", "immo", "elec", "*"});
+        addShortcuts();
         addSubcategoryRow();
-        if (!savedOnly) addKindRow();
+        if (locationCard.getParent() != null) ((android.view.ViewGroup) locationCard.getParent()).removeView(locationCard);
         LinearLayout.LayoutParams pickerParams = new LinearLayout.LayoutParams(-1, -2);
-        pickerParams.setMargins(dp(2), dp(10), dp(2), dp(4)); // room for the card shadow
+        pickerParams.topMargin = dp(14);
         filters.addView(locationCard, pickerParams);
+        if (!savedOnly) addKindRow();
     }
-    private void addFilterRow(String[] names, String[] values) {
-        HorizontalScrollView horizontal = new HorizontalScrollView(getContext());
-        horizontal.setHorizontalScrollBarEnabled(false);
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, dp(40));
-        params.topMargin = dp(8); filters.addView(horizontal, params);
+    /** iPhone shortcuts row: All, Cars, Homes, Electronics, More (All and More open the full list). */
+    private void addShortcuts() {
         LinearLayout row = new LinearLayout(getContext());
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        horizontal.addView(row);
-        for (int index = 0; index < names.length; index++) {
-            final int i = index;
+        LinearLayout.LayoutParams rowParams = new LinearLayout.LayoutParams(-1, dp(70));
+        rowParams.topMargin = dp(14);
+        filters.addView(row, rowParams);
+        String[] names = french ? new String[]{"Tout", "Véhicules", "Logements", "Électronique", "Plus"} :
+            new String[]{"All", "Cars", "Homes", "Electronics", "More"};
+        String[] values = {"*", "voit", "immo", "elec", "*"};
+        int[] icons = {R.drawable.ic_grid, R.drawable.ic_car, R.drawable.ic_house, R.drawable.ic_laptop, R.drawable.ic_grid};
+        for (int i = 0; i < names.length; i++) {
             final String value = values[i];
-            boolean active = !value.equals("*") && category.equals(value);
-            TextView chip = label(names[i], 13, active);
-            chip.setGravity(Gravity.CENTER); chip.setSingleLine(true);
-            chip.setTextColor(active ? Color.WHITE : INK);
-            chip.setPadding(dp(15), 0, dp(15), 0);
-            chip.setBackground(outlinedShape(active ? SEA : Color.WHITE, 13,
-                active ? SEA : Color.rgb(219, 229, 226)));
-            LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-2, -1);
-            cp.rightMargin = dp(8); row.addView(chip, cp);
-            chip.setOnClickListener(v -> {
-                if (value.isEmpty() || value.equals("*") || i == 0) { showCategories(); return; }
-                category = value;
+            boolean active = category.equals(value);
+            TextView item = label(names[i], 12, false);
+            item.setGravity(Gravity.CENTER);
+            item.setSingleLine(true);
+            item.setTextColor(active ? SEA : INK);
+            item.setCompoundDrawables(null, icon(icons[i], active ? SEA : INK, 28), null, null);
+            item.setCompoundDrawablePadding(dp(8));
+            item.setBackground(shape(active ? Color.argb(23, 11, 110, 127) : Color.TRANSPARENT, 12));
+            item.setSelected(active);
+            item.setOnClickListener(v -> {
+                if (value.equals("*")) { showCategories(); return; }
+                category = category.equals(value) ? "" : value;
                 subcategory = "";
                 resetShowroom();
                 visibleLimit = FEED_PAGE;
                 buildFilters();
                 render();
             });
+            row.addView(item, new LinearLayout.LayoutParams(0, -1, 1));
         }
     }
     private void addKindRow() {
@@ -603,7 +629,7 @@ final class SXMBrowseScreen extends ScrollView {
         HorizontalScrollView horizontal = new HorizontalScrollView(getContext());
         horizontal.setHorizontalScrollBarEnabled(false);
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, dp(38));
-        params.topMargin = dp(8); filters.addView(horizontal, params);
+        params.topMargin = dp(14); filters.addView(horizontal, params);
         LinearLayout row = new LinearLayout(getContext());
         horizontal.addView(row);
         for (int i = 0; i < names.length; i++) {
@@ -1103,8 +1129,8 @@ final class SXMBrowseScreen extends ScrollView {
         generation++;
         moreToShow = false;
         grid.removeAllViews();
-        heading.setText(savedOnly ? (french ? "Vos annonces enregistrées" : "Your saved listings") :
-            (french ? "Annonces récentes" : "Recent listings"));
+        heading.setText(savedOnly ? (french ? "Vos favoris" : "Your saved finds") :
+            (french ? "Annonces récentes" : "Fresh finds"));
         locationSubtitle.setText(savedOnly ? (french ? "Les annonces que vous aimez" : "Listings you love") :
             (french ? "Trouvez votre prochain coup de cœur" : "Find your next favorite thing"));
         List<JSONObject> shown = new ArrayList<>();
@@ -1988,6 +2014,16 @@ final class SXMBrowseScreen extends ScrollView {
         row.setCompoundDrawablePadding(dp(12));
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setMinHeight(dp(48));
+    }
+    /** Pull down from the top of the page to refresh (the iPhone gesture; replaces the old ↻ button). */
+    @Override public boolean dispatchTouchEvent(android.view.MotionEvent ev) {
+        int action = ev.getActionMasked();
+        if (action == android.view.MotionEvent.ACTION_DOWN) pullStartY = getScrollY() == 0 ? ev.getY() : -1;
+        else if (action == android.view.MotionEvent.ACTION_UP) {
+            if (pullStartY >= 0 && getScrollY() == 0 && ev.getY() - pullStartY > dp(110)) refresh();
+            pullStartY = -1;
+        } else if (action == android.view.MotionEvent.ACTION_CANCEL) pullStartY = -1;
+        return super.dispatchTouchEvent(ev);
     }
     @Override protected void onScrollChanged(int x, int y, int previousX, int previousY) {
         super.onScrollChanged(x, y, previousX, previousY);
