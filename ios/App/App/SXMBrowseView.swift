@@ -1658,6 +1658,8 @@ struct SXMListingCard: View {
                     }
                 }
                 .clipped()
+                // Always the full card width: a tight grid row must not shrink the square photo.
+                .fixedSize(horizontal: false, vertical: true)
             VStack(alignment: .leading, spacing: 8) {
                 Text(listing.displayTitle(french: french)).font(.headline.weight(.semibold)).foregroundColor(ink).lineLimit(2)
                 if let price = listing.priceLabel {
