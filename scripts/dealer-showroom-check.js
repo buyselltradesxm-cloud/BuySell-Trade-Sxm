@@ -73,7 +73,7 @@ const car = (id, seller, name, extra = {}) => ({ id, t: `${name} 2021`, te: `${n
         state.user = null;
         const r = (id, seller, pro, sub) => ({ id, t: "Car " + id, cat: "locvoit", sub, side: "fr", area: "Marigot", cur: "usd", usd: 45, eur: 42, ph: 1,
           sellerId: seller, ownerId: seller, sellerName: seller, pro, photos: [], details: { tpl: "location", v: 1, f: { seats: 5, week: 280, handover: ["airport-sxm"], equipment: ["ac"], transmission: "automatic" } } });
-        L.unshift(r(9101, "Budget Island", false, "rental-economy"), r(9102, "Majesty", true, "rental-suv"));
+        L.unshift(r(9101, "Budget Island", false, "rental-car"), r(9102, "Majesty", true, "rental-car"));
         filterByCategory("locvoit");
         const cards = [...document.querySelectorAll(".showroom-card")];
         return { hero: document.querySelector(".showroom-kicker")?.textContent, first: cards[0]?.querySelector(".showroom-dealer")?.textContent,
@@ -86,7 +86,7 @@ const car = (id, seller, name, extra = {}) => ({ id, t: `${name} 2021`, te: `${n
       assert.equal(rental.first, "Majesty", "Pro agencies come first");
       assert.match(rental.badge, /Pro agency/);
       assert.ok(rental.plain, "a private renter gets no Pro badge");
-      assert.match(rental.specs, /SUV.*5 seats.*Auto/);
+      assert.match(rental.specs, /Car rental.*5 seats.*Auto/);
       assert.match(rental.perks, /Juliana Airport.*Air conditioning/);
       assert.match(rental.price, /day.*week/);
       assert.match(rental.action, /List your fleet/);

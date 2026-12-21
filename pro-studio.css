@@ -43,6 +43,12 @@
 .ps-draft span{font-size:14px;color:var(--mute);}
 .ps-btn2{min-height:48px;padding:0 16px;border:1.5px solid var(--sea);border-radius:14px;background:var(--white,#fff);color:var(--sea);font:inherit;font-size:15px;font-weight:700;cursor:pointer;}
 .ps-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;}
+.ps-more{border-top:1px solid rgba(19,42,46,.14);}
+.ps-more summary{min-height:44px;display:flex;align-items:center;justify-content:space-between;cursor:pointer;font-weight:600;color:var(--ink);}
+.ps-more summary::-webkit-details-marker{display:none;}
+.ps-more summary::after{content:"+";font-size:22px;line-height:1;}
+.ps-more[open] summary::after{content:"−";}
+.ps-more summary:focus-visible{outline:3px solid var(--sun);outline-offset:2px;border-radius:8px;}
 .ps-field{grid-column:1 / -1;display:flex;flex-direction:column;gap:6px;min-width:0;}
 .ps-field.half{grid-column:auto;}
 .ps-label{font-size:13px;font-weight:600;color:var(--mute);}

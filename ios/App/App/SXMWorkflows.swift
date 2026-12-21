@@ -284,7 +284,7 @@ struct SXMPostView: View {
                 if let fields = fields {
                     Section(header: Text(model.text("Détails", "Details"))) {
                         if fields.price {
-                            TextField(draft.category == "locvoit" ? model.text("Tarif par jour", "Daily rate") : fields.priceRequired ? model.text("Prix", "Price") : model.text("Prix (facultatif)", "Price (optional)"), text: $draft.amount).keyboardType(.decimalPad)
+                            TextField(draft.category == "locvoit" ? model.text("Tarif par jour (facultatif)", "Daily rate (optional)") : fields.priceRequired ? model.text("Prix", "Price") : model.text("Prix (facultatif)", "Price (optional)"), text: $draft.amount).keyboardType(.decimalPad)
                             if draft.category == "locvoit" {
                                 TextField(model.text("Tarif par semaine (7 jours, facultatif)", "Weekly rate (7 days, optional)"), text: Binding(get: { draft.weeklyRate ?? "" }, set: { draft.weeklyRate = $0 })).keyboardType(.decimalPad)
                             }

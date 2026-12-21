@@ -121,19 +121,10 @@ const SUBCATS = {
   },
   locvoit:{
     fr:"Location de voitures", en:"Car rentals",
-    groups:[{fr:"Type de véhicule", en:"Vehicle type", items:[
-      {id:"rental-economy", fr:"Voitures économiques", en:"Economy cars"},
-      {id:"rental-compact", fr:"Voitures compactes", en:"Compact cars"},
-      {id:"rental-sedan", fr:"Berlines", en:"Sedans"},
-      {id:"rental-suv", fr:"SUV et 4×4", en:"SUVs & 4×4s"},
-      {id:"rental-convertible", fr:"Cabriolets", en:"Convertibles"},
-      {id:"rental-minivan", fr:"Monospaces (7 places et plus)", en:"Minivans (7+ seats)"},
-      {id:"rental-van", fr:"Minibus et vans passagers", en:"Passenger vans"},
-      {id:"rental-luxury", fr:"Voitures de luxe", en:"Luxury cars"},
-      {id:"rental-vip", fr:"Service VIP avec chauffeur", en:"VIP service with driver"},
-        {id:"rental-pickup", fr:"Pick-up", en:"Pickup trucks"},
-        {id:"rental-scooter", fr:"Scooters & motos", en:"Scooters & motorbikes"},
-        {id:"rental-other", fr:"Autre location", en:"Other rental"}
+    groups:[{fr:"Type de location", en:"Rental type", items:[ // three only (owner, 2026-12-21)
+      {id:"rental-car", fr:"Location de voiture", en:"Car rental"},
+      {id:"rental-vip", fr:"Service VIP", en:"VIP service"},
+      {id:"rental-other", fr:"Autre location", en:"Other rental"}
     ]}]
   },
   voit:{
@@ -463,7 +454,7 @@ const SERVICE_SUBCATS = new Set([
 ]);
 
 function postFieldProfile(cat, sub){
-  if(cat === "locvoit") return {photos:true, photosRequired:true, price:true, priceRequired:true,
+  if(cat === "locvoit") return {photos:true, photosRequired:true, price:true, priceRequired:false, // optional (owner, 2026-12-21)
     condition:false, delivery:true, meetup:true, negotiable:false, urgent:false, safeMeet:false, vehicle:true};
   if(cat === "dining") return {photos:true, photosRequired:true, price:false, priceRequired:false,
     condition:false, delivery:false, meetup:false, negotiable:false, urgent:false, safeMeet:false, vehicle:false};
@@ -7254,6 +7245,7 @@ const CATEGORY_HINTS = {
   "mechanic":"mecanicien mecanique mechanic repair reparation garage vidange",
   "car-wash":"lavage wash detailing polish",
   "island-tour":"tour ile island visite sightseeing excursion decouverte discover plages beaches",
+  "rental-car":"rent rental louer location hire",
   "rental-vip":"vip chauffeur driver tahoe limousine limo escalade suburban mariage wedding transfert transfer luxe luxury",
   "auto-body-repair":"carrosserie carrossier tolerie peinture bosse bosses debosselage rayure rayures body bodywork paint dent dents scratch scratches collision",
   "bicycle-sale":"velo velos bicycle bicycles bike bikes vtt bmx ebike",

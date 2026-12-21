@@ -45,28 +45,32 @@ const STUDIO_AC = ["ac","Climatisation","Air conditioning"];
 const STUDIO_ROAD = ["car","van","truck"]; // vehicle kinds with car-style specs
 
 const STUDIO_TEMPLATES = [
-  {id:"location", icon:"car", cat:"locvoit", multi:true, vehicle:true,
-    l:["Location de voitures","Car rentals"], s:["Votre flotte, prix par jour","Your fleet, daily rates"],
-    sub:(v)=>v.rentalType || "",
+  // Short form (owner, 2026-12-21): the car first, price optional; "more" fields are folded under "More details".
+  {id:"location", icon:"car", cat:"locvoit", multi:true, vehicle:true, itemsFirst:true,
+    l:["Location de voitures","Car rentals"], s:["Votre flotte de location","Your rental fleet"],
+    sub:(v)=>v.rentalType || "rental-car",
     one:["voiture","car"], many:["voitures","cars"], add:["Ajouter une voiture","Add a car"], unit:["/ jour","/ day"],
-    shared:[SF.area(["Agence / point de retrait","Office / pick-up point"]),
-      SF.chips("handover",["Remise du véhicule","Vehicle hand-over"],[["airport-sxm","Aéroport Juliana","Juliana Airport"],["airport-gce","Aéroport Grand Case","Grand Case Airport"],["port","Port","Port"],["hotel","À l'hôtel","At your hotel"]]),
-      SF.text("deposit",["Caution","Deposit"],{half:true, ph:["Ex. 500 $","E.g. $500"]}),
-      SF.text("minAge",["Âge minimum","Minimum age"],{half:true, ph:["Ex. 21 ans","E.g. 21"]}),
-      SF.chips("included",["Inclus dans le prix","Included in the price"],[["insurance","Assurance de base","Basic insurance"],["unlimited","Kilométrage illimité","Unlimited mileage"],["assistance","Assistance 24/7","24/7 roadside assistance"],["second-driver","2e conducteur gratuit","Free second driver"],["free-cancel","Annulation gratuite","Free cancellation"]]),
-      SF.choice("fuelPolicy",["Carburant","Fuel policy"],[["same","Rendu au même niveau","Return at same level"],["full","Plein à plein","Full to full"]]),
-      SF.hours("hours",["Horaires de l'agence","Opening hours"]),
-      SF.cur(), SF.phone(["WhatsApp de réservation","Booking WhatsApp"])],
-    item:[SF.choice("rentalType",["Type de véhicule","Vehicle type"],SUBCATS.locvoit.groups[0].items.map(s=>[s.id,s.fr,s.en])),
-      SF.title(["Marque et modèle","Make and model"],["Ex. Toyota Yaris","E.g. Toyota Yaris"]),
-      SF.num("year",["Année","Year"],{half:true}), SF.num("seats",["Places","Seats"],{half:true}),
+    shared:[SF.area(["Lieu de retrait","Pick-up area"]),
+      SF.phone(["WhatsApp de réservation","Booking WhatsApp"]),
+      SF.cur(),
+      SF.chips("handover",["Remise du véhicule","Vehicle hand-over"],[["airport-sxm","Aéroport Juliana","Juliana Airport"],["airport-gce","Aéroport Grand Case","Grand Case Airport"],["port","Port","Port"],["hotel","À l'hôtel","At your hotel"]], {more:true}),
+      SF.text("deposit",["Caution","Deposit"],{half:true, ph:["Ex. 500 $","E.g. $500"], more:true}),
+      SF.text("minAge",["Âge minimum","Minimum age"],{half:true, ph:["Ex. 21 ans","E.g. 21"], more:true}),
+      SF.chips("included",["Inclus dans le prix","Included in the price"],[["insurance","Assurance de base","Basic insurance"],["unlimited","Kilométrage illimité","Unlimited mileage"],["assistance","Assistance 24/7","24/7 roadside assistance"],["second-driver","2e conducteur gratuit","Free second driver"],["free-cancel","Annulation gratuite","Free cancellation"]], {more:true}),
+      SF.choice("fuelPolicy",["Carburant","Fuel policy"],[["same","Rendu au même niveau","Return at same level"],["full","Plein à plein","Full to full"]], {more:true}),
+      {...SF.hours("hours",["Horaires de l'agence","Opening hours"]), more:true}],
+    item:[SF.title(["Marque et modèle","Make and model"],["Ex. Toyota Yaris 2022","E.g. Toyota Yaris 2022"]),
+      SF.choice("rentalType",["Type de location","Rental type"],SUBCATS.locvoit.groups[0].items.map(s=>[s.id,s.fr,s.en])),
+      SF.money("price",["Prix / jour (facultatif)","Price / day (optional)"],{half:true, ph:["Sur demande","On request"]}),
+      SF.num("seats",["Places","Seats"],{half:true}),
       SF.choice("transmission",["Boîte de vitesses","Transmission"],STUDIO_TRANS),
-      SF.choice("fuel",["Carburant","Fuel"],STUDIO_FUEL),
-      SF.chips("equipment",["Équipements","Equipment"],[STUDIO_AC,["4x4","4x4","4x4"],["convertible","Cabriolet","Convertible"],["child-seat","Siège enfant","Child seat"],["carplay","CarPlay / Android Auto","CarPlay / Android Auto"]]),
-      SF.money("price",["Prix / jour","Price / day"],{half:true, req:true}),
-      SF.money("week",["Tarif par semaine (7 jours)","Weekly rate (7 days)"],{half:true}),
-      SF.money("month",["Tarif par mois","Monthly rate"],{half:true}), SF.num("doors",["Portes","Doors"],{half:true}),
-      SF.text("km",["Kilométrage inclus","Included mileage"],{ph:["Ex. Illimité","E.g. Unlimited"]}), SF.desc()]},
+      SF.desc(),
+      SF.money("week",["Tarif par semaine (7 jours)","Weekly rate (7 days)"],{half:true, more:true}),
+      SF.money("month",["Tarif par mois","Monthly rate"],{half:true, more:true}),
+      SF.num("year",["Année","Year"],{half:true, more:true}), SF.num("doors",["Portes","Doors"],{half:true, more:true}),
+      SF.choice("fuel",["Carburant","Fuel"],STUDIO_FUEL, {more:true}),
+      SF.chips("equipment",["Équipements","Equipment"],[STUDIO_AC,["4x4","4x4","4x4"],["convertible","Cabriolet","Convertible"],["child-seat","Siège enfant","Child seat"],["carplay","CarPlay / Android Auto","CarPlay / Android Auto"]], {more:true}),
+      SF.text("km",["Kilométrage inclus","Included mileage"],{ph:["Ex. Illimité","E.g. Unlimited"], more:true})]},
 
   {id:"vehicles", icon:"tag", cat:"voit", multi:true, vehicle:true,
     l:["Véhicules à vendre","Vehicles for sale"], s:["Voitures, motos, bateaux","Cars, motorbikes, boats"],
@@ -408,7 +412,7 @@ function studioEditorHTML(tpl){
   const sharedFields = tpl.shared;
   const sharedCard = `<section class="ps-card"><div><h3 class="ps-h">${tpl.multi ? (fr ? "Infos communes" : "Shared details") : (fr ? "Zone et contact" : "Area and contact")}</h3>
       ${tpl.multi ? `<p class="ps-muted">${fr ? "Remplies une fois, appliquées à toutes les offres de ce lot." : "Filled in once, applied to every offer in this batch."}</p>` : ""}</div>
-      <div class="ps-grid">${sharedFields.filter(f=>studioVisible(f, studio.shared, studio.shared)).map(f=>studioFieldHTML(f, "s", 0, studio.shared)).join("")}</div></section>`;
+      ${studioFieldsHTML(sharedFields, "s", 0, studio.shared)}</section>`;
   const items = studio.items.map((it, i)=>i === studio.open ? studioItemOpenHTML(tpl, it, i) : studioItemClosedHTML(tpl, it, i)).join("");
   const canAdd = tpl.multi && !editing && n < Math.min(STUDIO_MAX_ITEMS, remaining);
   const label = editing ? (fr ? "Enregistrer les modifications" : "Save changes")
@@ -417,14 +421,14 @@ function studioEditorHTML(tpl){
     ? `<span class="ps-muted center">${fr ? `Après publication : ${Math.max(0, remaining - n)} offre(s) disponible(s)` : `After publishing: ${Math.max(0, remaining - n)} offer(s) left`}</span>` : "";
   return `<div class="ps-editor">
     <button type="button" class="ps-link back" data-click="studioHome">${studioIcon("back", 18)}${fr ? "Toutes les activités" : "All activities"}</button>
-    ${tpl.multi ? sharedCard : ""}
+    ${tpl.multi && !tpl.itemsFirst ? sharedCard : ""}
     ${tpl.multi ? `<h3 class="ps-h">${fr ? `Vos ${tr(tpl.many)}` : `Your ${tr(tpl.many)}`} (${n})</h3>` : ""}
     ${items}
     ${canAdd ? `<button type="button" class="ps-add" data-click="studioAddItem">${studioIcon("plus", 20)}${esc(tr(tpl.add))}</button>` : ""}
     ${canAdd && tpl.bulkPhotos ? `<label class="ps-add ghost" for="psBulkPhotos">${studioIcon("camera", 20)}${fr ? "Une photo = une fiche produit" : "One photo = one product"}</label>
       <input id="psBulkPhotos" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden data-change="studioBulkPhotos" data-change-args='${dataArgs(["__EVENT__"])}'>` : ""}
     ${tpl.multi && !editing ? `<p class="ps-note">${fr ? "Astuce : dupliquez une offre, puis changez seulement ce qui diffère." : "Tip: duplicate an offer, then change only what differs."}</p>` : ""}
-    ${tpl.multi ? "" : sharedCard}
+    ${tpl.multi && !tpl.itemsFirst ? "" : sharedCard}
     <p class="ps-note">${fr ? "Les clients vous contactent directement : l'app ne prend ni réservation ni paiement." : "Customers contact you directly: the app takes no bookings or payments."}</p>
     <footer class="ps-foot">
       <button type="button" class="primary-btn ps-publish" data-click="studioPublish" ${studio.busy ? "disabled" : ""}>${studio.busy ? (fr ? "Publication…" : "Publishing…") : esc(label)}</button>
@@ -470,9 +474,18 @@ function studioItemOpenHTML(tpl, it, i){
       ${it.photos.length < STUDIO_MAX_PHOTOS && !it.pending ? `<label class="ps-photo add" for="${pid}" aria-label="${fr ? "Ajouter des photos" : "Add photos"}">${studioIcon("plus")}</label>
         <input id="${pid}" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden data-change="studioAddPhotos" data-change-args='${dataArgs([i, "__EVENT__"])}'>` : ""}
     </div>
-    <div class="ps-grid">${tpl.item.filter(f=>studioVisible(f, it.v, studio.shared)).map(f=>studioFieldHTML(f, "i", i, it.v)).join("")}</div>
+    ${studioFieldsHTML(tpl.item, "i", i, it.v)}
     ${tpl.multi && !studio.editingId ? `<div class="ps-actions"><button type="button" class="ps-act" data-click="studioDuplicate" data-click-args='${dataArgs([i])}'>${studioIcon("copy", 18)}${fr ? "Dupliquer" : "Duplicate"}</button></div>` : ""}
   </article>`;
+}
+
+// Main fields, then the "more" ones folded; already open when one of them is filled in (edit, duplicate, draft).
+function studioFieldsHTML(fields, scope, idx, values){
+  const shown = fields.filter(f=>studioVisible(f, values, studio.shared));
+  const grid = list=>`<div class="ps-grid">${list.map(f=>studioFieldHTML(f, scope, idx, values)).join("")}</div>`;
+  const more = shown.filter(f=>f.more);
+  return grid(shown.filter(f=>!f.more)) + (more.length
+    ? `<details class="ps-more"${more.some(f=>!studioEmpty(values[f.k])) ? " open" : ""}><summary>${state.lang === "fr" ? "Plus de détails (facultatif)" : "More details (optional)"}</summary>${grid(more)}</details>` : "");
 }
 
 function studioFieldHTML(f, scope, idx, values){
