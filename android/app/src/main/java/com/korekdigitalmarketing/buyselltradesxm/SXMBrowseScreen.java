@@ -219,7 +219,16 @@ final class SXMBrowseScreen extends ScrollView {
     /** Drawn business cards: [row, card view, seller id], swapped in place on each turn. */
     private final List<Object[]> businessSlots = new ArrayList<>();
     /** Fresh finds carousel (owner 2026-12-22): drawn post cards [row, card, listing]; every turn one on screen
-     *  fades into a post not drawn yet. New random order on each feed load; never while a finger is down. */
+     *  fades into a post not drawn yet, every 5 s. New random order on each feed load; waits 3 s after a touch. */
+    private static final int FEED_TURN_MS = 5000;
+    private final Runnable feedTick = new Runnable() {
+        @Override public void run() {
+            postDelayed(this, FEED_TURN_MS);
+            boolean noMotion = android.provider.Settings.Global.getFloat(getContext().getContentResolver(),
+                android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f;
+            if (isShown() && !noMotion) swapFreshCard();
+        }
+    };
     private final List<Object[]> feedSlots = new ArrayList<>();
     private List<JSONObject> feedPool = new ArrayList<>();
     private int shuffleSeed = turnSeed;
@@ -230,9 +239,8 @@ final class SXMBrowseScreen extends ScrollView {
             postDelayed(this, TURN_MS);
             boolean noMotion = android.provider.Settings.Global.getFloat(getContext().getContentResolver(),
                 android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f;
-            if (!isShown() || (businessSlots.isEmpty() && feedSlots.isEmpty()) || noMotion) return;
+            if (!isShown() || businessSlots.isEmpty() || noMotion) return;
             turn++;
-            swapFreshCard();
             for (Object[] slot : businessSlots) {
                 LinearLayout row = (LinearLayout) slot[0];
                 View old = (View) slot[1];
@@ -250,7 +258,7 @@ final class SXMBrowseScreen extends ScrollView {
     };
 
     private void swapFreshCard() {
-        if (feedSlots.isEmpty() || android.os.SystemClock.uptimeMillis() - touchedAt < 4000) return;
+        if (feedSlots.isEmpty() || android.os.SystemClock.uptimeMillis() - touchedAt < 3000) return;
         java.util.Set<String> drawn = new java.util.HashSet<>();
         for (Object[] slot : feedSlots) drawn.add(((JSONObject) slot[2]).optString("id"));
         List<JSONObject> waiting = new ArrayList<>();
@@ -2642,9 +2650,12 @@ final class SXMBrowseScreen extends ScrollView {
         super.onAttachedToWindow();
         removeCallbacks(turnTick);
         postDelayed(turnTick, TURN_MS);
+        removeCallbacks(feedTick);
+        postDelayed(feedTick, FEED_TURN_MS);
     }
     @Override protected void onDetachedFromWindow() {
         removeCallbacks(turnTick);
+        removeCallbacks(feedTick);
         clearSearchAd();
         clearBottomAd();
         super.onDetachedFromWindow();
