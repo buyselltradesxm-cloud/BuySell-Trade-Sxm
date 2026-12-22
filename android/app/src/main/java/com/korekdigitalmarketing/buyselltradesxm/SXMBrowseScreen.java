@@ -218,13 +218,21 @@ final class SXMBrowseScreen extends ScrollView {
     private java.util.Map<String, List<JSONObject>> businessGroups = new java.util.HashMap<>();
     /** Drawn business cards: [row, card view, seller id], swapped in place on each turn. */
     private final List<Object[]> businessSlots = new ArrayList<>();
+    /** Fresh finds carousel (owner 2026-12-22): drawn post cards [row, card, listing]; every turn one on screen
+     *  fades into a post not drawn yet. New random order on each feed load; never while a finger is down. */
+    private final List<Object[]> feedSlots = new ArrayList<>();
+    private List<JSONObject> feedPool = new ArrayList<>();
+    private int shuffleSeed = turnSeed;
+    private long touchedAt;
+    private final java.util.Random carousel = new java.util.Random();
     private final Runnable turnTick = new Runnable() {
         @Override public void run() {
             postDelayed(this, TURN_MS);
             boolean noMotion = android.provider.Settings.Global.getFloat(getContext().getContentResolver(),
                 android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f;
-            if (!isShown() || businessSlots.isEmpty() || noMotion) return;
+            if (!isShown() || (businessSlots.isEmpty() && feedSlots.isEmpty()) || noMotion) return;
             turn++;
+            swapFreshCard();
             for (Object[] slot : businessSlots) {
                 LinearLayout row = (LinearLayout) slot[0];
                 View old = (View) slot[1];
@@ -240,6 +248,29 @@ final class SXMBrowseScreen extends ScrollView {
             }
         }
     };
+
+    private void swapFreshCard() {
+        if (feedSlots.isEmpty() || android.os.SystemClock.uptimeMillis() - touchedAt < 4000) return;
+        java.util.Set<String> drawn = new java.util.HashSet<>();
+        for (Object[] slot : feedSlots) drawn.add(((JSONObject) slot[2]).optString("id"));
+        List<JSONObject> waiting = new ArrayList<>();
+        for (JSONObject l : feedPool) if (!drawn.contains(l.optString("id"))) waiting.add(l);
+        List<Object[]> onScreen = new ArrayList<>();
+        android.graphics.Rect seen = new android.graphics.Rect();
+        for (Object[] slot : feedSlots) if (((View) slot[1]).getGlobalVisibleRect(seen)) onScreen.add(slot);
+        if (waiting.isEmpty() || onScreen.isEmpty()) return;
+        Object[] slot = onScreen.get(carousel.nextInt(onScreen.size()));
+        LinearLayout row = (LinearLayout) slot[0];
+        View old = (View) slot[1];
+        int index = row.indexOfChild(old);
+        if (index < 0) return;
+        JSONObject item = waiting.get(carousel.nextInt(waiting.size()));
+        View next = card(item, generation);
+        row.removeViewAt(index);
+        row.addView(next, index, old.getLayoutParams());
+        next.setAlpha(0f); next.animate().alpha(1f).setDuration(600);
+        slot[1] = next; slot[2] = item;
+    }
 
     SXMBrowseScreen(Context context, Consumer<String> open, Runnable post, Runnable alerts,
                     Consumer<Boolean> languageChanged, boolean french, Runnable messages,
@@ -1023,6 +1054,7 @@ final class SXMBrowseScreen extends ScrollView {
     }
     private void refresh() {
         lastRefreshAt = android.os.SystemClock.elapsedRealtime();
+        shuffleSeed = carousel.nextInt(); // each load (return to the app, pull down): a new Fresh finds order
         status.setText(french ? "Chargement des annonces…" : "Loading listings…");
         // shortcut: the word list is not kept offline, so offline search is untranslated; cache it like the feed if that matters.
         if (TRANSLATIONS.isEmpty()) io.execute(() -> {
@@ -1138,14 +1170,17 @@ final class SXMBrowseScreen extends ScrollView {
         }
         String showroom = showroomMode();
         businessSlots.clear();
+        feedSlots.clear();
         if (!showroom.isEmpty()) { renderShowroom(showroom, shown); return; }
         boolean homeFeed = !savedOnly && category.isEmpty() && subcategory.isEmpty() && side.isEmpty() && area.isEmpty() &&
             terms.length == 0 && kindFilter.isEmpty();
         // Owner 2026-12-22: Fresh finds in random order, no Pro/boost first until there are many Pro sellers.
         // Same seed for the whole launch, so a heart tap or refresh does not reshuffle the page.
-        if (homeFeed) java.util.Collections.shuffle(shown, new java.util.Random(turnSeed));
+        if (homeFeed) java.util.Collections.shuffle(shown, new java.util.Random(shuffleSeed));
         businessGroups = homeFeed ? businessGroups(shown) : new java.util.HashMap<>();
         if (!businessGroups.isEmpty()) shown = onePerBusiness(shown, businessGroups, turn, turnSeed);
+        feedPool = new ArrayList<>();
+        if (homeFeed) for (JSONObject l : shown) if (!l.optBoolean("is_pro") || businessGroups.get(l.optString("seller_id", "")) == null) feedPool.add(l);
         if (category.equals("voit") && !savedOnly) {
             LinearLayout.LayoutParams entryParams = new LinearLayout.LayoutParams(-1, -2); entryParams.bottomMargin = dp(14);
             grid.addView(showroomEntry(), entryParams);
@@ -1176,6 +1211,7 @@ final class SXMBrowseScreen extends ScrollView {
                 List<JSONObject> group = item.optBoolean("is_pro") ? businessGroups.get(seller) : null;
                 View card = group == null ? card(item, generation) : businessCard(item, seller, group.size(), generation);
                 if (group != null) businessSlots.add(new Object[]{row, card, seller});
+                else if (homeFeed) feedSlots.add(new Object[]{row, card, item});
                 // Full row height, so the location badge and date line up across the two cards.
                 LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(0, -1, 1);
                 if (j > i) cp.leftMargin = dp(14); row.addView(card, cp);
@@ -2572,6 +2608,7 @@ final class SXMBrowseScreen extends ScrollView {
     /** Pull down from the top of the page to refresh (the iPhone gesture; replaces the old ↻ button). */
     @Override public boolean dispatchTouchEvent(android.view.MotionEvent ev) {
         int action = ev.getActionMasked();
+        touchedAt = android.os.SystemClock.uptimeMillis(); // the carousel waits while someone touches the page
         if (action == android.view.MotionEvent.ACTION_DOWN) pullStartY = getScrollY() == 0 ? ev.getY() : -1;
         else if (action == android.view.MotionEvent.ACTION_UP) {
             if (pullStartY >= 0 && getScrollY() == 0 && ev.getY() - pullStartY > dp(110)) refresh();
