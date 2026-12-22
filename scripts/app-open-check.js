@@ -10,7 +10,7 @@ const source = fs.readFileSync(path.join(__dirname, '..', 'native-admob.js'), 'u
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
 async function launch({ loadMs, tapAtMs, consentMs = 0, opts = {}, steps = [], runMs = 900, proAt = null, pro = false, consentFails = 0 }) {
-  let shown = 0, loads = 0, consentCalls = 0;
+  let shown = 0, loads = 0, consentCalls = 0, inter = 0;
   const ids = [], reports = [], shownIds = [], perUnit = {};
   const listeners = {};
   const doc = {
@@ -22,7 +22,7 @@ async function launch({ loadMs, tapAtMs, consentMs = 0, opts = {}, steps = [], r
   const AdMob = {
     addListener() {}, initialize: async () => {}, requestConsentInfo: () => wait(consentMs).then(() => { if (++consentCalls <= consentFails) throw new Error('Request consent info failed'); return { canRequestAds: true }; }),
     showBanner: async () => {}, hideBanner: async () => {}, resumeBanner: async () => {}, removeBanner: async () => {},
-    prepareInterstitial: async () => {}, trackingAuthorizationStatus: async () => ({ status: 'authorized' }), showAppOpen: async ({ adId } = {}) => { shown += 1; shownIds.push(adId); },
+    prepareInterstitial: async () => {}, showInterstitial: async () => { inter += 1; }, trackingAuthorizationStatus: async () => ({ status: 'authorized' }), showAppOpen: async ({ adId } = {}) => { shown += 1; shownIds.push(adId); },
     loadAppOpen: ({ adId }) => {
       loads += 1; ids.push(adId);
       const first = (perUnit[adId] = (perUnit[adId] || 0) + 1) === 1;
@@ -34,7 +34,8 @@ async function launch({ loadMs, tapAtMs, consentMs = 0, opts = {}, steps = [], r
   const win = {
     Capacitor: { isNativePlatform: () => true, getPlatform: () => opts.platform || 'android', isPluginAvailable: () => false, Plugins: {} },
     BSTAdMob: AdMob,
-    AdsConfig: { admob: { testing: true, banner: { android: 'b' }, appOpen: { android: 'o', ios: 'o' }, appOpenBackup: { android: 'ob', ios: 'ob' },
+    AdsConfig: { admob: { testing: true, banner: { android: 'b' }, interstitial: opts.inter ? { android: 'i', ios: 'i' } : undefined,
+      interstitialOptions: opts.inter, appOpen: { android: 'o', ios: 'o' }, appOpenBackup: { android: 'ob', ios: 'ob' },
       appOpenOptions: Object.assign({ minLoadMs: 150, coldWindowMs: 600, resumeAfterMs: 30000, cooldownMs: 60000, maxPerSession: 6 }, opts) } },
     performance: { timeOrigin: Date.now() },
     __BST_REPORT__: m => reports.push(m),
@@ -50,9 +51,10 @@ async function launch({ loadMs, tapAtMs, consentMs = 0, opts = {}, steps = [], r
   const fire = type => (listeners[type] || []).forEach(fn => fn());
   const visible = v => { doc.visibilityState = v ? 'visible' : 'hidden'; doc.hidden = !v; fire('visibilitychange'); };
   if (proAt != null) setTimeout(() => { win.__BST_AD_FREE__ = pro; fire('w:bst:ad-free'); }, proAt);
-  for (const [at, what] of steps) setTimeout(() => what === 'tap' ? fire('pointerdown') : visible(what === 'show'), at);
+  const act = { tap: () => fire('pointerdown'), tab: () => fire('w:sxmTab'), browse: () => win.__BST_ADMOB_SET_BROWSE__(true) };
+  for (const [at, what] of steps) setTimeout(() => act[what] ? act[what]() : visible(what === 'show'), at);
   await wait(runMs);
-  return opts.reports ? { reports, shown } : opts.ids ? { ids, shown, shownIds } : opts.countLoads ? loads : shown;
+  return opts.inter ? inter : opts.reports ? { reports, shown } : opts.ids ? { ids, shown, shownIds } : opts.countLoads ? loads : shown;
 }
 
 (async () => {
@@ -108,5 +110,13 @@ async function launch({ loadMs, tapAtMs, consentMs = 0, opts = {}, steps = [], r
   const late = await launch({ loadMs: 1200, runMs: 2000, opts: { reports: true } });
   assert.equal(late.shown, 0, 'late ad not shown');
   assert.ok(late.reports.some(m => m.includes('android app open ready too late')), 'late ad reported');
-  console.log('app-open-check: 29 checks passed');
+  // Full-screen ad at tab changes (owner, 2026-12-22): iPhone 'sxmTab' event, Android __BST_ADMOB_SET_BROWSE__.
+  const inter = { firstSessionDelayMs: 0, cooldownMs: 400, maxPerSession: 5 };
+  const noLaunch = { coldWindowMs: 1 };
+  assert.equal(await launch({ loadMs: 20, opts: Object.assign({ inter, platform: 'ios' }, noLaunch), steps: [[100, 'tab']], runMs: 300 }), 1, 'iPhone tab change: full-screen ad');
+  assert.equal(await launch({ loadMs: 20, opts: Object.assign({ inter }, noLaunch), steps: [[100, 'browse']], runMs: 300 }), 1, 'Android tab change: full-screen ad');
+  assert.equal(await launch({ loadMs: 20, opts: Object.assign({ inter }, noLaunch), steps: [[100, 'tab'], [200, 'tab'], [1800, 'tab']], runMs: 2000 }), 2, 'tab changes: never inside the gap between ads');
+  assert.equal(await launch({ loadMs: 20, opts: Object.assign({ inter: Object.assign({}, inter, { firstSessionDelayMs: 60000 }) }, noLaunch), steps: [[100, 'tab']], runMs: 300 }), 0, 'tab change before the first-ad delay: no ad');
+  assert.equal(await launch({ loadMs: 20, opts: { inter }, steps: [[400, 'tab']], runMs: 700 }), 0, 'tab change within a minute of the launch ad: no ad');
+  console.log('app-open-check: 34 checks passed');
 })().catch(e => { console.error(e.message); process.exit(1); });

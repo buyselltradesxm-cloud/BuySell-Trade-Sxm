@@ -108,7 +108,16 @@
     window.__BST_ADMOB_SET_BROWSE__ = function (visible) {
       nativeBrowseVisible = !!visible;
       syncBanner();
+      transitionAd(); // Android calls this on every tab tap
     };
+    // A tab change is a natural break, like closing a listing: the full-screen ad may show there
+    // (owner, 2026-12-22: about every 5 min, both stores). The 2 min / 5 min / per-session rules
+    // live in __BST_ADMOB_INTERSTITIAL__; never within a minute of a launch ad.
+    function transitionAd() {
+      if (document.hidden || Date.now() - openClosedAt < 60000 || !window.__BST_ADMOB_INTERSTITIAL__) return;
+      window.__BST_ADMOB_INTERSTITIAL__();
+    }
+    window.addEventListener("sxmTab", transitionAd); // iPhone tab bar
     AdMob.addListener('bannerAdSizeChanged', function (size) {
       bannerHeight = Math.ceil(Number(size.height) || 0);
       syncBanner();
