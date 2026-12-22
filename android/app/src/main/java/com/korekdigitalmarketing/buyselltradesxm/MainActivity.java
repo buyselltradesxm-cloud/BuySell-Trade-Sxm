@@ -35,6 +35,20 @@ public class MainActivity extends BridgeActivity {
     private LinearLayout topAdSection; // banner above the Post and Messages pages (the bottom strip stays too)
     private AdView topAd;
     private String selected = "browse";
+    private SXMWorkflowScreen workflow; // native Post / Messages (like the iPhone), over the website
+    private java.util.function.Consumer<java.util.List<android.net.Uri>> pickedPhotos;
+    private java.util.function.Consumer<android.net.Uri> tookPhoto;
+    private android.net.Uri cameraUri;
+    private final androidx.activity.result.ActivityResultLauncher<androidx.activity.result.PickVisualMediaRequest> photoPicker =
+        registerForActivityResult(new androidx.activity.result.contract.ActivityResultContracts.PickMultipleVisualMedia(8), uris -> {
+            if (pickedPhotos != null) pickedPhotos.accept(uris);
+            pickedPhotos = null;
+        });
+    private final androidx.activity.result.ActivityResultLauncher<android.net.Uri> camera =
+        registerForActivityResult(new androidx.activity.result.contract.ActivityResultContracts.TakePicture(), ok -> {
+            if (tookPhoto != null) tookPhoto.accept(Boolean.TRUE.equals(ok) ? cameraUri : null);
+            tookPhoto = null;
+        });
     private boolean french;
 
     @Override public void onCreate(Bundle savedInstanceState) {
@@ -77,6 +91,7 @@ public class MainActivity extends BridgeActivity {
             id = parts.get(1).substring(0, parts.get(1).length() - 5);
         } else if ("/".equals(uri.getPath())) { id = uri.getQueryParameter("listing"); }
         if (id == null || !id.matches("[A-Za-z0-9_-]+") || web == null) return;
+        closeWorkflow();
         if (browse != null) browse.setVisibility(View.GONE);
         web.setVisibility(View.VISIBLE);
         syncWebBanner(false);
@@ -179,6 +194,20 @@ public class MainActivity extends BridgeActivity {
         return browse != null && browse.getVisibility() == View.VISIBLE;
     }
 
+    private int keyboardBottom, barsBottom;
+    /** Some phones also shrink the window for the keyboard: then only the part still under it needs room (checked after each layout). */
+    private void fitKeyboard(View v) {
+        if (keyboardBottom == 0) return;
+        android.graphics.Rect frame = new android.graphics.Rect();
+        v.getWindowVisibleDisplayFrame(frame);
+        int[] at = new int[2];
+        v.getLocationOnScreen(at);
+        int hidden = Math.max(0, at[1] + v.getHeight() - frame.bottom);
+        // only once the visible area already ends above the keyboard (never on a stale reading)
+        if (frame.bottom > 0 && frame.bottom <= v.getRootView().getHeight() - keyboardBottom + barsBottom && hidden < v.getPaddingBottom())
+            v.setPadding(v.getPaddingLeft(), v.getPaddingTop(), v.getPaddingRight(), hidden);
+    }
+
     private int dp(float value) { return (int) (value * getResources().getDisplayMetrics().density + .5f); }
 
     private void installShell() {
@@ -195,8 +224,14 @@ public class MainActivity extends BridgeActivity {
             // Capacitor's SystemBars listener on the parent may already pad for the keyboard; add only what it left, or the gap doubles.
             int covered = ((View) v.getParent()).getPaddingBottom();
             v.setPadding(bars.left, bars.top, bars.right, Math.max(0, Math.max(bars.bottom, ime.bottom) - covered));
+            keyboardBottom = insets.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime()) ? ime.bottom : 0;
+            barsBottom = bars.bottom;
+            fitKeyboard(v);
             // The tab bar above the keyboard squeezed the chat to one line; give that room back while typing.
-            if (bar != null) bar.setVisibility(insets.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime()) ? View.GONE : View.VISIBLE);
+            boolean typing = insets.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime());
+            if (bar != null) bar.setVisibility(typing ? View.GONE : View.VISIBLE);
+            // The ad strip under the page squeezed the chat to nothing above the keyboard.
+            if (pageAdSection != null && pageAd != null) pageAdSection.setVisibility(typing ? View.GONE : View.VISIBLE);
             return insets;
         });
         androidx.core.view.WindowCompat.getInsetsController(getWindow(), root).setAppearanceLightStatusBars(true);
@@ -210,6 +245,7 @@ public class MainActivity extends BridgeActivity {
         root.addView(topAdSection, new LinearLayout.LayoutParams(-1, -2));
         content = new FrameLayout(this);
         root.addView(content, new LinearLayout.LayoutParams(-1, 0, 1));
+        root.getViewTreeObserver().addOnGlobalLayoutListener(() -> fitKeyboard(root));
         content.addView(web, new FrameLayout.LayoutParams(-1, -1));
         browse = new SXMBrowseScreen(this, this::openListing, () -> select("post"),
             () -> select("alerts"), this::setLanguage, french, () -> select("messages"),
@@ -239,6 +275,7 @@ public class MainActivity extends BridgeActivity {
         getOnBackPressedDispatcher().addCallback(this, new androidx.activity.OnBackPressedCallback(true) {
             @Override public void handleOnBackPressed() {
                 if (browse.getVisibility() == View.VISIBLE && browse.closeDetail()) return;
+                if (workflow != null) { if (!workflow.back()) select("browse"); return; }
                 setEnabled(false);
                 getOnBackPressedDispatcher().onBackPressed();
                 setEnabled(true);
@@ -257,6 +294,7 @@ public class MainActivity extends BridgeActivity {
 
     private void openListing(String id) {
         browse.closeDetails();
+        closeWorkflow();
         setPageAdAllowed(false);
         setTopAdAllowed(false);
         selected = "browse";
@@ -273,6 +311,7 @@ public class MainActivity extends BridgeActivity {
 
     private void select(String tab) {
         browse.closeDetails();
+        if (workflow != null && !workflow.tab().equals(tab)) closeWorkflow();
         if (!selected.equals(tab)) { setPageAdAllowed(false); setTopAdAllowed(false); }
         selected = tab;
         boolean nativeBrowse = tab.equals("browse") || tab.equals("saved");
@@ -358,6 +397,7 @@ public class MainActivity extends BridgeActivity {
 
     private void openWebAction(String tab, String action, int attempt) {
         // A listing deep link may still be loading when a tab is tapped.
+        web.evaluateJavascript(WORKFLOW_HOOK, null);
         web.evaluateJavascript("(function(){if(typeof " + action + "==='function'){" +
             "document.querySelectorAll('.modal.open').forEach(function(m){" +
             "if(typeof closeModal==='function')closeModal(m.id)});" + action +
@@ -370,6 +410,78 @@ public class MainActivity extends BridgeActivity {
                         android.widget.Toast.LENGTH_SHORT).show();
                 }
             });
+    }
+
+    /** Makes the website's SXM.openWorkflow (iPhone only until now) open the native Android screens for a signed-in member. */
+    private static final String WORKFLOW_HOOK = "(function(){var S=window.SXM,C=window.Capacitor;if(!S||S.__androidWf||!C)return;" +
+        "S.__androidWf=1;var L=C.Plugins&&C.Plugins.SXMLayout||C.registerPlugin('SXMLayout');" +
+        "S.openWorkflow=function(tab,id){if(typeof state==='undefined'||!state.user||!window.SXMNativeWorkflows)return false;" +
+        "document.querySelectorAll('.modal.open').forEach(function(m){if(typeof closeModal==='function')closeModal(m.id)});" +
+        "L.openWorkflow({tab:tab,listingId:id==null?'':String(id)}).catch(function(){});return true}})()";
+
+    public void showWorkflow(String tab, String listingId) {
+        if (!tab.equals("post") && !tab.equals("messages")) return;
+        if (workflow != null && workflow.tab().equals(tab) && listingId.isEmpty()) return;
+        closeWorkflow();
+        browse.closeDetails();
+        selected = tab;
+        browse.setVisibility(View.GONE);
+        workflow = new SXMWorkflowScreen(this, new SXMWorkflowScreen.Host() {
+            @Override public void request(String action, org.json.JSONObject payload, java.util.function.Consumer<String> reply) {
+                workflowRequest(action, payload, reply);
+            }
+            @Override public void pickPhotos(int max, java.util.function.Consumer<java.util.List<android.net.Uri>> done) {
+                pickedPhotos = uris -> done.accept(uris.size() > max ? uris.subList(0, max) : uris);
+                photoPicker.launch(new androidx.activity.result.PickVisualMediaRequest.Builder()
+                    .setMediaType(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly.INSTANCE).build());
+            }
+            @Override public void takePhoto(java.util.function.Consumer<android.net.Uri> done) {
+                try {
+                    java.io.File file = java.io.File.createTempFile("post", ".jpg", getCacheDir());
+                    cameraUri = androidx.core.content.FileProvider.getUriForFile(MainActivity.this, getPackageName() + ".fileprovider", file);
+                    tookPhoto = done;
+                    camera.launch(cameraUri);
+                } catch (Exception e) {
+                    android.widget.Toast.makeText(MainActivity.this, french ? "Appareil photo indisponible." : "Camera unavailable.", android.widget.Toast.LENGTH_SHORT).show();
+                }
+            }
+            @Override public void openTab(String next) { select(next); }
+            @Override public void published() { browse.refreshNow(); }
+            @Override public void adsFor(String page) { setTopAdAllowed(false); setPageAdAllowed(true, true); }
+        }, tab, listingId, french);
+        content.addView(workflow, new FrameLayout.LayoutParams(-1, -1));
+        renderBar();
+    }
+
+    private void closeWorkflow() {
+        if (workflow == null) return;
+        workflow.dispose();
+        content.removeView(workflow);
+        workflow = null;
+        setPageAdAllowed(false);
+    }
+
+    private int workflowSeq = 0;
+    /** Android WebView has no awaitable script call: start the promise, park its JSON in a window box, collect it. */
+    private void workflowRequest(String action, org.json.JSONObject payload, java.util.function.Consumer<String> reply) {
+        String id = "w" + (++workflowSeq);
+        long deadline = System.currentTimeMillis() + (action.equals("publish") || action.equals("reward") ? 125000 : 35000);
+        web.evaluateJavascript("(function(){var b=window.__sxmWf=window.__sxmWf||{};" +
+            "if(!window.SXMNativeWorkflows){b." + id + "=JSON.stringify({ok:false,code:'UNAVAILABLE'});return}" +
+            "SXMNativeWorkflows.request(" + org.json.JSONObject.quote(action) + "," + payload + ")" +
+            ".then(function(r){b." + id + "=JSON.stringify(r)},function(e){b." + id + "=JSON.stringify({ok:false,code:'REQUEST_FAILED'})})})()", null);
+        pollWorkflow(id, deadline, reply);
+    }
+
+    private void pollWorkflow(String id, long deadline, java.util.function.Consumer<String> reply) {
+        web.postDelayed(() -> web.evaluateJavascript("(function(){var b=window.__sxmWf||{},v=b." + id +
+            ";if(v!=null)delete b." + id + ";return v==null?'':v})()", value -> {
+            String json = "";
+            try { json = new org.json.JSONArray("[" + value + "]").optString(0, ""); } catch (org.json.JSONException ignored) {}
+            if (!json.isEmpty()) reply.accept(json);
+            else if (System.currentTimeMillis() > deadline) reply.accept(null);
+            else pollWorkflow(id, deadline, reply);
+        }), 250);
     }
 
     private int messageCount = 0;

@@ -25,6 +25,15 @@ public class SXMLayoutPlugin extends Plugin {
             });
         });
     }
+    /** The website asks for native Post or Messages (it already checked sign-in, Pro and limits). */
+    @PluginMethod public void openWorkflow(PluginCall call) {
+        String tab = call.getString("tab", "");
+        String listingId = call.getString("listingId", "");
+        getActivity().runOnUiThread(() -> {
+            ((MainActivity)getActivity()).showWorkflow(tab, listingId == null ? "" : listingId);
+            call.resolve();
+        });
+    }
     @PluginMethod public void getBrowseState(PluginCall call) {
         JSObject result = new JSObject();
         result.put("visible", ((MainActivity)getActivity()).isNativeBrowseVisible());
