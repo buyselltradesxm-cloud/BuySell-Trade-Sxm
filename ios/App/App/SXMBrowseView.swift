@@ -761,6 +761,14 @@ struct SXMBrowseView: View {
     @State private var turn = 0
     private let turnTimer = Timer.publish(every: 8, on: .main, in: .common).autoconnect()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    // Fresh finds carousel (owner 2026-12-22, same as Android): every 5 s, one on-screen, non-business
+    // post is swapped for a random post not currently shown; feedOrder holds the displayed ids, in
+    // position, and is rebuilt (new random order) each time the feed loads: app foreground/refresh.
+    // Paused while a finger is down and for 3 s after.
+    @State private var feedOrder: [String] = []
+    @State private var feedOrderKey = ""
+    @State private var feedTouchedAt = Date.distantPast
+    private let feedCarouselTimer = Timer.publish(every: 5, on: .main, in: .common).autoconnect()
     private var fr: Bool { model.french }
     private var showroomMode: SXMShowroomMode? {
         if model.showingSaved { return nil }
@@ -789,10 +797,36 @@ struct SXMBrowseView: View {
     }
     private var feed: (rows: [SXMListing], counts: [String: Int]) {
         if !homeFeed { return (shown, [:]) }
-        // Fresh finds in random order (owner 2026-12-22: no Pro or boost first for now). hashValue is
-        // seeded per app launch, so the order holds while scrolling and changes on the next launch.
-        let mixed = shown.sorted { $0.id.hashValue < $1.id.hashValue }
-        return SXMBrowseView.onePerBusiness(mixed, turn: turn)
+        let grouped = SXMBrowseView.onePerBusiness(shown, turn: turn)
+        var byId: [String: SXMListing] = [:]
+        for l in grouped.rows { byId[l.id] = l }
+        // feedOrder (set in syncFeedOrder, rebuilt each feed load) carries the random order and the
+        // carousel's swaps; anything new since (a fresh post, a business card's new turn) is appended.
+        var rows = feedOrder.compactMap { byId[$0] }
+        for l in grouped.rows where byId[l.id] != nil && !feedOrder.contains(l.id) { rows.append(l) }
+        return (rows, grouped.counts)
+    }
+    /// Rebuilds feedOrder in a new random order: on first load, and whenever the underlying feed
+    /// changes shape (a refresh, a filter change back to the home feed, a new listing arriving).
+    private func syncFeedOrder() {
+        guard homeFeed else { return }
+        let grouped = SXMBrowseView.onePerBusiness(shown, turn: turn)
+        let key = grouped.rows.map { $0.id }.sorted().joined(separator: ",")
+        if key == feedOrderKey { return }
+        feedOrderKey = key
+        feedOrder = grouped.rows.map { $0.id }.shuffled()
+    }
+    /// One random, non-business position's id is swapped for a random post not currently shown.
+    private func swapFreshCard() {
+        guard homeFeed, Date().timeIntervalSince(feedTouchedAt) >= 3, !feedOrder.isEmpty else { return }
+        let businessSellers = Set(SXMBrowseView.onePerBusiness(shown, turn: turn).counts.keys)
+        var byId: [String: SXMListing] = [:]
+        for l in shown { byId[l.id] = l }
+        let shownIds = Set(feedOrder)
+        let waiting = shown.filter { !shownIds.contains($0.id) }
+        let candidates = feedOrder.indices.filter { byId[feedOrder[$0]].map { !businessSellers.contains($0.sellerId ?? "") } ?? true }
+        guard !waiting.isEmpty, let slot = candidates.randomElement(), let next = waiting.randomElement() else { return }
+        feedOrder[slot] = next.id
     }
     /// Home feed (owner, 2026-12-21, same as the website): a Pro business with 3+ listings gets one card,
     /// where its first listing would be, that takes turns through its listings. Its whole-business page ad
@@ -917,7 +951,7 @@ struct SXMBrowseView: View {
             }
             .background(paper.ignoresSafeArea())
             .bottomAd(model.showingSaved && model.adsAllowed, french: model.french)
-            .refreshable { await model.refresh(); sponsoredRevision += 1 }
+            .refreshable { await model.refresh(); sponsoredRevision += 1; feedOrderKey = ""; syncFeedOrder() }
             .navigationBarHidden(true)
             .sheet(isPresented: $showFilters) { filters }
         }
@@ -926,10 +960,17 @@ struct SXMBrowseView: View {
         .onChange(of: model.showingSaved) { _ in query = ""; category = nil; side = nil; area = nil }
         .onChange(of: category) { _ in dealerShowroom = false; showroomSeller = nil; subcategory = nil }
         // Any filter or search change gives a different result set: start that list at page one.
-        .onChange(of: shown.count) { _ in visibleLimit = SXMBrowseView.feedPage }
+        .onChange(of: shown.count) { _ in visibleLimit = SXMBrowseView.feedPage; syncFeedOrder() }
+        .onAppear { syncFeedOrder() }
         .onReceive(turnTimer) { _ in
             if homeFeed && model.discoverVisible && model.detailsOpen == 0 && !reduceMotion { turn += 1 }
         }
+        .onReceive(feedCarouselTimer) { _ in
+            if homeFeed && model.discoverVisible && model.detailsOpen == 0 && !reduceMotion {
+                withAnimation(.easeInOut(duration: 0.6)) { swapFreshCard() }
+            }
+        }
+        .simultaneousGesture(DragGesture(minimumDistance: 0).onChanged { _ in feedTouchedAt = Date() })
     }
     private var header: some View {
         HStack(spacing: 12) {
