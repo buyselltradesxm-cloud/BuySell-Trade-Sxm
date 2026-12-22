@@ -341,7 +341,8 @@
           noteAdIssue(backup ? "app open backup failed" : "app open failed", error);
           if (!backup && appOpenBackupId && !bothAtOnce) loadUnit(appOpenBackupId);
           openAdArrived(); // Google said no: a waiting backup ad can go now
-          setTimeout(function () { loadUnit(id); }, 30000);
+          // Ask again later only while no ad waits; after each shown ad both units are asked again.
+          setTimeout(function () { if (!anyOpenReady()) loadUnit(id); }, 30000);
         });
     }
     function loadAppOpen() {
@@ -365,7 +366,7 @@
       ownAdAt = Date.now();
       AdMob.showAppOpen({ adId: id })
         .catch(function () {})
-        .then(function () { openShowing = false; openClosedAt = Date.now(); setTimeout(function () { loadUnit(id); }, 1000); });
+        .then(function () { openShowing = false; openClosedAt = Date.now(); setTimeout(loadAppOpen, 1000); });
     }
     document.addEventListener("visibilitychange", function () {
       if (document.visibilityState === "hidden") { hiddenAt = Date.now(); return; }
