@@ -41,7 +41,7 @@ const PP_DEALS = {sale:["À vendre", "For sale"], rent:["À louer", "For rent"],
 const PP_PTYPES = {apartment:["Appartement", "Apartment"], villa:["Villa", "Villa"], house:["Maison", "House"], studio:["Studio", "Studio"], land:["Terrain", "Land"], commercial:["Local commercial", "Commercial"]};
 
 const PP_PARTS = new Set(["auto-parts", "car-accessories", "truck-parts", "motorbike-parts", "helmets-gear", "marine-parts",
-  "mechanic", "scooter-mechanic", "auto-body-repair", "car-installations", "car-wash", "marine-service"]);
+  "mechanic", "scooter-mechanic", "auto-body-repair", "car-installations", "car-wash", "marine-service", "towing"]);
 
 // The trade most of the seller's listings belong to; a mix is a plain shop.
 function ppTrade(list, isBusiness){

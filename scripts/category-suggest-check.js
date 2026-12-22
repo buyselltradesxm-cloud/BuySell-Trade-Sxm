@@ -9,6 +9,8 @@ const cases = [
   ["iPhone 13 128 Go comme neuf", "elec", /phones/],
   ["Chiots berger allemand vaccinés", "pets", /dogs/],
   ["Carrosserie et peinture après accident", "voit", /auto-body-repair/],
+  ["Dépanneuse 24/7, remorquage toutes marques", "voit", /towing/],
+  ["Tow truck service, roadside assistance", "voit", /towing/],
   ["Chevrolet Tahoe VIP avec chauffeur, transfert aéroport", "locvoit", /rental-vip/],
   ["Service de conciergerie pour villas", "locvoit", /rental-concierge/],
   ["Tour de l'île en taxi, 3 heures", "transport", /island-tour/],

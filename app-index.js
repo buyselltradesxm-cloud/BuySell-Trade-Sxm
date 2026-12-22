@@ -149,6 +149,7 @@ const SUBCATS = {
       {fr:"Services", en:"Services", items:[
         {id:"mechanic", fr:"Réparation mécanique", en:"Mechanical repair"},
         {id:"auto-body-repair", fr:"Carrosserie", en:"Auto body repair"},
+        {id:"towing", fr:"Dépannage & remorquage", en:"Towing & roadside assistance"},
         {id:"car-installations", fr:"Installation audio, éclairage & accessoires", en:"Car audio, lights & accessories fitting"},
         {id:"car-wash", fr:"Lavage & detailing", en:"Car wash & detailing"},
         {id:"vehicle-import", fr:"Import / export de véhicules", en:"Vehicle import & export"},
@@ -452,7 +453,7 @@ const SERVICE_SUBCATS = new Set([
   "catering","pet-services","hairdresser","nails","makeup","barber",
   "loan","news","developers",
   "massage","lashes-brows","beauty-other","car-wash","boat-rental",
-  "car-installations","vehicle-import","auto-body-repair"
+  "car-installations","vehicle-import","auto-body-repair","towing"
 ]);
 
 // Services sold by rental businesses: no car details and no daily rate.
@@ -7415,6 +7416,7 @@ const CATEGORY_HINTS = {
   "auto-parts":"piece pieces parts part moteur engine batterie battery frein brake",
   "mechanic":"mecanicien mecanique mechanic repair reparation garage vidange",
   "car-wash":"lavage wash detailing polish",
+  "towing":"depannage depanneuse depanneur remorquage remorqueuse remorquer towing tow truck wrecker roadside breakdown panne plateau flatbed",
   "island-tour":"tour ile island visite sightseeing excursion decouverte discover plages beaches",
   "rental-car":"rent rental louer location hire",
   "rental-vip":"vip chauffeur driver tahoe limousine limo escalade suburban mariage wedding transfert transfer luxe luxury",
