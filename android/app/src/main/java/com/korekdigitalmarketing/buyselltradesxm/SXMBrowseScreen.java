@@ -278,22 +278,23 @@ final class SXMBrowseScreen extends ScrollView {
         titleGroup.setOrientation(LinearLayout.VERTICAL);
         LinearLayout.LayoutParams titleParams = new LinearLayout.LayoutParams(0, -2, 1);
         titleParams.leftMargin = dp(10);
+        titleParams.rightMargin = dp(8); // breathing room before FR/EN
         top.addView(titleGroup, titleParams);
-        // "Buy" teal, "Sell" sun, "Trade" coral, then "SXM" spaced: the iPhone SXMBrandTitle colours.
+        titleGroup.setGravity(Gravity.CENTER_VERTICAL);
+        // "Buy" teal, "Sell" sun, "Trade" coral; no "SXM" line (owner, 2026-12-22).
         android.text.SpannableString brandWords = new android.text.SpannableString("Buy Sell Trade");
         brandWords.setSpan(new android.text.style.ForegroundColorSpan(SEA), 0, 3, 0);
         brandWords.setSpan(new android.text.style.ForegroundColorSpan(Color.rgb(242, 183, 5)), 4, 8, 0);
         brandWords.setSpan(new android.text.style.ForegroundColorSpan(Color.rgb(228, 87, 46)), 9, 14, 0);
-        TextView brand = label("", 19, true);
+        TextView brand = label("", 22, true);
         brand.setText(brandWords);
         brand.setTypeface(Typeface.create("sans-serif-black", Typeface.NORMAL));
         brand.setSingleLine(true);
-        titleGroup.addView(brand);
-        TextView brandPlace = label("SXM", 12, true);
-        brandPlace.setTypeface(Typeface.create("sans-serif-black", Typeface.NORMAL));
-        brandPlace.setLetterSpacing(.33f);
-        titleGroup.addView(brandPlace);
-        titleGroup.setContentDescription("Buy Sell Trade SXM");
+        brand.setGravity(Gravity.CENTER_VERTICAL);
+        // Whole name always visible: shrinks (22 down to 14 sp) on narrow phones (FR/EN and the bell sit beside it).
+        androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(brand, 14, 22, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
+        titleGroup.addView(brand, new LinearLayout.LayoutParams(-1, dp(40)));
+        titleGroup.setContentDescription("Buy Sell Trade");
         header = label("", 1, false);
         tagline = label("", 1, false);
         globe = new ImageView(context);
@@ -303,6 +304,7 @@ final class SXMBrowseScreen extends ScrollView {
         LinearLayout.LayoutParams globeParams = new LinearLayout.LayoutParams(dp(24), dp(24));
         globeParams.rightMargin = dp(8);
         top.addView(globe, globeParams);
+        globe.setVisibility(View.GONE); // FR/EN already says it; the room goes to the full name (owner, 2026-12-22)
         LinearLayout language = new LinearLayout(context);
         language.setGravity(Gravity.CENTER);
         language.setPadding(dp(3), dp(3), dp(3), dp(3));
@@ -1764,6 +1766,9 @@ final class SXMBrowseScreen extends ScrollView {
         View page = detailPages.remove(detailPages.size() - 1);
         if (page.getTag() instanceof AdView) ((AdView) page.getTag()).destroy();
         ((ViewGroup) getParent()).removeView(page);
+        // Leaving a listing is the natural break for the full-screen ad, like the iPhone's detailClosed;
+        // native-admob.js decides (consent, Pro, first after 2 min, then every 5 min).
+        scripts.accept("window.__BST_ADMOB_INTERSTITIAL__&&window.__BST_ADMOB_INTERSTITIAL__()", null);
         return true;
     }
     /** A tab was tapped or a website page opened: back to the feed. */
