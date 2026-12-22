@@ -44,11 +44,12 @@ async function launch({ loadMs, tapAtMs, consentMs = 0, opts = {}, steps = [], r
     addEventListener(type, fn) { (listeners['w:' + type] = listeners['w:' + type] || []).push(fn); },
   };
   const context = Object.assign(win, {
-    window: win, document: doc, setTimeout, clearTimeout, setInterval: () => 0, Date, Math, Promise, Number, String,
+    window: win, document: doc, clearTimeout,
+    setTimeout: (fn, ms, ...rest) => { if (lastRun && ms < 5000) lastRun.log.push('timer ' + ms + ' at ' + (Date.now() - win.performance.timeOrigin)); return setTimeout(() => { if (lastRun && ms < 5000) lastRun.log.push('fire ' + ms + ' at ' + (Date.now() - win.performance.timeOrigin)); fn(...rest); }, ms); }, setInterval: () => 0, Date, Math, Promise, Number, String,
     MutationObserver: class { observe() {} },
   });
-  vm.runInNewContext(source, context);
   const t0 = Date.now(); lastRun = { reports, ids, log: [] }; // printed if a check fails
+  vm.runInNewContext(source, context);
   if (tapAtMs != null) setTimeout(() => (listeners.pointerdown || []).forEach(fn => fn()), tapAtMs);
   const fire = type => (listeners[type] || []).forEach(fn => fn());
   const visible = v => { doc.visibilityState = v ? 'visible' : 'hidden'; doc.hidden = !v; fire('visibilitychange'); };
