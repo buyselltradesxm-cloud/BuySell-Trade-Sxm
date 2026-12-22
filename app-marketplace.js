@@ -5056,6 +5056,7 @@ function renderProfile(){
     ${own.length ? `
     <h3 class="pf-label">${t().profileListings}</h3>
     <div class="mini-listing">${own.map(l=>miniListingHTML(l)).join("")}</div>` : ""}
+    ${storeRateRowHTML(fr)}
     ${blockedUsersHTML()}
     <div class="pf-group pf-gap">
       ${window.SXM && SXM.isStore() ? row(fr ? "Restaurer les achats" : "Restore purchases", "data-apple-restore") + (isBusiness ? "" : row(fr ? `Gérer les abonnements ${SXM.isAndroid() ? "Google Play" : "Apple"}` : `Manage ${SXM.isAndroid() ? "Google Play" : "Apple"} subscriptions`, "data-apple-manage")) : ""}
@@ -5064,6 +5065,15 @@ function renderProfile(){
     <button type="button" class="pf-delete-account" data-click="deleteMyAccountConfirmed">${t().deleteAccountLabel}</button>`;
   refreshPushCard();
   persistState();
+}
+
+// Under "My listings" in the store apps (owner 2026-12-22): opens this app's own store page to rate it.
+function storeRateRowHTML(fr){
+  if(!(window.SXM && SXM.isStore())) return "";
+  const url = SXM.isAndroid() ? "https://play.google.com/store/apps/details?id=com.korekdigitalmarketing.buyselltradesxm"
+    : "https://apps.apple.com/app/id6809964445?action=write-review";
+  const label = fr ? `Notez-nous sur ${SXM.isAndroid() ? "Google Play" : "l'App Store"}` : `Rate us on ${SXM.isAndroid() ? "Google Play" : "the App Store"}`;
+  return `<div class="pf-group pf-gap"><a class="pf-row pf-rate" href="${url}" target="_blank" rel="noopener"><b><span class="pf-stars" aria-hidden="true">★★★★★</span> ${label}</b></a></div>`;
 }
 
 function subscriptionDashboardHTML(user, own){
