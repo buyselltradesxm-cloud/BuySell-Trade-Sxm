@@ -2767,11 +2767,17 @@ function shuffled(ids){
   for(let i = a.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
   return a;
 }
+function isHomeFeed(){
+  return !(state.cat !== "all" || state.subcat || state.q || state.area || state.seller || state.kind || state.sort !== "recent" ||
+    document.getElementById("pmin").value || document.getElementById("pmax").value);
+}
+// Fresh finds: random order, kept for the whole visit (owner 2026-12-22: no Pro or boost first until there are many Pro sellers).
+const feedRank = new Map();
+const feedRankOf = (l)=>{ const k = idKey(l.id); if(!feedRank.has(k)) feedRank.set(k, Math.random()); return feedRank.get(k); };
 function setHomeBusinesses(list){
   const before = homeBusinesses;
   homeBusinesses = new Map();
-  if(state.cat !== "all" || state.subcat || state.q || state.area || state.seller || state.kind || state.sort !== "recent" ||
-    document.getElementById("pmin").value || document.getElementById("pmax").value) return;
+  if(!isHomeFeed()) return;
   const groups = new Map();
   list.forEach(l=>{ if(l.pro && l.sellerId){ const k = idKey(l.sellerId); groups.set(k, [...(groups.get(k) || []), l]); } });
   groups.forEach((all, seller)=>{
@@ -2959,7 +2965,8 @@ function sortList(arr){
   const a = [...arr];
   const sortablePrice = (listing, fallback)=>postFieldProfile(listing.cat, listing.sub || "").price && !hasNoStatedPrice(listing) ? listing[key] : fallback;
   // Same rule as the apps: boosted (paid or included with Pro) first, then everything by date.
-  if(state.sort==="recent") a.sort((x,y)=>(!!y.boosted - !!x.boosted) || x.ph-y.ph);
+  if(isHomeFeed()) a.sort((x,y)=>feedRankOf(x)-feedRankOf(y));
+  else if(state.sort==="recent") a.sort((x,y)=>(!!y.boosted - !!x.boosted) || x.ph-y.ph);
   else if(state.sort==="pxup") a.sort((x,y)=>sortablePrice(x,1e12)-sortablePrice(y,1e12));
   else if(state.sort==="pxdn") a.sort((x,y)=>sortablePrice(y,-1)-sortablePrice(x,-1));
   else if(state.sort==="near") a.sort((x,y)=>x.area.localeCompare(y.area));

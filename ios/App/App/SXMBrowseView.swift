@@ -788,7 +788,11 @@ struct SXMBrowseView: View {
             query.trimmingCharacters(in: .whitespaces).isEmpty && kindFilter.isEmpty
     }
     private var feed: (rows: [SXMListing], counts: [String: Int]) {
-        homeFeed ? SXMBrowseView.onePerBusiness(shown, turn: turn) : (shown, [:])
+        if !homeFeed { return (shown, [:]) }
+        // Fresh finds in random order (owner 2026-12-22: no Pro or boost first for now). hashValue is
+        // seeded per app launch, so the order holds while scrolling and changes on the next launch.
+        let mixed = shown.sorted { $0.id.hashValue < $1.id.hashValue }
+        return SXMBrowseView.onePerBusiness(mixed, turn: turn)
     }
     /// Home feed (owner, 2026-12-21, same as the website): a Pro business with 3+ listings gets one card,
     /// where its first listing would be, that takes turns through its listings. Its whole-business page ad

@@ -30,15 +30,16 @@ const base=process.env.QA_BASE||'http://127.0.0.1:5173';
     // a new listing joins without restarting the turn
     const turnNow=homeBusinesses.get('big'),was=turnNow.order.slice();L.push(mk(9,'big'));render();const after=homeBusinesses.get('big');out.joined=after.order.join()===[...was,'9'].join()&&after.at===turnNow.at;L.pop();render();
     // the whole-business ad never takes a turn, and shows normally while there are too few cars
-    L.push(mk(9,'big',{boosted:true,boost:{auto:true},details:{tpl:'rentalbiz',f:{}}}));render();const page=homeBusinesses.get('big');out.pageAd=[page.order.includes('9'),page.count,gridList.some(l=>l.id===9),gridList[0].sellerId];
+    L.push(mk(9,'big',{boosted:true,boost:{auto:true},details:{tpl:'rentalbiz',f:{}}}));render();const page=homeBusinesses.get('big');out.pageAd=[page.order.includes('9'),page.count,gridList.some(l=>l.id===9),gridList.some(l=>l.sellerId==='big')]; // home order is random (owner 2026-12-22)
     L.splice(L.findIndex(l=>l.id===3),1);render();out.pageAdFew=shown().filter(id=>id<4||id===9);L.pop();L.push(big[2]);render();
     homeCardTouchedAt=Date.now();const heldAt=now()[1];out.held=(await turn())[1]===heldAt;homeCardTouchedAt=0;
     const starts=new Set();for(let i=0;i<40;i++){homeBusinesses=new Map();render();starts.add(now()[1]);}out.starts=starts.size;
+    const firsts=new Set();for(let i=0;i<20;i++){feedRank.clear();render();firsts.add(gridList[0].sellerId);}out.mixed=firsts.size>1; // Fresh finds: no fixed top post
     return out;});
   assert.equal(got.home.length,6);assert.deepEqual(got.home.slice(1),[4,5,6,7,8]);assert.equal(got.button.length,1);assert.match(got.button[0],/big[\s\S]*See all 3 cars/);
   assert.equal(got.strip,6);assert.equal(got.count,true);assert.equal(got.category,8);assert.equal(got.categoryButtons,0);assert.deepEqual(got.search,[2]);
   assert.equal(got.planBoost,1);assert.deepEqual(got.paidBoost,[true,2]);assert.deepEqual(got.saved,[true,2]);assert.equal(got.sorted,8);
-  assert.equal(got.stable,true);assert.equal(got.together,true);assert.deepEqual(got.cycles,[3,3,3]);assert.equal(got.noRepeat,true);assert.equal(got.gridList,true);assert.equal(got.joined,true);assert.equal(got.held,true);assert.deepEqual(got.pageAd,[false,3,false,'big']);assert.deepEqual(got.pageAdFew,[1,2,9]);assert.equal(got.starts,3);
+  assert.equal(got.stable,true);assert.equal(got.together,true);assert.deepEqual(got.cycles,[3,3,3]);assert.equal(got.noRepeat,true);assert.equal(got.gridList,true);assert.equal(got.joined,true);assert.equal(got.held,true);assert.deepEqual(got.pageAd,[false,3,false,true]);assert.deepEqual(got.pageAdFew,[1,2,9]);assert.equal(got.starts,3);assert.equal(got.mixed,true);
   await p.mouse.move(0,0);await p.locator('#grid .card-more').click();await p.locator('.pp-page').waitFor();
   assert.equal(await p.locator('.pp-page h2').innerText(),'big');assert.match(p.url(),/business=big/);
   await p.goBack();assert.equal(await p.locator('.pp-page').isVisible(),false);
