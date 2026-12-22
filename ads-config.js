@@ -147,8 +147,8 @@ window.AdsConfig = {
      * turns them off everywhere without an app update. */
     sponsorPopup: {
       enabled: true,
-      countdownSeconds: 5,
-      firstAfterMs: [30000, 30000],   // first popup after 30 s in the app (owner, 2026-12-20)
+      countdownSeconds: 7,            // stays 7 s before it can be closed (owner, 2026-12-22)
+      firstAfterMs: [180000, 180000], // first popup after 3 minutes in the app (owner, 2026-12-22)
       gapMs: [300000, 300000],        // then every 5 minutes (owner, 2026-12-20)
       maxPerSession: 2
     }
