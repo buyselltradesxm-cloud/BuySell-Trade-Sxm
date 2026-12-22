@@ -93,14 +93,14 @@ async function launch({ loadMs, tapAtMs, consentMs = 0, opts = {}, steps = [], r
   // Start-up retry: a failed privacy check no longer leaves the whole visit without ads.
   assert.equal(await launch({ loadMs: 20, consentFails: 1, opts: { countLoads: true }, runMs: 5400 }), 2, 'failed start: both units requested again after 5 s');
   // iOS: Google first, the backup unit (with Liftoff + Pangle) only after the main one has no ad.
-  assert.deepEqual(await launch({ loadMs: 20, opts: { ids: true, platform: 'ios' } }), { ids: ['o'], shown: 1, shownIds: ['o'] }, 'iOS main unit has an ad: backup never asked');
-  assert.deepEqual(await launch({ loadMs: 20, opts: { ids: true, platform: 'ios', mainFails: true } }), { ids: ['o', 'ob'], shown: 1, shownIds: ['ob'] }, 'iOS main unit empty: backup asked and shown');
+  assert.deepEqual(await launch({ loadMs: 20, opts: { coldWindowMs: 3000, ids: true, platform: 'ios' } }), { ids: ['o'], shown: 1, shownIds: ['o'] }, 'iOS main unit has an ad: backup never asked');
+  assert.deepEqual(await launch({ loadMs: 20, opts: { coldWindowMs: 3000, ids: true, platform: 'ios', mainFails: true } }), { ids: ['o', 'ob'], shown: 1, shownIds: ['ob'] }, 'iOS main unit empty: backup asked and shown');
   // Android: Google (main unit) first; both units asked at once, the backup shown only when Google has none.
-  assert.deepEqual(await launch({ loadMs: 20, opts: { ids: true } }), { ids: ['o', 'ob'], shown: 1, shownIds: ['o'] }, 'Android both have an ad: Google shown');
-  assert.deepEqual(await launch({ loadMs: 20, opts: { ids: true, mainFails: true } }), { ids: ['o', 'ob'], shown: 1, shownIds: ['ob'] }, 'Android Google empty: backup shown');
-  assert.deepEqual(await launch({ loadMs: 20, opts: { ids: true, backupFails: true } }), { ids: ['o', 'ob'], shown: 1, shownIds: ['o'] }, 'Android backup empty: Google shown');
-  assert.deepEqual((await launch({ loadMs: 20, opts: { ids: true, mainMs: 250, backupMs: 20, mainWaitMs: 400 } })).shownIds, ['o'], 'Android Google a bit slower than backup: Google still shown');
-  assert.deepEqual((await launch({ loadMs: 20, opts: { ids: true, mainMs: 2000, backupMs: 20, mainWaitMs: 100 } })).shownIds, ['ob'], 'Android Google too slow: backup shown inside the launch window');
+  assert.deepEqual(await launch({ loadMs: 20, opts: { coldWindowMs: 3000, ids: true } }), { ids: ['o', 'ob'], shown: 1, shownIds: ['o'] }, 'Android both have an ad: Google shown');
+  assert.deepEqual(await launch({ loadMs: 20, opts: { coldWindowMs: 3000, ids: true, mainFails: true } }), { ids: ['o', 'ob'], shown: 1, shownIds: ['ob'] }, 'Android Google empty: backup shown');
+  assert.deepEqual(await launch({ loadMs: 20, opts: { coldWindowMs: 3000, ids: true, backupFails: true } }), { ids: ['o', 'ob'], shown: 1, shownIds: ['o'] }, 'Android backup empty: Google shown');
+  assert.deepEqual((await launch({ loadMs: 20, opts: { coldWindowMs: 3000, ids: true, mainMs: 250, backupMs: 20, mainWaitMs: 400 } })).shownIds, ['o'], 'Android Google a bit slower than backup: Google still shown');
+  assert.deepEqual((await launch({ loadMs: 20, opts: { coldWindowMs: 3000, ids: true, mainMs: 2000, backupMs: 20, mainWaitMs: 100 } })).shownIds, ['ob'], 'Android Google too slow: backup shown inside the launch window');
   // An unused backup ad is kept for the next return.
   assert.deepEqual((await launch({ loadMs: 20, opts: Object.assign({ ids: true }, every),
     steps: [[50, 'hide'], [200, 'show']], runMs: 700 })).shownIds, ['o'], 'resume: Google first when ready');
