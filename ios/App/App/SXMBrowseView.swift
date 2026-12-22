@@ -697,18 +697,16 @@ struct SXMBrandTitle: View {
                 word("Sell", sun, 1)
                 word("Trade", coral, 2)
             }
-            .font(.system(size: 19, weight: .heavy, design: .rounded))
-            word("SXM", ink, 3, spacing: 4)
-                .font(.system(size: 12, weight: .black, design: .rounded))
+            .font(.system(size: 22, weight: .heavy, design: .rounded))
         }
+        // No "SXM" line (owner, 2026-12-22); the whole name always shows, shrinking down to ~14 pt on narrow phones.
         .lineLimit(1)
-        .minimumScaleFactor(0.7)
+        .minimumScaleFactor(0.64)
         .overlay(shine.mask(VStack(alignment: .leading, spacing: 0) {
-            Text("Buy Sell Trade").font(.system(size: 19, weight: .heavy, design: .rounded))
-            Text("SXM").kerning(4).font(.system(size: 12, weight: .black, design: .rounded))
-        }.lineLimit(1).minimumScaleFactor(0.7)))
+            Text("Buy Sell Trade").font(.system(size: 22, weight: .heavy, design: .rounded))
+        }.lineLimit(1).minimumScaleFactor(0.64)))
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Buy Sell Trade SXM")
+        .accessibilityLabel("Buy Sell Trade")
         .accessibilityAddTraits(.isHeader)
         .onAppear(perform: start)
     }
@@ -932,10 +930,9 @@ struct SXMBrowseView: View {
     private var header: some View {
         HStack(spacing: 12) {
             Image("MarketLogo").resizable().scaledToFit().frame(width: 44, height: 44).accessibilityHidden(true)
-            SXMBrandTitle()
+            // Takes the room first; no globe (FR/EN already says it), same as Android (owner, 2026-12-22).
+            SXMBrandTitle().layoutPriority(1).padding(.trailing, 8)
             Spacer(minLength: 0)
-            Image(systemName: "globe.americas.fill").foregroundColor(sea)
-                .accessibilityLabel(fr ? "Langue" : "Language")
             HStack(spacing: 2) {
                 languageButton("FR", french: true)
                 languageButton("EN", french: false)
