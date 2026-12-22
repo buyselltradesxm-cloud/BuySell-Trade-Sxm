@@ -286,14 +286,14 @@ final class SXMBrowseScreen extends ScrollView {
         brandWords.setSpan(new android.text.style.ForegroundColorSpan(SEA), 0, 3, 0);
         brandWords.setSpan(new android.text.style.ForegroundColorSpan(Color.rgb(242, 183, 5)), 4, 8, 0);
         brandWords.setSpan(new android.text.style.ForegroundColorSpan(Color.rgb(228, 87, 46)), 9, 14, 0);
-        TextView brand = label("", 22, true);
+        TextView brand = label("", 18, true);
         brand.setText(brandWords);
         brand.setTypeface(Typeface.create("sans-serif-black", Typeface.NORMAL));
         brand.setSingleLine(true);
         brand.setGravity(Gravity.CENTER_VERTICAL);
-        // Whole name always visible: shrinks (22 down to 14 sp) on narrow phones (FR/EN and the bell sit beside it).
-        androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(brand, 14, 22, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
-        titleGroup.addView(brand, new LinearLayout.LayoutParams(-1, dp(40)));
+        // Whole name always visible: at most 18 sp (owner 2026-12-22: 22 was too big), down to 12 sp on narrow phones.
+        androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(brand, 12, 18, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
+        titleGroup.addView(brand, new LinearLayout.LayoutParams(-1, dp(32)));
         titleGroup.setContentDescription("Buy Sell Trade");
         header = label("", 1, false);
         tagline = label("", 1, false);
@@ -1141,6 +1141,9 @@ final class SXMBrowseScreen extends ScrollView {
         if (!showroom.isEmpty()) { renderShowroom(showroom, shown); return; }
         boolean homeFeed = !savedOnly && category.isEmpty() && subcategory.isEmpty() && side.isEmpty() && area.isEmpty() &&
             terms.length == 0 && kindFilter.isEmpty();
+        // Owner 2026-12-22: Fresh finds in random order, no Pro/boost first until there are many Pro sellers.
+        // Same seed for the whole launch, so a heart tap or refresh does not reshuffle the page.
+        if (homeFeed) java.util.Collections.shuffle(shown, new java.util.Random(turnSeed));
         businessGroups = homeFeed ? businessGroups(shown) : new java.util.HashMap<>();
         if (!businessGroups.isEmpty()) shown = onePerBusiness(shown, businessGroups, turn, turnSeed);
         if (category.equals("voit") && !savedOnly) {
