@@ -1,0 +1,7 @@
+FRANÇAIS
+Nouvel en-tête : le nom Buy Sell Trade s'affiche en entier, plus grand et plus lisible.
+Petites améliorations.
+
+ENGLISH
+New header: the Buy Sell Trade name now shows in full, bigger and easier to read.
+Small improvements.
