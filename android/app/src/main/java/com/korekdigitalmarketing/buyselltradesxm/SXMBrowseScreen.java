@@ -161,7 +161,7 @@ final class SXMBrowseScreen extends ScrollView {
     private final List<JSONObject> listings = new ArrayList<>();
     private final List<JSONObject> savedRows = new ArrayList<>();
     private final Set<String> saved;
-    private final Consumer<String> open;
+    private final Consumer<String> open, contact;
     private final Consumer<Boolean> languageChanged;
     private final Runnable post, alerts;
     private final Runnable messages;
@@ -243,8 +243,10 @@ final class SXMBrowseScreen extends ScrollView {
 
     SXMBrowseScreen(Context context, Consumer<String> open, Runnable post, Runnable alerts,
                     Consumer<Boolean> languageChanged, boolean french, Runnable messages,
-                    java.util.function.BiConsumer<String, android.webkit.ValueCallback<String>> scripts) {
+                    java.util.function.BiConsumer<String, android.webkit.ValueCallback<String>> scripts,
+                    Consumer<String> contact) {
         super(context);
+        this.contact = contact;
         this.open = open; this.post = post; this.alerts = alerts;
         this.messages = messages; this.scripts = scripts;
         this.languageChanged = languageChanged; this.french = french;
@@ -2349,7 +2351,7 @@ final class SXMBrowseScreen extends ScrollView {
                 contact.addView(panel);
             } else {
                 TextView ask = wideButton(french ? "Contacter le vendeur" : "Contact the seller", R.drawable.ic_chat, SEA, true);
-                ask.setOnClickListener(v -> open.accept(id));
+                ask.setOnClickListener(v -> this.contact.accept(id));
                 contact.addView(ask);
                 String number = whatsappNumber(l.optString("seller_phone"));
                 if (number != null) {

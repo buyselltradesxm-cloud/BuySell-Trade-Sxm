@@ -249,7 +249,7 @@ public class MainActivity extends BridgeActivity {
         content.addView(web, new FrameLayout.LayoutParams(-1, -1));
         browse = new SXMBrowseScreen(this, this::openListing, () -> select("post"),
             () -> select("alerts"), this::setLanguage, french, () -> select("messages"),
-            (js, result) -> web.evaluateJavascript(js, result));
+            (js, result) -> web.evaluateJavascript(js, result), this::contactSeller);
         content.addView(browse, new FrameLayout.LayoutParams(-1, -1));
         pageAdSection = new LinearLayout(this);
         pageAdSection.setOrientation(LinearLayout.VERTICAL);
@@ -418,6 +418,23 @@ public class MainActivity extends BridgeActivity {
         "S.openWorkflow=function(tab,id){if(typeof state==='undefined'||!state.user||!window.SXMNativeWorkflows)return false;" +
         "document.querySelectorAll('.modal.open').forEach(function(m){if(typeof closeModal==='function')closeModal(m.id)});" +
         "L.openWorkflow({tab:tab,listingId:id==null?'':String(id)}).catch(function(){});return true}})()";
+
+    /** "Contact the seller": native chat when signed in, else the website's sign-up, which opens the chat after (like the iPhone). */
+    private void contactSeller(String id) {
+        web.evaluateJavascript(WORKFLOW_HOOK, null);
+        String q = org.json.JSONObject.quote(id);
+        web.evaluateJavascript("(function(){try{if(state.user)return window.SXM&&SXM.openWorkflow('messages'," + q + ")?'chat':'';" +
+            "if(typeof requireAccount==='function'){requireAccount('native-contact:'+" + q + ");return 'signin'}}catch(e){}return ''})()", result -> {
+            if ("\"signin\"".equals(result)) {
+                browse.closeDetails();
+                setPageAdAllowed(false);
+                setTopAdAllowed(false);
+                selected = "messages";
+                browse.setVisibility(View.GONE);
+                renderBar();
+            } else if (!"\"chat\"".equals(result)) openListing(id); // page not ready: the website listing page still has its contact button
+        });
+    }
 
     public void showWorkflow(String tab, String listingId) {
         if (!tab.equals("post") && !tab.equals("messages")) return;
