@@ -45,7 +45,7 @@ async function launch({ loadMs, tapAtMs, consentMs = 0, opts = {}, steps = [], r
   };
   const context = Object.assign(win, {
     window: win, document: doc, clearTimeout,
-    setTimeout: (fn, ms, ...rest) => { if (lastRun && ms < 5000) lastRun.log.push('timer ' + ms + ' at ' + (Date.now() - win.performance.timeOrigin)); return setTimeout(() => { if (lastRun && ms < 5000) lastRun.log.push('fire ' + ms + ' at ' + (Date.now() - win.performance.timeOrigin)); fn(...rest); }, ms); }, setInterval: () => 0, Date, Math, Promise, Number, String,
+    setTimeout: (fn, ms, ...rest) => { if (lastRun && ms < 5000) lastRun.log.push('timer ' + ms + ' at ' + (Date.now() - win.performance.timeOrigin)); return setTimeout(() => { if (lastRun && ms < 5000) lastRun.log.push('fire ' + ms + ' at ' + (Date.now() - win.performance.timeOrigin)); fn(...rest); }, opts.earlyTimers ? Math.max(0, (ms || 0) - 40) : ms); }, setInterval: () => 0, Date, Math, Promise, Number, String,
     MutationObserver: class { observe() {} },
   });
   const t0 = Date.now(); lastRun = { reports, ids, log: [] }; // printed if a check fails
@@ -122,5 +122,8 @@ async function launch({ loadMs, tapAtMs, consentMs = 0, opts = {}, steps = [], r
   assert.equal(await launch({ loadMs: 20, opts: Object.assign({ inter }, noLaunch), steps: [[100, 'tab'], [200, 'tab'], [1800, 'tab']], runMs: 2000 }), 2, 'tab changes: never inside the gap between ads');
   assert.equal(await launch({ loadMs: 20, opts: Object.assign({ inter: Object.assign({}, inter, { firstSessionDelayMs: 60000 }) }, noLaunch), steps: [[100, 'tab']], runMs: 300 }), 0, 'tab change before the first-ad delay: no ad');
   assert.equal(await launch({ loadMs: 20, opts: { inter }, steps: [[400, 'tab']], runMs: 700 }), 0, 'tab change within a minute of the launch ad: no ad');
-  console.log('app-open-check: 34 checks passed');
+  // Linux/Android timers can fire a few ms early: an ad ready before minLoadMs must still show at launch.
+  assert.equal(await launch({ loadMs: 20, opts: { earlyTimers: true, coldWindowMs: 3000 } }), 1, 'early timers: launch ad still shown');
+  assert.equal(await launch({ loadMs: 20, opts: { earlyTimers: true, coldWindowMs: 3000, platform: 'ios' } }), 1, 'early timers (iOS path): launch ad still shown');
+  console.log('app-open-check: 36 checks passed');
 })().catch(e => { console.error(e.message); console.error('last run:', JSON.stringify(lastRun)); process.exit(1); });

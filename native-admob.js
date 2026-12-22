@@ -295,7 +295,10 @@
       if (!coldPending) return;
       var now = Date.now();
       if (now > coldDeadline) { coldPending = false; if (!anyOpenReady() && platform === "android") coldLateWatch = true; return; }
-      if (!pickAppOpen() || now - startedAt < OPEN_MIN_LOAD_MS || !proStatusKnown()) return;
+      if (!pickAppOpen() || !proStatusKnown()) return;
+      // Ready before the app had minLoadMs to paint: wait out the rest. Timers can fire a millisecond
+      // early (Linux, so Android), which used to drop the launch ad until the window's end.
+      if (now - startedAt < OPEN_MIN_LOAD_MS) { setTimeout(tryColdOpen, OPEN_MIN_LOAD_MS - (now - startedAt) + 5); return; }
       coldPending = false;
       showAppOpen();
     }
