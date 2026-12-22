@@ -8,6 +8,7 @@ const assert = require('node:assert/strict');
 
 const source = fs.readFileSync(path.join(__dirname, '..', 'native-admob.js'), 'utf8');
 const wait = ms => new Promise(r => setTimeout(r, ms));
+let lastRun = null;
 
 async function launch({ loadMs, tapAtMs, consentMs = 0, opts = {}, steps = [], runMs = 900, proAt = null, pro = false, consentFails = 0 }) {
   let shown = 0, loads = 0, consentCalls = 0, inter = 0;
@@ -22,9 +23,9 @@ async function launch({ loadMs, tapAtMs, consentMs = 0, opts = {}, steps = [], r
   const AdMob = {
     addListener() {}, initialize: async () => {}, requestConsentInfo: () => wait(consentMs).then(() => { if (++consentCalls <= consentFails) throw new Error('Request consent info failed'); return { canRequestAds: true }; }),
     showBanner: async () => {}, hideBanner: async () => {}, resumeBanner: async () => {}, removeBanner: async () => {},
-    prepareInterstitial: async () => {}, showInterstitial: async () => { inter += 1; }, trackingAuthorizationStatus: async () => ({ status: 'authorized' }), showAppOpen: async ({ adId } = {}) => { shown += 1; shownIds.push(adId); },
+    prepareInterstitial: async () => {}, showInterstitial: async () => { inter += 1; }, trackingAuthorizationStatus: async () => ({ status: 'authorized' }), showAppOpen: async ({ adId } = {}) => { shown += 1; shownIds.push(adId); lastRun.log.push('show ' + adId + ' at ' + (Date.now() - win.performance.timeOrigin)); },
     loadAppOpen: ({ adId }) => {
-      loads += 1; ids.push(adId);
+      loads += 1; ids.push(adId); if (lastRun) lastRun.log.push('load ' + adId + ' at ' + (Date.now() - win.performance.timeOrigin));
       const first = (perUnit[adId] = (perUnit[adId] || 0) + 1) === 1;
       if ((opts.mainFails && adId === 'o') || (opts.backupFails && adId === 'ob')) return Promise.reject(new Error('No fill.'));
       const unitMs = adId === 'o' ? opts.mainMs : opts.backupMs; // per-unit first load time (Android asks both at once)
@@ -47,6 +48,7 @@ async function launch({ loadMs, tapAtMs, consentMs = 0, opts = {}, steps = [], r
     MutationObserver: class { observe() {} },
   });
   vm.runInNewContext(source, context);
+  const t0 = Date.now(); lastRun = { reports, ids, log: [] }; // printed if a check fails
   if (tapAtMs != null) setTimeout(() => (listeners.pointerdown || []).forEach(fn => fn()), tapAtMs);
   const fire = type => (listeners[type] || []).forEach(fn => fn());
   const visible = v => { doc.visibilityState = v ? 'visible' : 'hidden'; doc.hidden = !v; fire('visibilitychange'); };
@@ -54,6 +56,7 @@ async function launch({ loadMs, tapAtMs, consentMs = 0, opts = {}, steps = [], r
   const act = { tap: () => fire('pointerdown'), tab: () => fire('w:sxmTab'), browse: () => win.__BST_ADMOB_SET_BROWSE__(true) };
   for (const [at, what] of steps) setTimeout(() => act[what] ? act[what]() : visible(what === 'show'), at);
   await wait(runMs);
+  lastRun.log.push('end ' + (Date.now() - t0) + ' ms, shown ' + shown);
   return opts.inter ? inter : opts.reports ? { reports, shown } : opts.ids ? { ids, shown, shownIds } : opts.countLoads ? loads : shown;
 }
 
@@ -119,4 +122,4 @@ async function launch({ loadMs, tapAtMs, consentMs = 0, opts = {}, steps = [], r
   assert.equal(await launch({ loadMs: 20, opts: Object.assign({ inter: Object.assign({}, inter, { firstSessionDelayMs: 60000 }) }, noLaunch), steps: [[100, 'tab']], runMs: 300 }), 0, 'tab change before the first-ad delay: no ad');
   assert.equal(await launch({ loadMs: 20, opts: { inter }, steps: [[400, 'tab']], runMs: 700 }), 0, 'tab change within a minute of the launch ad: no ad');
   console.log('app-open-check: 34 checks passed');
-})().catch(e => { console.error(e.message); process.exit(1); });
+})().catch(e => { console.error(e.message); console.error('last run:', JSON.stringify(lastRun)); process.exit(1); });
