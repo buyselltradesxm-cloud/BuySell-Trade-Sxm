@@ -263,8 +263,10 @@
     var OPEN_MAX_AGE_MS = openOpts.maxAgeMs == null ? 4 * 3600000 - 60000 : openOpts.maxAgeMs;
     // Back in the app but the ad is still loading: wait this long for it, unless the user taps first.
     var OPEN_RESUME_WAIT_MS = openOpts.resumeWaitMs == null ? 3000 : openOpts.resumeWaitMs;
-    var openReady = false, openLoading = false, openShowing = false;
-    var openShownCount = 0, openLastShownAt = 0, openLoadedAt = 0, openClosedAt = 0;
+    // Android: once the backup ad is ready, Google's own ad gets this long to arrive before the backup is used.
+    var OPEN_MAIN_WAIT_MS = openOpts.mainWaitMs == null ? 1500 : openOpts.mainWaitMs;
+    var openShowing = false;
+    var openShownCount = 0, openLastShownAt = 0, openClosedAt = 0;
     var resumeWaitUntil = 0;
     // When the app last put one of its own full-screen ads up: the page hides for it, and that
     // return must not count as the user coming back (no ad right after an ad).
@@ -283,8 +285,8 @@
     function tryColdOpen() {
       if (!coldPending) return;
       var now = Date.now();
-      if (now > coldDeadline) { coldPending = false; if (!openReady && platform === "android") coldLateWatch = true; return; }
-      if (!openReady || now - startedAt < OPEN_MIN_LOAD_MS || !proStatusKnown()) return;
+      if (now > coldDeadline) { coldPending = false; if (!anyOpenReady() && platform === "android") coldLateWatch = true; return; }
+      if (!pickAppOpen() || now - startedAt < OPEN_MIN_LOAD_MS || !proStatusKnown()) return;
       coldPending = false;
       showAppOpen();
     }
@@ -296,49 +298,74 @@
       setTimeout(tryColdOpen, Math.max(0, OPEN_MIN_LOAD_MS - (Date.now() - startedAt)));
       setTimeout(tryColdOpen, Math.max(0, coldDeadline - Date.now()));
     }
-    function adExpired() { return openReady && Date.now() - openLoadedAt > OPEN_MAX_AGE_MS; }
-
-    // iOS: Google first (main unit, AdMob only), the backup unit (AdMob + Liftoff + Pangle) only
-    // when it has no ad (owner, 2026-12-20). Android: Google rarely fills the main unit and two
-    // requests in a row miss the 8 s launch window, so the backup unit (Google included) goes
-    // first and the main unit is the fallback (owner, 2026-12-20).
+    // Google first: the main unit is AdMob only, the backup unit adds Liftoff + Pangle and is used
+    // only when Google has no ad (owner, 2026-12-21). The plugin keeps one ad per unit, so Android
+    // asks both at once (two requests in a row missed the 8 s launch window) and an unused backup
+    // ad waits for the next return. iOS asks the backup only after the main unit came back empty.
     var appOpenBackupId = (CFG.appOpenBackup && CFG.appOpenBackup[platform]) || "";
-    var backupFirst = platform === "android" && !!appOpenBackupId;
+    var bothAtOnce = platform === "android" && !!appOpenBackupId;
+    var openUnits = {};
+    [appOpenAdId, appOpenBackupId].forEach(function (id) { if (id) openUnits[id] = { ready: false, loading: false, loadedAt: 0 }; });
+    function unitReady(id) {
+      var u = openUnits[id];
+      if (u && u.ready && Date.now() - u.loadedAt > OPEN_MAX_AGE_MS) u.ready = false;
+      return !!(u && u.ready);
+    }
+    function anyOpenReady() { return unitReady(appOpenAdId) || unitReady(appOpenBackupId); }
+    function pickAppOpen() {
+      if (unitReady(appOpenAdId)) return appOpenAdId;
+      var main = openUnits[appOpenAdId];
+      if (unitReady(appOpenBackupId) && (!main || !main.loading || Date.now() - openUnits[appOpenBackupId].loadedAt >= OPEN_MAIN_WAIT_MS)) return appOpenBackupId;
+      return "";
+    }
     var coldLateWatch = false; // Android: launch window ended before the ad arrived
-    function loadAppOpen(fallback) {
-      if (adExpired()) openReady = false;
-      if (!bannerAllowed || !appOpenAdId || openReady || openLoading || proMember() || !AdMob.loadAppOpen) return;
-      openLoading = true;
-      var useBackup = backupFirst ? !fallback : !!fallback;
-      AdMob.loadAppOpen({ adId: useBackup ? appOpenBackupId : appOpenAdId, isTesting: testing })
+    function openAdArrived() {
+      tryColdOpen();
+      if (Date.now() < resumeWaitUntil) showAppOpen();
+    }
+    function loadUnit(id) {
+      var u = openUnits[id];
+      if (!u || !bannerAllowed || proMember() || !AdMob.loadAppOpen || unitReady(id) || u.loading) return;
+      u.loading = true;
+      var backup = id === appOpenBackupId;
+      AdMob.loadAppOpen({ adId: id, isTesting: testing })
         .then(function () {
-          openReady = true; openLoading = false; openLoadedAt = Date.now();
+          u.ready = true; u.loading = false; u.loadedAt = Date.now();
           if (coldLateWatch || (platform === "android" && coldPending && Date.now() > coldDeadline)) { coldLateWatch = false; noteAdIssue("app open ready too late", { message: "after the " + OPEN_COLD_WINDOW_MS + " ms launch window" }); }
-          tryColdOpen();
-          if (Date.now() < resumeWaitUntil) { resumeWaitUntil = 0; showAppOpen(); }
+          openAdArrived();
+          // Google still loading: look again once its head start is over.
+          if (backup) setTimeout(openAdArrived, OPEN_MAIN_WAIT_MS);
         })
         .catch(function (error) {
-          openLoading = false;
-          noteAdIssue(useBackup ? "app open backup failed" : "app open failed", error);
-          if (!fallback && appOpenBackupId) { loadAppOpen(true); return; }
-          setTimeout(loadAppOpen, 30000);
+          u.loading = false;
+          noteAdIssue(backup ? "app open backup failed" : "app open failed", error);
+          if (!backup && appOpenBackupId && !bothAtOnce) loadUnit(appOpenBackupId);
+          openAdArrived(); // Google said no: a waiting backup ad can go now
+          setTimeout(function () { loadUnit(id); }, 30000);
         });
     }
+    function loadAppOpen() {
+      if (!appOpenAdId) return;
+      loadUnit(appOpenAdId);
+      if (bothAtOnce) loadUnit(appOpenBackupId);
+    }
     function showAppOpen() {
-      if (adExpired()) { openReady = false; loadAppOpen(); return; }
-      if (!bannerAllowed || !openReady || openShowing || proMember() || !proStatusKnown() || document.hidden) return;
+      var id = pickAppOpen();
+      if (!id) { loadAppOpen(); return; }
+      if (!bannerAllowed || openShowing || proMember() || !proStatusKnown() || document.hidden) return;
       if (openShownCount >= OPEN_MAX_PER_SESSION) return;
       if (Date.now() - openLastShownAt < OPEN_COOLDOWN_MS) return;
       // Never cover a form, a conversation or a purchase sheet the user opened.
       if (document.querySelector(".modal.open") || purchaseOpen()) return;
       openShowing = true;
-      openReady = false;
+      openUnits[id].ready = false;
+      resumeWaitUntil = 0;
       openShownCount += 1;
       openLastShownAt = Date.now();
       ownAdAt = Date.now();
-      AdMob.showAppOpen()
+      AdMob.showAppOpen({ adId: id })
         .catch(function () {})
-        .then(function () { openShowing = false; openClosedAt = Date.now(); setTimeout(loadAppOpen, 1000); });
+        .then(function () { openShowing = false; openClosedAt = Date.now(); setTimeout(function () { loadUnit(id); }, 1000); });
     }
     document.addEventListener("visibilitychange", function () {
       if (document.visibilityState === "hidden") { hiddenAt = Date.now(); return; }
@@ -346,14 +373,9 @@
       // hid for one of our own full-screen ads.
       var ownAd = hiddenAt - ownAdAt < (openOpts.ownAdGapMs == null ? 5000 : openOpts.ownAdGapMs);
       if (hiddenAt && !ownAd && Date.now() - hiddenAt >= OPEN_RESUME_AFTER_MS) {
-        if (adExpired() || !openReady) {
-          // Not ready yet (or too old): give a fresh load a short moment, then show it.
-          resumeWaitUntil = Date.now() + OPEN_RESUME_WAIT_MS;
-          openReady = false;
-          loadAppOpen();
-        } else {
-          showAppOpen();
-        }
+        // Not ready yet (or too old): a fresh load gets a short moment, then the ad shows.
+        resumeWaitUntil = Date.now() + OPEN_RESUME_WAIT_MS;
+        showAppOpen();
       }
       hiddenAt = 0;
     });

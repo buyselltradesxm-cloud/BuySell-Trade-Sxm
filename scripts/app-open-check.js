@@ -11,7 +11,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 
 async function launch({ loadMs, tapAtMs, consentMs = 0, opts = {}, steps = [], runMs = 900, proAt = null, pro = false, consentFails = 0 }) {
   let shown = 0, loads = 0, consentCalls = 0;
-  const ids = [], reports = [];
+  const ids = [], reports = [], shownIds = [], perUnit = {};
   const listeners = {};
   const doc = {
     readyState: 'complete', visibilityState: 'visible', hidden: false,
@@ -22,11 +22,13 @@ async function launch({ loadMs, tapAtMs, consentMs = 0, opts = {}, steps = [], r
   const AdMob = {
     addListener() {}, initialize: async () => {}, requestConsentInfo: () => wait(consentMs).then(() => { if (++consentCalls <= consentFails) throw new Error('Request consent info failed'); return { canRequestAds: true }; }),
     showBanner: async () => {}, hideBanner: async () => {}, resumeBanner: async () => {}, removeBanner: async () => {},
-    prepareInterstitial: async () => {}, trackingAuthorizationStatus: async () => ({ status: 'authorized' }), showAppOpen: async () => { shown += 1; },
+    prepareInterstitial: async () => {}, trackingAuthorizationStatus: async () => ({ status: 'authorized' }), showAppOpen: async ({ adId } = {}) => { shown += 1; shownIds.push(adId); },
     loadAppOpen: ({ adId }) => {
       loads += 1; ids.push(adId);
+      const first = (perUnit[adId] = (perUnit[adId] || 0) + 1) === 1;
       if ((opts.mainFails && adId === 'o') || (opts.backupFails && adId === 'ob')) return Promise.reject(new Error('No fill.'));
-      return wait(loads === 1 ? loadMs : (opts.reloadMs || loadMs));
+      const unitMs = adId === 'o' ? opts.mainMs : opts.backupMs; // per-unit first load time (Android asks both at once)
+      return wait(first ? (unitMs != null ? unitMs : loadMs) : (opts.reloadMs || loadMs));
     },
   };
   const win = {
@@ -50,7 +52,7 @@ async function launch({ loadMs, tapAtMs, consentMs = 0, opts = {}, steps = [], r
   if (proAt != null) setTimeout(() => { win.__BST_AD_FREE__ = pro; fire('w:bst:ad-free'); }, proAt);
   for (const [at, what] of steps) setTimeout(() => what === 'tap' ? fire('pointerdown') : visible(what === 'show'), at);
   await wait(runMs);
-  return opts.reports ? { reports, shown } : opts.ids ? { ids, shown } : opts.countLoads ? loads : shown;
+  return opts.reports ? { reports, shown } : opts.ids ? { ids, shown, shownIds } : opts.countLoads ? loads : shown;
 }
 
 (async () => {
@@ -87,16 +89,24 @@ async function launch({ loadMs, tapAtMs, consentMs = 0, opts = {}, steps = [], r
   assert.equal(await launch({ loadMs: 20, proAt: 400, pro: false }), 1, 'late account check says not Pro: shown then');
   assert.equal(await launch({ loadMs: 20, proAt: 800, pro: false }), 0, 'account check after the window: not shown');
   // Start-up retry: a failed privacy check no longer leaves the whole visit without ads.
-  assert.equal(await launch({ loadMs: 20, consentFails: 1, opts: { countLoads: true }, runMs: 5400 }), 1, 'failed start: ads requested again after 5 s');
+  assert.equal(await launch({ loadMs: 20, consentFails: 1, opts: { countLoads: true }, runMs: 5400 }), 2, 'failed start: both units requested again after 5 s');
   // iOS: Google first, the backup unit (with Liftoff + Pangle) only after the main one has no ad.
-  assert.deepEqual(await launch({ loadMs: 20, opts: { ids: true, platform: 'ios' } }), { ids: ['o'], shown: 1 }, 'iOS main unit has an ad: backup never asked');
-  assert.deepEqual(await launch({ loadMs: 20, opts: { ids: true, platform: 'ios', mainFails: true } }), { ids: ['o', 'ob'], shown: 1 }, 'iOS main unit empty: backup asked and shown');
-  // Android: the backup unit (Google + Liftoff + Pangle) first, the main unit only as fallback.
-  assert.deepEqual(await launch({ loadMs: 20, opts: { ids: true } }), { ids: ['ob'], shown: 1 }, 'Android backup unit has an ad: main never asked');
-  assert.deepEqual(await launch({ loadMs: 20, opts: { ids: true, backupFails: true } }), { ids: ['ob', 'o'], shown: 1 }, 'Android backup empty: main asked and shown');
+  assert.deepEqual(await launch({ loadMs: 20, opts: { ids: true, platform: 'ios' } }), { ids: ['o'], shown: 1, shownIds: ['o'] }, 'iOS main unit has an ad: backup never asked');
+  assert.deepEqual(await launch({ loadMs: 20, opts: { ids: true, platform: 'ios', mainFails: true } }), { ids: ['o', 'ob'], shown: 1, shownIds: ['ob'] }, 'iOS main unit empty: backup asked and shown');
+  // Android: Google (main unit) first; both units asked at once, the backup shown only when Google has none.
+  assert.deepEqual(await launch({ loadMs: 20, opts: { ids: true } }), { ids: ['o', 'ob'], shown: 1, shownIds: ['o'] }, 'Android both have an ad: Google shown');
+  assert.deepEqual(await launch({ loadMs: 20, opts: { ids: true, mainFails: true } }), { ids: ['o', 'ob'], shown: 1, shownIds: ['ob'] }, 'Android Google empty: backup shown');
+  assert.deepEqual(await launch({ loadMs: 20, opts: { ids: true, backupFails: true } }), { ids: ['o', 'ob'], shown: 1, shownIds: ['o'] }, 'Android backup empty: Google shown');
+  assert.deepEqual((await launch({ loadMs: 20, opts: { ids: true, mainMs: 250, backupMs: 20, mainWaitMs: 400 } })).shownIds, ['o'], 'Android Google a bit slower than backup: Google still shown');
+  assert.deepEqual((await launch({ loadMs: 20, opts: { ids: true, mainMs: 2000, backupMs: 20, mainWaitMs: 100 } })).shownIds, ['ob'], 'Android Google too slow: backup shown inside the launch window');
+  // An unused backup ad is kept for the next return.
+  assert.deepEqual((await launch({ loadMs: 20, opts: Object.assign({ ids: true }, every),
+    steps: [[50, 'hide'], [200, 'show']], runMs: 700 })).shownIds, ['o'], 'resume: Google first when ready');
+  assert.deepEqual((await launch({ loadMs: 20, opts: Object.assign({ ids: true, mainFails: true }, every),
+    steps: [[50, 'hide'], [200, 'show']], runMs: 700 })).shownIds, ['ob'], 'resume: Google empty, waiting backup ad shown');
   // Android only: an ad that arrives after the launch window is reported, never shown.
   const late = await launch({ loadMs: 1200, runMs: 2000, opts: { reports: true } });
   assert.equal(late.shown, 0, 'late ad not shown');
   assert.ok(late.reports.some(m => m.includes('android app open ready too late')), 'late ad reported');
-  console.log('app-open-check: 24 checks passed');
+  console.log('app-open-check: 29 checks passed');
 })().catch(e => { console.error(e.message); process.exit(1); });
