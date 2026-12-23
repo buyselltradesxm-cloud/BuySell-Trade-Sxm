@@ -2512,11 +2512,6 @@
     </div>
 
     <div class="fgroup">
-      <label class="flabel" for="filterArea" data-i18n="areaLabel">Area</label>
-      <select class="filter-select" id="filterArea" data-change="filterByArea" data-change-args='["__VALUE__"]'></select>
-    </div>
-
-    <div class="fgroup">
       <span class="flabel" data-i18n="price">Price</span>
       <div class="price-row">
         <input type="number" id="pmin" min="0" placeholder="min" aria-label="Prix minimum" data-input="render">
@@ -2533,7 +2528,29 @@
   </aside>
 
   <section class="results" aria-label="Annonces">
-    <h2 class="market-heading" data-en="Good finds in St&nbsp;Maarten &amp; St&nbsp;Martin." data-fr="De belles trouvailles à Saint-Martin &amp; Sint&nbsp;Maarten.">Good finds in St&nbsp;Maarten &amp; St&nbsp;Martin.</h2>
+    <section class="island-browser" aria-labelledby="islandHeading">
+      <div class="island-tools">
+        <h2 id="islandHeading" data-en="Explore the island" data-fr="Explorer l’île">Explore the island</h2>
+        <div class="island-town">
+          <label for="filterArea" data-en="Neighborhood" data-fr="Quartier">Neighborhood</label>
+          <select id="filterArea" data-change="filterByArea" data-change-args='["__VALUE__"]'></select>
+        </div>
+      </div>
+      <div class="island-sides" role="group" aria-labelledby="islandHeading">
+        <button type="button" data-island-side="" data-click="chooseIslandSide" data-click-args='["__DATA__:islandSide"]' aria-pressed="true">
+          <strong data-en="Whole island" data-fr="Toute l’île">Whole island</strong>
+          <span data-en="Both sides" data-fr="Les deux côtés">Both sides</span>
+        </button>
+        <button type="button" data-island-side="fr" data-click="chooseIslandSide" data-click-args='["__DATA__:islandSide"]' aria-pressed="false">
+          <strong data-en="Saint-Martin" data-fr="Saint-Martin">Saint-Martin</strong>
+          <span data-en="French side" data-fr="Côté français">French side</span>
+        </button>
+        <button type="button" data-island-side="nl" data-click="chooseIslandSide" data-click-args='["__DATA__:islandSide"]' aria-pressed="false">
+          <strong data-en="Sint Maarten" data-fr="Sint Maarten">Sint Maarten</strong>
+          <span data-en="Dutch side" data-fr="Côté néerlandais">Dutch side</span>
+        </button>
+      </div>
+    </section>
     <div class="board-head">
       <h2 data-i18n="featured">Featured on the island</h2>
       <span class="tally" id="boardTally"></span>

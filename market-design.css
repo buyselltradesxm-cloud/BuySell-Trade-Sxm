@@ -211,3 +211,38 @@ html.sxm-native-tabs body{padding-bottom:0!important}
 @media(prefers-reduced-motion:reduce){.card.card-turn *{animation:none}}
 /* two title lines always reserved: the page must not jump when the card changes */
 .card[data-home-seller] .ttl{min-height:2lh}
+
+.island-browser{
+  margin:0 0 26px;padding:clamp(18px,2.4vw,32px);border-radius:20px;color:var(--ink);
+  background:var(--paper);border:1px solid #d9d2c5;
+  border-top:4px solid #18c8c4;position:relative
+}
+.island-browser::before{content:"";position:absolute;top:-4px;right:8%;width:9%;height:4px;background:#ff892e}
+.island-tools{display:flex;align-items:end;justify-content:space-between;flex-wrap:wrap;gap:12px 24px}
+.island-tools h2{font:700 clamp(28px,3.3vw,46px)/1.05 'Space Grotesk',sans-serif;letter-spacing:-.045em;margin:0}
+.island-town{display:grid;gap:4px;max-width:100%}
+.island-town label{color:#425666;font-size:13px;font-weight:600}
+.island-town select{font:inherit;font-size:14px;min-height:44px;max-width:100%;padding:0 12px;border:1px solid #8cb0b8;border-radius:9px;background:white;color:var(--ink)}
+.island-sides{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:20px}
+.island-sides button{position:relative;display:grid;align-content:center;gap:3px;text-align:left;padding:12px 16px;min-height:66px;font:inherit;color:var(--ink);background:#fffcf6;border:1px solid #c8c0b3;border-radius:11px;cursor:pointer}
+.island-sides strong{font-size:clamp(15px,1.3vw,20px);line-height:1.15}
+.island-sides span{font-size:13px;color:#475963;line-height:1.25}
+.island-sides button:hover{border-color:#79dbd9}
+.island-sides button[aria-pressed=true]{background:#b8f2ee;color:#072e3c;border-color:#54e0d7;box-shadow:inset 0 -4px #0cb7b2}
+.island-sides button[aria-pressed=true] span{color:#27545d}
+.island-browser :focus-visible{outline:3px solid var(--sea-deep);outline-offset:3px}
+.board-shell:has(>#boardPrev[hidden]) .board{padding-inline:2px;scroll-padding-inline:2px}
+@media(max-width:700px){
+  .island-browser{margin-bottom:22px;padding:16px;border-radius:16px;display:grid}
+  .island-tools{display:contents}
+  .island-sides{margin-top:14px;gap:5px}
+  .island-sides button{padding:10px 6px;min-height:60px;line-height:1.2}
+  .island-sides span{font-size:12px}
+  .island-town{order:1;margin-top:12px;display:flex;align-items:center;gap:10px}
+  .island-town select{flex:1;min-width:0}
+}
+@media(max-width:480px){
+  .island-sides{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+  .island-sides button{padding:9px 12px}
+  .island-sides button:first-child{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;min-height:44px}
+}

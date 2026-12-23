@@ -3351,6 +3351,15 @@ function filterByArea(area){
   render();
 }
 
+function chooseIslandSide(side){
+  state.sides.clear();
+  if(side) state.sides.add(side);
+  state.area = "";
+  document.getElementById("area").value = "";
+  buildFilters();
+  render();
+}
+
 function setFilterValue(key, value){
   state[key] = value;
   render();
@@ -3803,7 +3812,7 @@ function setLang(lang, remember = true){
   const accountPlan = document.getElementById("accountPlan");
   const accountSubmit = document.querySelector("#accountModal .auth-card button[type=submit]");
   if(accountPlan && accountSubmit) accountSubmit.textContent = isPaidPlan(accountPlan.value) ? t().continueToPayment : t().accountSubmit;
-  buildAreas(); buildCats(); buildFilters(); buildSort();
+  buildCats(); buildFilters(); buildSort();
   if(document.querySelector("#postModal.open")) applyPostFieldProfile();
   document.getElementById("curPrefix").textContent = t().priceIn(state.cur);
   render();
@@ -7952,15 +7961,6 @@ async function createListing(e){
 }
 
 /* ---------------- BUILDERS ---------------- */
-function buildAreas(){
-  const ogfr = document.getElementById("og-fr"), ognl = document.getElementById("og-nl");
-  const all = document.querySelector("#area option[value='']");
-  all.textContent = t().allIsland;
-  ogfr.label = t().frSide;
-  ognl.label = t().nlSide;
-  ogfr.innerHTML = AREAS.fr.map(a=>`<option value="${a}">${a}</option>`).join("");
-  ognl.innerHTML = AREAS.nl.map(a=>`<option value="${a}">${a}</option>`).join("");
-}
 // On a phone the categories sit together in one square panel, five tiles
 // to a row, so all of them show at once. A tile there is about 60px wide,
 // so it carries a short name; a soft hyphen (\u00AD) marks where a long
@@ -8022,10 +8022,19 @@ function buildFilters(){
     ${subcatData.groups.map(group=>`<optgroup label="${group[state.lang]}">
       ${group.items.map(item=>`<option value="${item.id}" ${state.subcat===item.id?"selected":""}>${item[state.lang]}</option>`).join("")}
     </optgroup>`).join("")}` : "";
-  document.getElementById("filterArea").innerHTML = `
-    <option value="">${t().allIsland}</option>
-    <optgroup label="${t().frSide}">${AREAS.fr.map(a=>`<option value="${a}" ${state.area===a?"selected":""}>${a}</option>`).join("")}</optgroup>
-    <optgroup label="${t().nlSide}">${AREAS.nl.map(a=>`<option value="${a}" ${state.area===a?"selected":""}>${a}</option>`).join("")}</optgroup>`;
+  const side = state.sides.size === 1 ? [...state.sides][0] : "";
+  document.querySelectorAll("[data-island-side]").forEach(button=>{
+    button.setAttribute("aria-pressed", String(button.dataset.islandSide === side));
+  });
+  const areas = document.getElementById("filterArea");
+  areas.innerHTML = `<option value="">${state.lang === "fr" ? "Tous les quartiers" : "All neighborhoods"}</option>` +
+    Object.entries(AREAS).filter(([key])=>!side || key === side).map(([key, towns])=>
+      `<optgroup label="${key === "fr" ? t().frSide : t().nlSide}">${towns.map(town=>`<option>${esc(town)}</option>`).join("")}</optgroup>`).join("");
+  areas.value = state.area;
+  const searchArea = document.getElementById("area");
+  searchArea.innerHTML = areas.innerHTML;
+  searchArea.options[0].textContent = side ? (side === "fr" ? "Saint-Martin" : "Sint Maarten") : t().allIsland;
+  searchArea.value = state.area;
 }
 function buildSort(){
   const opts = [["recent",t().sort_recent],["pxup",t().sort_pxup],["pxdn",t().sort_pxdn],["near",t().sort_near]];
@@ -8235,7 +8244,7 @@ function watchInbox(userId){
 }
 
 /* ---------------- INIT ---------------- */
-loadLocalState(); syncAdFree(); setupPasswordVisibilityControls(); applyLocalAdminTestMode(); restoreListingsIfNeeded(); applyAutomaticIncludedBoosts({silent:true}); buildAreas(); buildCats(); buildFilters(); buildSort(); setLang(state.lang, false); setCurrency(state.cur); render(); openListingFromUrl(!willLoadListingsFromBackend()); openAdminFromUrl(); handleListingRenewalActionFromUrl(); handleUnsubscribeFromUrl(); if(new URLSearchParams(location.search).get("reset") === "1") setTimeout(openPasswordReset, 250);
+loadLocalState(); syncAdFree(); setupPasswordVisibilityControls(); applyLocalAdminTestMode(); restoreListingsIfNeeded(); applyAutomaticIncludedBoosts({silent:true}); buildCats(); buildFilters(); buildSort(); setLang(state.lang, false); setCurrency(state.cur); render(); openListingFromUrl(!willLoadListingsFromBackend()); openAdminFromUrl(); handleListingRenewalActionFromUrl(); handleUnsubscribeFromUrl(); if(new URLSearchParams(location.search).get("reset") === "1") setTimeout(openPasswordReset, 250);
 
 handlePaymentReturnFromUrl();
 
