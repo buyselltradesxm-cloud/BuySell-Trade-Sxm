@@ -65,7 +65,7 @@
   }
 
   function ask() {
-    if (!allowedHere() || document.getElementById("bst-monetag")) return;
+    if ((!allowedHere() && choice() !== "yes") || document.getElementById("bst-monetag")) return; // anyone who accepted can always withdraw
     var box = document.createElement("div");
     box.id = "bst-monetag";
     box.setAttribute("role", "dialog");
