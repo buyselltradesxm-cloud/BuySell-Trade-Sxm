@@ -2,10 +2,12 @@ FRANÇAIS
 Nouvel en-tête : le nom Buy Sell Trade s'affiche en entier, plus grand et plus lisible.
 Annonces récentes dans un ordre mélangé, qui change en continu.
 Nouveau : notez l'application depuis votre profil.
+iPad : 4 annonces par ligne, sans espace vide.
 Petites améliorations.
 
 ENGLISH
 New header: the Buy Sell Trade name now shows in full, bigger and easier to read.
 Fresh finds now shuffle continuously in random order.
 New: rate the app from your profile.
+iPad: 4 listings per row, with no empty space.
 Small improvements.
