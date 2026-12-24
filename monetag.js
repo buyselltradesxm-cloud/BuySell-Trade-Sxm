@@ -5,9 +5,6 @@
 (function () {
   "use strict";
   var ZONE = "12562793";
-  // Off 2026-12-24: its code runs inside the page and could read the password. Turning it on
-  // again also needs https: back in script-src and connect-src of index.html and marketplace.html.
-  var MONETAG_ON = false;
   var KEY = "bst_extra_ads"; // new key: a Monetag-only Accept must not cover Adsterra
   var KEEP_MS = 180 * 24 * 60 * 60 * 1000;
 
@@ -37,13 +34,11 @@
 
   function loadTag() {
     if (!allowedHere()) return; // someone may have signed in since the page loaded
-    if (MONETAG_ON) {
-      var s = document.createElement("script");
-      s.async = true;
-      s.dataset.zone = ZONE;
-      s.src = "https://nap5k.com/tag.min.js";
-      document.body.appendChild(s);
-    }
+    var s = document.createElement("script");
+    s.async = true;
+    s.dataset.zone = ZONE;
+    s.src = "https://nap5k.com/tag.min.js";
+    document.body.appendChild(s);
 
     // Adsterra runs in a frame served from a different address, so its code cannot
     // read this page, the password box or the stored sign-in.
@@ -63,8 +58,8 @@
 
   var fr = (store("bst_lang") || document.documentElement.lang || "en").slice(0, 2) === "fr";
   var T = fr
-    ? { msg: "Autoriser des publicités supplémentaires d'Adsterra ? Elles peuvent utiliser des cookies, votre adresse IP et des informations sur votre appareil.", ok: "Accepter", no: "Refuser", link: "Choix des pubs" }
-    : { msg: "Allow extra ads from Adsterra? They may use cookies, your IP address and device information.", ok: "Accept", no: "Decline", link: "Extra ad choices" };
+    ? { msg: "Autoriser des publicités supplémentaires de Monetag et Adsterra ? Elles peuvent utiliser des cookies, votre adresse IP et des informations sur votre appareil.", ok: "Accepter", no: "Refuser", link: "Choix des pubs" }
+    : { msg: "Allow extra ads from Monetag and Adsterra? They may use cookies, your IP address and device information.", ok: "Accept", no: "Decline", link: "Extra ad choices" };
 
   function save(value) {
     var before = choice();

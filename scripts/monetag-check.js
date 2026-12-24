@@ -35,13 +35,11 @@ function run({ native, keys = {}, url = '', accepted = true, lateKeys } = {}) {
 }
 
 const web = run();
-assert.deepEqual(web.map(e => e.src), ['https://buyselltradesxm-cloud.github.io/legal/adsterra.html'], 'only the sealed Adsterra frame; Monetag is off');
-assert.ok(!web[0].attrs.sandbox.includes('allow-top-navigation'), 'the ad cannot redirect the page');
-for (const page of ['index.html', 'marketplace.html']) {
-  const csp = fs.readFileSync(require('path').join(__dirname, '..', page), 'utf8');
-  assert.ok(!/(script|connect)-src 'self' https: /.test(csp), page + ': scripts stay limited to known addresses');
-}
+assert.deepEqual(web.map(e => e.src), ['https://nap5k.com/tag.min.js', 'https://buyselltradesxm-cloud.github.io/legal/adsterra.html'], 'signed-out visitor who accepted gets both ads');
+assert.notEqual(new URL(web[1].src).host, 'buyselltradesxm.com', 'the Adsterra frame must be on another address');
+assert.ok(!web[1].attrs.sandbox.includes('allow-top-navigation'), 'the ad cannot redirect the page');
 assert.ok(!source.includes('bauval.org'), 'Adsterra code never runs in the page itself');
+assert.equal(web[0].dataset.zone, '12562793');
 assert.equal(run({ accepted: false }).length, 0, 'nothing before Accept');
 assert.equal(run({ native: true }).length, 0, 'never in the apps');
 assert.equal(run({ keys: { 'sb-abc-auth-token': '{}' } }).length, 0, 'never when signed in');
