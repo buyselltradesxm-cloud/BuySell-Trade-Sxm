@@ -5,7 +5,6 @@
 (function () {
   "use strict";
   var ZONE = "12562793";
-  var ADSTERRA = "53984434827be166cf7ca96a4fe3e2a3";
   var KEY = "bst_extra_ads"; // new key: a Monetag-only Accept must not cover Adsterra
   var KEEP_MS = 180 * 24 * 60 * 60 * 1000;
 
@@ -41,18 +40,20 @@
     s.src = "https://nap5k.com/tag.min.js";
     document.body.appendChild(s);
 
-    // Adsterra draws inside its own container, placed just above the footer.
-    var slot = document.createElement("div");
-    slot.id = "container-" + ADSTERRA;
-    slot.style.cssText = "max-width:1000px;margin:24px auto;padding:0 12px";
+    // Adsterra runs in a frame served from a different address, so its code cannot
+    // read this page, the password box or the stored sign-in.
+    var frame = document.createElement("iframe");
+    frame.setAttribute("sandbox", "allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox");
+    frame.title = "Advertisement";
+    frame.src = "https://buyselltradesxm-cloud.github.io/legal/adsterra.html"; // must stay on another origin
+    frame.style.cssText = "display:block;width:100%;max-width:1000px;height:260px;border:0;margin:24px auto";
+    window.addEventListener("message", function (e) {
+      var h = e.source === frame.contentWindow && e.origin === "https://buyselltradesxm-cloud.github.io" && e.data && e.data.bstAdHeight;
+      if (h > 0) frame.style.height = Math.min(h, 800) + "px";
+    });
     var footer = document.querySelector("footer");
-    if (footer) footer.parentNode.insertBefore(slot, footer);
-    else document.body.appendChild(slot);
-    var a = document.createElement("script");
-    a.async = true;
-    a.setAttribute("data-cfasync", "false");
-    a.src = "https://bauval.org/21/" + ADSTERRA;
-    document.body.appendChild(a);
+    if (footer) footer.parentNode.insertBefore(frame, footer);
+    else document.body.appendChild(frame);
   }
 
   var fr = (store("bst_lang") || document.documentElement.lang || "en").slice(0, 2) === "fr";

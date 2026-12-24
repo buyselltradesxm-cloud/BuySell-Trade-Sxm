@@ -16,7 +16,7 @@ function run({ native, keys = {}, url = '', accepted = true, lateKeys } = {}) {
     get length() { return Object.keys(data).length; }
   };
   vm.runInNewContext(source, {
-    window: { __BST_NATIVE_ADS__: native, addEventListener(type, fn) { onLoad = fn; } },
+    window: { __BST_NATIVE_ADS__: native, addEventListener(type, fn) { if (type === 'load') onLoad = fn; } },
     localStorage,
     sessionStorage: { getItem: () => null },
     location: { search: url, hash: '' },
@@ -26,7 +26,7 @@ function run({ native, keys = {}, url = '', accepted = true, lateKeys } = {}) {
       documentElement: { lang: 'en' },
       querySelector: () => null,
       getElementById: () => null,
-      createElement: () => ({ dataset: {}, style: {}, setAttribute() {} }),
+      createElement: () => ({ dataset: {}, style: {}, attrs: {}, setAttribute(k, v) { this.attrs[k] = v; } }),
       body: { appendChild: el => added.push(el) }
     }
   });
@@ -35,11 +35,10 @@ function run({ native, keys = {}, url = '', accepted = true, lateKeys } = {}) {
 }
 
 const web = run();
-assert.deepEqual(web.map(e => e.src || e.id), [
-  'https://nap5k.com/tag.min.js',
-  'container-53984434827be166cf7ca96a4fe3e2a3',
-  'https://bauval.org/21/53984434827be166cf7ca96a4fe3e2a3'
-], 'signed-out visitor who accepted gets both ads');
+assert.deepEqual(web.map(e => e.src), ['https://nap5k.com/tag.min.js', 'https://buyselltradesxm-cloud.github.io/legal/adsterra.html'], 'signed-out visitor who accepted gets both ads');
+assert.notEqual(new URL(web[1].src).host, 'buyselltradesxm.com', 'the Adsterra frame must be on another address');
+assert.ok(!web[1].attrs.sandbox.includes('allow-top-navigation'), 'the ad cannot redirect the page');
+assert.ok(!source.includes('bauval.org'), 'Adsterra code never runs in the page itself');
 assert.equal(web[0].dataset.zone, '12562793');
 assert.equal(run({ accepted: false }).length, 0, 'nothing before Accept');
 assert.equal(run({ native: true }).length, 0, 'never in the apps');
