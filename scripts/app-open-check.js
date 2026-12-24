@@ -90,10 +90,10 @@ async function launch({ loadMs, tapAtMs, consentMs = 0, opts = {}, steps = [], r
     assert.equal(await launch({ loadMs: 20, opts: Object.assign({ platform }, every),
       steps: [[50, 'hide'], [200, 'show'], [700, 'hide'], [1500, 'show']], runMs: 2500 }), 2, platform + ': every return');
   }
-  // Pro timing gap: the account check finishes after the ad is ready.
-  assert.equal(await launch({ loadMs: 20, proAt: 400, pro: true }), 0, 'late account check says Pro: not shown');
+  // Everyone sees the app-open ad, whatever the account check says or when it lands.
+  assert.equal(await launch({ loadMs: 20, proAt: 400, pro: true }), 1, 'Pro members see the app-open ad too');
   assert.equal(await launch({ loadMs: 20, proAt: 400, pro: false }), 1, 'late account check says not Pro: shown then');
-  assert.equal(await launch({ loadMs: 20, proAt: 800, pro: false }), 0, 'account check after the window: not shown');
+  assert.equal(await launch({ loadMs: 20, proAt: 800, pro: false }), 1, 'account check still pending: shown anyway');
   // Start-up retry: a failed privacy check no longer leaves the whole visit without ads.
   assert.equal(await launch({ loadMs: 20, consentFails: 1, opts: { countLoads: true }, runMs: 5400 }), 2, 'failed start: both units requested again after 5 s');
   // iOS: Google first, the backup unit (with Liftoff + Pangle) only after the main one has no ad.

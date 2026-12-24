@@ -149,8 +149,8 @@
         return !!(modal && modal.classList.contains("open"));
       });
     }
-    // Pro members (paid or on the free trial) keep the small banners but never get
-    // full-screen ads. The page sets the flag and fires "bst:ad-free" on account changes.
+    // Pro members (paid or on the free trial) keep the small banners and get the app-open ad,
+    // but no interstitial. The page sets the flag and fires "bst:ad-free" on account changes.
     function proMember() { return window.__BST_AD_FREE__ === true; }
     // Unset until the page has checked the account: no full-screen ad before we know it is not a Pro.
     function proStatusKnown() { return typeof window.__BST_AD_FREE__ === "boolean"; }
@@ -260,7 +260,7 @@
     /* ---- App open ad: launch and resume ----------------------------------
        Google's dedicated format for this moment. It is requested as soon as
        consent allows, shown once the app has had minLoadMs to paint, then on
-       resume after a real absence. Pro members never see it. */
+       resume after a real absence. Everyone sees it, Pro included. */
     var appOpenAdId = (CFG.appOpen && CFG.appOpen[platform]) || "";
     var openOpts = CFG.appOpenOptions || {};
     var OPEN_MIN_LOAD_MS = openOpts.minLoadMs == null ? 3000 : openOpts.minLoadMs;
@@ -295,7 +295,7 @@
       if (!coldPending) return;
       var now = Date.now();
       if (now > coldDeadline) { coldPending = false; if (!anyOpenReady() && platform === "android") coldLateWatch = true; return; }
-      if (!pickAppOpen() || !proStatusKnown()) return;
+      if (!pickAppOpen()) return;
       // Ready before the app had minLoadMs to paint: wait out the rest. Timers can fire a millisecond
       // early (Linux, so Android), which used to drop the launch ad until the window's end.
       if (now - startedAt < OPEN_MIN_LOAD_MS) { setTimeout(tryColdOpen, OPEN_MIN_LOAD_MS - (now - startedAt) + 5); return; }
@@ -337,7 +337,7 @@
     }
     function loadUnit(id) {
       var u = openUnits[id];
-      if (!u || !bannerAllowed || proMember() || !AdMob.loadAppOpen || unitReady(id) || u.loading) return;
+      if (!u || !bannerAllowed || !AdMob.loadAppOpen || unitReady(id) || u.loading) return;
       u.loading = true;
       var backup = id === appOpenBackupId;
       AdMob.loadAppOpen({ adId: id, isTesting: testing })
@@ -365,7 +365,7 @@
     function showAppOpen() {
       var id = pickAppOpen();
       if (!id) { loadAppOpen(); return; }
-      if (!bannerAllowed || openShowing || proMember() || !proStatusKnown() || document.hidden) return;
+      if (!bannerAllowed || openShowing || document.hidden) return;
       if (openShownCount >= OPEN_MAX_PER_SESSION) return;
       if (Date.now() - openLastShownAt < OPEN_COOLDOWN_MS) return;
       // Never cover a form, a conversation or a purchase sheet the user opened.
