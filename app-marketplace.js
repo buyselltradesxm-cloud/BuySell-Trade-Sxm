@@ -1572,10 +1572,10 @@ function loadLocalState(){
   }catch(e){}
 }
 
-// Pro members (paid or free trial) get no full-screen ads in the store apps, only
-// the small banners: native-admob.js reads this flag and listens for the event.
+// Paying (or granted) Pro members get no interstitial in the store apps (they keep
+// banners and the app-open ad); free-trial accounts see every ad (owner, 2026-12-24): native-admob.js reads this flag and listens for the event.
 function syncAdFree(){
-  const adFree = hasActiveProSubscription();
+  const adFree = !!(hasActiveProSubscription() && isPaidPlan(state.user.accountPlan));
   if(window.__BST_AD_FREE__ === adFree) return;
   window.__BST_AD_FREE__ = adFree;
   window.dispatchEvent(new Event("bst:ad-free"));

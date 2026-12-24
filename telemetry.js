@@ -13,7 +13,7 @@
   // Silent during local development, unless a test opts in with ?telemetry=1.
   if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && !/[?&]telemetry=1/.test(location.search)) return;
 
-  var MAX_REPORTS = 5;         // per page load
+  var MAX_REPORTS = 12;        // per page load
   var queue = [];
   var seen = {};
   var ready = false;

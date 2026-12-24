@@ -149,8 +149,7 @@
         return !!(modal && modal.classList.contains("open"));
       });
     }
-    // Pro members (paid or on the free trial) keep the small banners and get the app-open ad,
-    // but no interstitial. The page sets the flag and fires "bst:ad-free" on account changes.
+    // Paying Pro members keep the small banners and the app-open ad, but get no interstitial. The page sets the flag and fires "bst:ad-free" on account changes.
     function proMember() { return window.__BST_AD_FREE__ === true; }
     // Unset until the page has checked the account: no full-screen ad before we know it is not a Pro.
     function proStatusKnown() { return typeof window.__BST_AD_FREE__ === "boolean"; }
@@ -260,7 +259,7 @@
     /* ---- App open ad: launch and resume ----------------------------------
        Google's dedicated format for this moment. It is requested as soon as
        consent allows, shown once the app has had minLoadMs to paint, then on
-       resume after a real absence. Everyone sees it, Pro included. */
+       resume after a real absence. Everyone sees it, Pro included (owner, 2026-12-24). */
     var appOpenAdId = (CFG.appOpen && CFG.appOpen[platform]) || "";
     var openOpts = CFG.appOpenOptions || {};
     var OPEN_MIN_LOAD_MS = openOpts.minLoadMs == null ? 3000 : openOpts.minLoadMs;
@@ -364,12 +363,14 @@
     }
     function showAppOpen() {
       var id = pickAppOpen();
-      if (!id) { loadAppOpen(); return; }
-      if (!bannerAllowed || openShowing || document.hidden) return;
+      // shortcut: the "app open ..." notes are for finding why no ad appears (2026-12-24); remove once known.
+      if (!id) { noteAdIssue("app open not ready", { message: "nothing loaded yet" }); loadAppOpen(); return; }
+      if (!bannerAllowed || openShowing || document.hidden) return noteAdIssue("app open skipped", { message: !bannerAllowed ? "no consent" : openShowing ? "already showing" : "page hidden" });
       if (openShownCount >= OPEN_MAX_PER_SESSION) return;
       if (Date.now() - openLastShownAt < OPEN_COOLDOWN_MS) return;
       // Never cover a form, a conversation or a purchase sheet the user opened.
-      if (document.querySelector(".modal.open") || purchaseOpen()) return;
+      var modal = document.querySelector(".modal.open");
+      if (modal || purchaseOpen()) return noteAdIssue("app open skipped", { message: "window open " + (modal && modal.id) });
       openShowing = true;
       openUnits[id].ready = false;
       resumeWaitUntil = 0;
@@ -377,7 +378,8 @@
       openLastShownAt = Date.now();
       ownAdAt = Date.now();
       AdMob.showAppOpen({ adId: id })
-        .catch(function () {})
+        .then(function () { noteAdIssue("app open shown", { message: "ok" }); })
+        .catch(function (error) { noteAdIssue("app open show failed", error); })
         .then(function () { openShowing = false; openClosedAt = Date.now(); setTimeout(loadAppOpen, 1000); });
     }
     document.addEventListener("visibilitychange", function () {
