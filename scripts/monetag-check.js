@@ -1,0 +1,42 @@
+// monetag.js must never load its third-party tag for the app, a signed-in person or a sign-in link.
+const fs = require('fs');
+const vm = require('vm');
+const assert = require('assert');
+const source = fs.readFileSync(require('path').join(__dirname, '..', 'monetag.js'), 'utf8');
+
+function run({ native, keys = {}, url = '', accepted = true } = {}) {
+  const added = [];
+  const data = { ...keys };
+  if (accepted) data.bst_monetag = JSON.stringify({ value: 'yes', at: Date.now() });
+  const localStorage = {
+    getItem: k => (k in data ? data[k] : null),
+    setItem: (k, v) => { data[k] = v; },
+    key: i => Object.keys(data)[i],
+    get length() { return Object.keys(data).length; }
+  };
+  vm.runInNewContext(source, {
+    window: { __BST_NATIVE_ADS__: native, addEventListener() {} },
+    localStorage,
+    sessionStorage: { getItem: () => null },
+    location: { search: url, hash: '' },
+    setTimeout() {},
+    document: {
+      readyState: 'complete',
+      documentElement: { lang: 'en' },
+      querySelector: () => null,
+      getElementById: () => null,
+      createElement: () => ({ dataset: {}, style: {} }),
+      body: { appendChild: el => added.push(el) }
+    }
+  });
+  return added;
+}
+
+const web = run();
+assert.equal(web.length, 1, 'signed-out visitor who accepted gets the tag');
+assert.equal(web[0].dataset.zone, '12562793');
+assert.equal(run({ accepted: false }).length, 0, 'nothing before Accept');
+assert.equal(run({ native: true }).length, 0, 'never in the apps');
+assert.equal(run({ keys: { 'sb-abc-auth-token': '{}' } }).length, 0, 'never when signed in');
+assert.equal(run({ url: '?code=xyz' }).length, 0, 'never on a sign-in link');
+console.log('monetag check passed');
