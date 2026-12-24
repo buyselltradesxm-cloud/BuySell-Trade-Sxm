@@ -1,11 +1,12 @@
-/* monetag.js — Monetag In-Page Push, website only.
- * The tag is third-party code with full page access, so it loads only when ALL
+/* monetag.js — extra third-party ads (Monetag In-Page Push, Adsterra Native Banner), website only.
+ * Each tag is third-party code with full page access, so it loads only when ALL
  * of these hold: not the iPhone/Android app, nobody signed in, the address
  * carries no sign-in token, and the visitor pressed Accept in this box. */
 (function () {
   "use strict";
   var ZONE = "12562793";
-  var KEY = "bst_monetag";
+  var ADSTERRA = "53984434827be166cf7ca96a4fe3e2a3";
+  var KEY = "bst_extra_ads"; // new key: a Monetag-only Accept must not cover Adsterra
   var KEEP_MS = 180 * 24 * 60 * 60 * 1000;
 
   function store(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
@@ -39,12 +40,25 @@
     s.dataset.zone = ZONE;
     s.src = "https://nap5k.com/tag.min.js";
     document.body.appendChild(s);
+
+    // Adsterra draws inside its own container, placed just above the footer.
+    var slot = document.createElement("div");
+    slot.id = "container-" + ADSTERRA;
+    slot.style.cssText = "max-width:1000px;margin:24px auto;padding:0 12px";
+    var footer = document.querySelector("footer");
+    if (footer) footer.parentNode.insertBefore(slot, footer);
+    else document.body.appendChild(slot);
+    var a = document.createElement("script");
+    a.async = true;
+    a.setAttribute("data-cfasync", "false");
+    a.src = "https://bauval.org/21/" + ADSTERRA;
+    document.body.appendChild(a);
   }
 
   var fr = (store("bst_lang") || document.documentElement.lang || "en").slice(0, 2) === "fr";
   var T = fr
-    ? { msg: "Autoriser des publicités supplémentaires de Monetag ? Elles peuvent utiliser des cookies, votre adresse IP et des informations sur votre appareil.", ok: "Accepter", no: "Refuser", link: "Choix Monetag" }
-    : { msg: "Allow extra ads from Monetag? They may use cookies, your IP address and device information.", ok: "Accept", no: "Decline", link: "Monetag ad choices" };
+    ? { msg: "Autoriser des publicités supplémentaires de Monetag et Adsterra ? Elles peuvent utiliser des cookies, votre adresse IP et des informations sur votre appareil.", ok: "Accepter", no: "Refuser", link: "Choix des pubs" }
+    : { msg: "Allow extra ads from Monetag and Adsterra? They may use cookies, your IP address and device information.", ok: "Accept", no: "Decline", link: "Extra ad choices" };
 
   function save(value) {
     var before = choice();
@@ -69,7 +83,7 @@
     var box = document.createElement("div");
     box.id = "bst-monetag";
     box.setAttribute("role", "dialog");
-    box.setAttribute("aria-label", "Monetag");
+    box.setAttribute("aria-label", "Ads");
     box.style.cssText = "position:fixed;left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:9999;max-width:560px;margin:0 auto;background:#fff;color:#132A2E;border:2px solid #132A2E;border-radius:12px;padding:13px 15px;box-shadow:0 12px 34px rgba(19,42,46,.24);font-size:13px;line-height:1.4;display:flex;flex-wrap:wrap;align-items:center;gap:10px";
     var p = document.createElement("p");
     p.textContent = T.msg;

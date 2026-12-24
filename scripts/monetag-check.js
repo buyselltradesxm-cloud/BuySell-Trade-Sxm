@@ -8,7 +8,7 @@ function run({ native, keys = {}, url = '', accepted = true, lateKeys } = {}) {
   let onLoad;
   const added = [];
   const data = { ...keys };
-  if (accepted) data.bst_monetag = JSON.stringify({ value: 'yes', at: Date.now() });
+  if (accepted) data.bst_extra_ads = JSON.stringify({ value: 'yes', at: Date.now() });
   const localStorage = {
     getItem: k => (k in data ? data[k] : null),
     setItem: (k, v) => { data[k] = v; },
@@ -26,7 +26,7 @@ function run({ native, keys = {}, url = '', accepted = true, lateKeys } = {}) {
       documentElement: { lang: 'en' },
       querySelector: () => null,
       getElementById: () => null,
-      createElement: () => ({ dataset: {}, style: {} }),
+      createElement: () => ({ dataset: {}, style: {}, setAttribute() {} }),
       body: { appendChild: el => added.push(el) }
     }
   });
@@ -35,11 +35,16 @@ function run({ native, keys = {}, url = '', accepted = true, lateKeys } = {}) {
 }
 
 const web = run();
-assert.equal(web.length, 1, 'signed-out visitor who accepted gets the tag');
+assert.deepEqual(web.map(e => e.src || e.id), [
+  'https://nap5k.com/tag.min.js',
+  'container-53984434827be166cf7ca96a4fe3e2a3',
+  'https://bauval.org/21/53984434827be166cf7ca96a4fe3e2a3'
+], 'signed-out visitor who accepted gets both ads');
 assert.equal(web[0].dataset.zone, '12562793');
 assert.equal(run({ accepted: false }).length, 0, 'nothing before Accept');
 assert.equal(run({ native: true }).length, 0, 'never in the apps');
 assert.equal(run({ keys: { 'sb-abc-auth-token': '{}' } }).length, 0, 'never when signed in');
 assert.equal(run({ url: '?code=xyz' }).length, 0, 'never on a sign-in link');
 assert.equal(run({ lateKeys: { 'sb-abc-auth-token': '{}' } }).length, 0, 'signing in after the page started still blocks the tag');
+assert.equal(run({ accepted: false, keys: { bst_monetag: JSON.stringify({ value: 'yes', at: Date.now() }) } }).length, 0, 'an old Monetag-only Accept does not cover Adsterra');
 console.log('monetag check passed');
