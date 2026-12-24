@@ -33,6 +33,7 @@
   }
 
   function loadTag() {
+    if (!allowedHere()) return; // someone may have signed in since the page loaded
     var s = document.createElement("script");
     s.async = true;
     s.dataset.zone = ZONE;
@@ -64,7 +65,7 @@
   }
 
   function ask() {
-    if (document.getElementById("bst-monetag")) return;
+    if (!allowedHere() || document.getElementById("bst-monetag")) return;
     var box = document.createElement("div");
     box.id = "bst-monetag";
     box.setAttribute("role", "dialog");

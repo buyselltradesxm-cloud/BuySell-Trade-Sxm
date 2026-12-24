@@ -4,7 +4,8 @@ const vm = require('vm');
 const assert = require('assert');
 const source = fs.readFileSync(require('path').join(__dirname, '..', 'monetag.js'), 'utf8');
 
-function run({ native, keys = {}, url = '', accepted = true } = {}) {
+function run({ native, keys = {}, url = '', accepted = true, lateKeys } = {}) {
+  let onLoad;
   const added = [];
   const data = { ...keys };
   if (accepted) data.bst_monetag = JSON.stringify({ value: 'yes', at: Date.now() });
@@ -15,13 +16,13 @@ function run({ native, keys = {}, url = '', accepted = true } = {}) {
     get length() { return Object.keys(data).length; }
   };
   vm.runInNewContext(source, {
-    window: { __BST_NATIVE_ADS__: native, addEventListener() {} },
+    window: { __BST_NATIVE_ADS__: native, addEventListener(type, fn) { onLoad = fn; } },
     localStorage,
     sessionStorage: { getItem: () => null },
     location: { search: url, hash: '' },
     setTimeout() {},
     document: {
-      readyState: 'complete',
+      readyState: lateKeys ? 'loading' : 'complete',
       documentElement: { lang: 'en' },
       querySelector: () => null,
       getElementById: () => null,
@@ -29,6 +30,7 @@ function run({ native, keys = {}, url = '', accepted = true } = {}) {
       body: { appendChild: el => added.push(el) }
     }
   });
+  if (lateKeys) { Object.assign(data, lateKeys); onLoad(); }
   return added;
 }
 
@@ -39,4 +41,5 @@ assert.equal(run({ accepted: false }).length, 0, 'nothing before Accept');
 assert.equal(run({ native: true }).length, 0, 'never in the apps');
 assert.equal(run({ keys: { 'sb-abc-auth-token': '{}' } }).length, 0, 'never when signed in');
 assert.equal(run({ url: '?code=xyz' }).length, 0, 'never on a sign-in link');
+assert.equal(run({ lateKeys: { 'sb-abc-auth-token': '{}' } }).length, 0, 'signing in after the page started still blocks the tag');
 console.log('monetag check passed');
