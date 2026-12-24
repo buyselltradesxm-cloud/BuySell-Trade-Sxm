@@ -718,7 +718,7 @@
     }).catch(function () {});
   }
 
-  // Desktop side columns (.ad-rail left/right, shown from 1024px wide).
+  // Desktop side columns (.ad-rail left/right, shown from 900px wide).
   // Both sides take turns through AdsConfig.rails.ads: left shows ad N, right ad N+1,
   // so the two sides never show the same ad. No ads -> the page's placeholder cards stay.
   // random start: each visit picks which ad shows first (and on which side)
@@ -901,7 +901,7 @@
       ".ad-rail .ad-site{border-radius:0;background:#F2B705;color:#0A1F3B;}",
       ".rail-feed .ad-site{align-self:stretch;}",
       ".ad-rail.ad-rail-filled{display:flex;flex-direction:column;}",
-      "@media(max-width:1023px){.ad-rail.ad-rail-filled{display:none;}}",
+      "@media(max-width:899px){.ad-rail.ad-rail-filled{display:none;}}",
       ".ad-rail-link{position:relative;display:block;flex:1 1 auto;min-height:0;color:#fff;text-decoration:none;animation:ad-rail-in .5s ease;}",
       "@keyframes ad-rail-in{from{opacity:0}to{opacity:1}}",
       "@media(prefers-reduced-motion:reduce){.ad-rail-link{animation:none;}}",
@@ -916,6 +916,7 @@
       ".ad-rail-words{position:absolute;left:clamp(10px,6cqw,16px);right:clamp(10px,6cqw,16px);bottom:16px;z-index:1;display:flex;flex-direction:column;gap:4px;}",
       ".ad-rail.ad-rail-filled{container-type:inline-size;}",
       ".ad-rail-words b{overflow-wrap:anywhere;font-family:'Space Grotesk',sans-serif;font-size:clamp(14px,9cqw,22px);line-height:1.05;text-wrap:balance;}",
+      "@container(max-width:110px){.ad-rail-words b{font-size:12px;}}",
       ".ad-rail-words span{font-size:clamp(11px,6cqw,13px);line-height:1.35;font-weight:700;}",
       '.ad-managed[data-ad-state="filled"]{margin-block:10px;}',
       /* pending: keep a (0px) box so lazy-load can observe it, but show nothing */
@@ -983,7 +984,7 @@
       ".feed-ad{grid-column:1/-1;}",
       ".rail-feed[data-ad-state=filled]{display:flex;flex-direction:column;align-items:center;gap:12px;padding:12px;border-radius:14px;background:#0A1F3B;}",
       ".rail-feed .ad-rail-link{border-radius:10px;overflow:hidden;container-type:inline-size;max-width:100%;}",
-      "@media(min-width:1024px){.rail-feed{display:none!important;}}",
+      "@media(min-width:900px){.rail-feed{display:none!important;}}",
       /* dismissible sticky bottom banner */
       ".ad-x{position:absolute;top:-9px;right:-9px;width:22px;height:22px;border-radius:50%;",
       "  background:#132a2e;color:#fff;border:2px solid #fff;font-size:13px;line-height:1;",
