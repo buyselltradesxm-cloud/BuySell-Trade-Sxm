@@ -1176,22 +1176,31 @@ struct SXMListingGrid: View {
     /// Home feed business cards: seller id -> listing count, shown as "See all N cars".
     var businessCounts: [String: Int] = [:]
     @Environment(\.sizeCategory) private var sizeCategory
+    @Environment(\.horizontalSizeClass) private var widthClass
+    /// iPad: 4 cards per row, so the first blocks wait for 4 posts (a full row) instead of 2.
+    private var wide: Bool { widthClass == .regular }
+    private var firstRow: Int { wide ? 4 : 2 }
+    private var columns: [GridItem] {
+        let largeText = sizeCategory.isAccessibilityCategory
+        if wide { return Array(repeating: GridItem(.flexible(), spacing: 14), count: largeText ? 2 : 4) }
+        return [GridItem(.adaptive(minimum: largeText ? 280 : 130), spacing: 14)]
+    }
     /// Order (owner, 2026-12-03, same as the website): 2 posts, the Google ad, 2 posts, the
     /// sponsor box (Majesty), then small banners after post 8 and post 20, restaurant after 16.
     var body: some View {
         VStack(spacing: 20) {
-            listingRows(Array(listings.prefix(2)))
+            listingRows(Array(listings.prefix(firstRow)))
             // Saved already has the pinned bottom banner (bottomAd): one Google ad per screen.
-            if listings.count > 2 && model.adsAllowed && !model.showingSaved {
+            if listings.count > firstRow && model.adsAllowed && !model.showingSaved {
                 SXMInlineAdSection(french: model.french, unit: SXMAdUnit.homeFeedRect)
             }
-            if listings.count > 2 {
-                listingRows(Array(listings.prefix(4).dropFirst(2)))
+            if listings.count > firstRow {
+                listingRows(Array(listings.prefix(firstRow * 2).dropFirst(firstRow)))
             }
             if sponsoredRevision != nil, !model.showingSaved && model.discoverVisible {
                 SXMSponsoredSection(origin: model.sponsoredOrigin, placement: "feed", french: model.french)
             }
-            if listings.count > 4 {
+            if listings.count > firstRow * 2 {
                 ForEach(segmentStarts, id: \.self) { start in
                     listingRows(Array(listings[start..<segmentEnd(start)]))
                     if segmentEnd(start) < listings.count {
@@ -1211,8 +1220,8 @@ struct SXMListingGrid: View {
         return posts % SXMBrowseView.feedPage == 0
     }
     private var segmentStarts: [Int] {
-        var starts = [4]
-        var posts = 5
+        var starts = [firstRow * 2]
+        var posts = firstRow * 2 + 1
         while posts < listings.count {
             if isBreak(posts) { starts.append(posts) }
             posts += 1
@@ -1263,7 +1272,7 @@ struct SXMListingGrid: View {
         .buttonStyle(.plain)
     }
     private func listingRows(_ rows: [SXMListing]) -> some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: sizeCategory.isAccessibilityCategory ? 280 : 130), spacing: 14)], spacing: 16) {
+        LazyVGrid(columns: columns, spacing: 16) {
             ForEach(rows) { l in
                 VStack(spacing: 6) {
                     let link = NavigationLink(destination: SXMListingDetail(listing: l, model: model)) {
