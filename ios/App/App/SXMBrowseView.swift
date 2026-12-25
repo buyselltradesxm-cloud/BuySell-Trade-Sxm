@@ -771,22 +771,25 @@ struct SXMBrowseView: View {
     private let feedCarouselTimer = Timer.publish(every: 5, on: .main, in: .common).autoconnect()
     private var fr: Bool { model.french }
     private var showroomMode: SXMShowroomMode? {
-        if model.showingSaved { return nil }
+        if model.showingSaved || searching { return nil }
         if category == "locvoit" { return .rental }
         if category == "voit" && dealerShowroom { return .dealer }
         return nil
     }
     private var dealerCount: Int { model.listings.filter { $0.subcategory == "dealer-inventory" }.count }
+    /// Searching looks at every listing and puts the results right under the search box,
+    /// above the keyboard: the banner and category/area filters step aside until the box is empty.
+    private var searching: Bool { !model.searchWords.terms(query).isEmpty }
     private var shown: [SXMListing] {
         let terms = model.searchWords.terms(query)
         let source = model.showingSaved ? model.saved : model.listings
+        if !terms.isEmpty { return source.filter { $0.matches(terms, model.searchWords) } }
         return source.filter { l in
             (category == nil || l.category == category) &&
             (showroomMode != .dealer || l.subcategory == "dealer-inventory") &&
             (subcategory == nil || l.subcategory == subcategory) &&
             (side == nil || l.side == side) &&
             (area.map { l.area?.localizedCaseInsensitiveCompare($0) == .orderedSame } ?? true) &&
-            (terms.isEmpty || l.matches(terms, model.searchWords)) &&
             kindMatches(l)
         }
     }
@@ -886,21 +889,23 @@ struct SXMBrowseView: View {
                     if !model.showingSaved && model.discoverVisible && model.adsAllowed {
                         SXMInlineAdSection(french: fr, maxHeight: 60, unit: SXMAdUnit.homeTop).padding(.horizontal, 20)
                     }
-                    if !model.showingSaved { spotlight }
-                    shortcuts
-                    if !model.showingSaved, let picked = category, showroomMode != .dealer {
-                        subcategoryChips(picked)
+                    if !searching {
+                        if !model.showingSaved { spotlight }
+                        shortcuts
+                        if !model.showingSaved, let picked = category, showroomMode != .dealer {
+                            subcategoryChips(picked)
+                        }
+                        locationPicker
+                        if !model.showingSaved { kindChips }
                     }
-                    locationPicker
-                    if !model.showingSaved { kindChips }
                     if model.offline {
                         Label(fr ? "Hors ligne : dernières annonces enregistrées" : "Offline: previously saved listings", systemImage: "wifi.slash")
                             .font(.footnote).foregroundColor(ink).padding(.horizontal, 20)
                     }
-                    if category == "voit" && !dealerShowroom && !model.showingSaved {
+                    if category == "voit" && !dealerShowroom && !model.showingSaved && !searching {
                         SXMShowroomEntry(count: dealerCount, french: fr) { dealerShowroom = true; showroomSeller = nil }
                     }
-                    if (category == "immo" || category == "locvoit") && !model.showingSaved {
+                    if (category == "immo" || category == "locvoit") && !model.showingSaved && !searching {
                         SXMAgencyEntry(estate: category == "immo", french: fr) { model.agencies(category == "immo" ? "estate" : "rental") }
                     }
                     if showroomMode == nil {

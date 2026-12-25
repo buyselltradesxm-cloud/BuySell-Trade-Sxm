@@ -376,6 +376,12 @@ final class SXMBrowseScreen extends ScrollView {
         search.setCompoundDrawablePadding(dp(10));
         search.setPadding(dp(14), 0, dp(14), 0);
         searchRow.addView(search, new LinearLayout.LayoutParams(0, -1, 1));
+        search.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);
+        search.setOnEditorActionListener((v, action, event) -> {
+            ((android.view.inputmethod.InputMethodManager) context.getSystemService(Context.INPUT_METHOD_SERVICE))
+                .hideSoftInputFromWindow(v.getWindowToken(), 0);
+            return true;
+        });
         TextView filterButton = label("", 1, false);
         filterButton.setGravity(Gravity.CENTER);
         filterButton.setBackground(shape(SEA, 16));
@@ -1164,19 +1170,27 @@ final class SXMBrowseScreen extends ScrollView {
             (french ? "Trouvez votre prochain coup de cœur" : "Find your next favorite thing"));
         List<JSONObject> shown = new ArrayList<>();
         String[] terms = searchTerms(search.getText().toString());
+        // Searching looks at every listing and puts the results right under the search box,
+        // above the keyboard: the banner and category/area filters step aside until the box is empty.
+        boolean searching = terms.length > 0;
+        spotlight.setVisibility(savedOnly || searching ? View.GONE : View.VISIBLE);
+        filters.setVisibility(searching ? View.GONE : View.VISIBLE);
         for (JSONObject l : savedOnly ? savedRows : listings) {
             String id = l.optString("id");
             if (savedOnly && !saved.contains(id)) continue;
+            if (searching) {
+                if (matchesSearch(l, terms)) shown.add(l);
+                continue;
+            }
             if (!category.isEmpty() && !category.equals(l.optString("category"))) continue;
             if (showroomMode().equals("dealer") && !"dealer-inventory".equals(l.optString("subcategory"))) continue;
             if (!subcategory.isEmpty() && !subcategory.equals(l.optString("subcategory"))) continue;
             if (!side.isEmpty() && !side.equals(l.optString("side"))) continue;
             if (!area.isEmpty() && !area.equalsIgnoreCase(l.optString("area"))) continue;
-            if (terms.length > 0 && !matchesSearch(l, terms)) continue;
             if (!savedOnly && !kindMatches(l)) continue;
             shown.add(l);
         }
-        String showroom = showroomMode();
+        String showroom = searching ? "" : showroomMode();
         businessSlots.clear();
         feedSlots.clear();
         if (!showroom.isEmpty()) { renderShowroom(showroom, shown); return; }
@@ -1189,11 +1203,11 @@ final class SXMBrowseScreen extends ScrollView {
         if (!businessGroups.isEmpty()) shown = onePerBusiness(shown, businessGroups, turn, turnSeed);
         feedPool = new ArrayList<>();
         if (homeFeed) for (JSONObject l : shown) if (!l.optBoolean("is_pro") || businessGroups.get(l.optString("seller_id", "")) == null) feedPool.add(l);
-        if (category.equals("voit") && !savedOnly) {
+        if (category.equals("voit") && !savedOnly && !searching) {
             LinearLayout.LayoutParams entryParams = new LinearLayout.LayoutParams(-1, -2); entryParams.bottomMargin = dp(14);
             grid.addView(showroomEntry(), entryParams);
         }
-        if (category.equals("immo") && !savedOnly) {
+        if (category.equals("immo") && !savedOnly && !searching) {
             LinearLayout.LayoutParams entryParams = new LinearLayout.LayoutParams(-1, -2); entryParams.bottomMargin = dp(14);
             grid.addView(agencyEntry("estate"), entryParams);
         }
