@@ -40,6 +40,15 @@ const cases = [
   ['canapé', {t:'Caouche grise', kw:'couch canape sofa gris grey', cat:'autres'}, true],
   ['sofa grey', {t:'Caouche grise', kw:'couch canape sofa gris grey', cat:'autres'}, true],
   ['Réfrigérateur', {t:'fridge LG', cat:'autres'}, true],
+  // A word counts from its start only, and common typos are in the word list
+  ['table', {t:'Matelas confortable', cat:'autres'}, false],
+  ['table', {t:'Tables de jardin', cat:'autres'}, true],
+  ['ac', {t:'Black jacket', cat:'autres'}, false],
+  ['ac', {t:'AC unit 12000 BTU', cat:'autres'}, true],
+  ['ps', {t:'PS5 slim', cat:'autres'}, true],
+  ['aparment', {t:'Studio, bel appartement', cat:'immo'}, true],
+  ['iphnoe', {t:'iPhone 16', cat:'elec'}, true],
+  ['i phone', {t:'Samsung Galaxy', cat:'elec'}, false],
 ];
 
 (async()=>{

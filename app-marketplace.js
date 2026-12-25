@@ -2956,7 +2956,10 @@ function listingMatchesQuery(l, query){
   ]);
   // A translation must be a whole word (plural allowed), so "ac" never matches "achat".
   const hasWord = w=>padded.includes(` ${w} `) || padded.includes(` ${w}s `) || padded.includes(` ${w}x `);
-  return words.every(word=>(exactCategoryWords.has(word) ? tokens.has(word) : hay.includes(word)) ||
+  // A word counts from its start only: "table" must not find "comfortable". One or two letters
+  // ("ac", "tv") must be the whole word, or be followed by a number ("ps" finds "ps5").
+  const startsWord = w=>w.length < 3 ? new RegExp(`(^| )${w}\\d*( |$)`).test(hay) : ` ${hay}`.includes(` ${w}`);
+  return words.every(word=>(exactCategoryWords.has(word) ? tokens.has(word) : startsWord(word)) ||
     searchTranslations(word).some(hasWord));
 }
 
@@ -3251,7 +3254,13 @@ function applySearch(e){
   // On a phone the results sit below the banner and categories: show them.
   if(state.q) requestAnimationFrame(()=>{
     document.getElementById("q")?.blur();
-    document.querySelector(".results-head")?.scrollIntoView({behavior:"smooth", block:"start"});
+    const toResults = ()=>document.querySelector(".results-head")?.scrollIntoView({behavior:"smooth", block:"start"});
+    toResults();
+    // Ads above the results can load during the scroll and push them down: go there once more,
+    // unless the visitor has started to scroll or tap.
+    const stop = new AbortController();
+    const timer = setTimeout(()=>{ stop.abort(); toResults(); }, 900);
+    ["wheel","touchstart","pointerdown","keydown"].forEach(ev=>addEventListener(ev, ()=>{ clearTimeout(timer); stop.abort(); }, {passive:true, signal:stop.signal}));
   });
   return false;
 }

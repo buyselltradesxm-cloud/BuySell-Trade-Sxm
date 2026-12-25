@@ -470,7 +470,8 @@ struct SXMSearchWords {
         let all = " " + Self.normalize(text) + " "
         let padded = " " + Self.normalize(own) + " "
         return terms.allSatisfy { term in
-            text.contains(term) || all.contains(term) || alternatives(term).contains { alt in
+            // From the start of a word only: "table" must not find "comfortable"; "car" not "carte".
+            all.contains(term == "car" ? " car " : " " + term) || alternatives(term).contains { alt in
                 padded.contains(" \(alt) ") || padded.contains(" \(alt)s ") || padded.contains(" \(alt)x ")
             }
         }

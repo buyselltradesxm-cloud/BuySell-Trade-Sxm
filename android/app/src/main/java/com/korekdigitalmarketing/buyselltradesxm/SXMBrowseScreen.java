@@ -148,7 +148,8 @@ final class SXMBrowseScreen extends ScrollView {
         // "Maison & meubles" listing through "maison".
         String padded = " " + searchText(displayTitle(l, true) + " " + displayTitle(l, false) + " " + l.optString("title") + " " + l.optString("description") + " " + keywords(l)) + " ";
         for (String term : terms) {
-            if (text.contains(term) || all.contains(term)) continue;
+            // From the start of a word only: "table" must not find "comfortable"; "car" not "carte".
+            if (all.contains(term.equals("car") ? " car " : " " + term)) continue;
             boolean translated = false;
             // A translation must be a whole word (plural allowed), so "ac" never matches "achat".
             for (String alt : translations(term))
