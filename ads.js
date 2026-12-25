@@ -523,7 +523,7 @@
       try { (window.adsbygoogle = window.adsbygoogle || []).push({}); } catch (e) {}
       // Google may say "unfilled" late, and leave an empty frame inside: close the box whenever it does
       if (window.MutationObserver) new MutationObserver(function (m, obs) {
-        if (ins.getAttribute("data-ad-status") === "unfilled") { obs.disconnect(); if (ins.isConnected) collapse(container); }
+        if (ins.getAttribute("data-ad-status") === "unfilled") { obs.disconnect(); if (ins.isConnected) extraOrCollapse(container, key); }
       }).observe(ins, { attributes: true, attributeFilter: ["data-ad-status"] });
       // no ad from AdSense (e.g. site not approved yet): remove the box, never leave an empty "Sponsored" frame.
       // The unit keeps a ~90px height even when empty, so test the status and the ad iframe, not the size.
@@ -531,7 +531,7 @@
         if (!ins.isConnected) return;
         var status = ins.getAttribute("data-ad-status");
         if (status === "unfilled" || (status !== "filled" && !ins.querySelector("iframe"))) {
-          collapse(container);
+          extraOrCollapse(container, key);
         } else {
           wrap.classList.add("ad-on");
           track("ad_impression", { slot: key, type: "network" });
@@ -539,6 +539,26 @@
       }, 4000);
     });
   }
+
+  // Google left this space empty: use a sealed Adsterra ad (monetag.js) when the visitor may see one.
+  function extraOrCollapse(container, key) {
+    // the sticky bar is too small for it: it would cover the page
+    var frame = key !== "sticky-bottom" && window.bstExtraAd && window.bstExtraAd();
+    if (!frame) {
+      collapse(container);
+      container.setAttribute("data-ad-spare", key); // filled later if the visitor is allowed after this moment
+      return;
+    }
+    container.removeAttribute("data-ad-spare");
+    var wrap = el("div", "ad-unit ad-network ad-on ad-extra");
+    wrap.appendChild(flag(L(CFG.label) || "Sponsored"));
+    wrap.appendChild(frame);
+    mount(container, wrap, "extra");
+    track("ad_impression", { slot: key, type: "extra" });
+  }
+  window.addEventListener("bst:extra-ads", function () {
+    document.querySelectorAll("[data-ad-spare]").forEach(function (n) { extraOrCollapse(n, n.getAttribute("data-ad-spare")); });
+  });
 
   // ---- container plumbing --------------------------------------
   function stickyDismissed() {
@@ -975,6 +995,7 @@
       ".ad-download-link{color:var(--sea-deep,#0a5a66);font-weight:700;text-decoration:underline;text-underline-offset:2px;}",
       ".ad-network{padding:8px;}",
       ".ad-network .adsbygoogle{min-height:90px;}",
+      ".ad-managed .ad-unit.ad-extra{display:block;min-height:0;padding:8px;}.ad-extra .ad-flag{position:static!important;display:inline-block;margin-bottom:6px;}",
       /* no frame or "Sponsored" label until Google actually sends an ad (the unit itself stays in place) */
       ".ad-network:not(.ad-on){border-color:transparent!important;background:none!important;box-shadow:none!important;}",
       ".ad-network:not(.ad-on)>.ad-flag{visibility:hidden;}",
