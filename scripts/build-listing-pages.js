@@ -277,9 +277,82 @@ const CATEGORY_PAGES = [
   { tips: {"h": "Before you buy", "hfr": "Avant d'acheter", "items": ["For pets, ask to see the animal with its mother if possible and ask for vaccination records.", "For professional equipment, ask to see it working and ask about its age and maintenance.", "Meet in a public place in daylight and check the item before paying.", "Read our guide to avoiding scams if anything feels wrong."], "fr": "Pour un animal, demandez le carnet de vaccination ; pour du matériel, voyez-le fonctionner avant de payer."}, slug: "other", codes: ["pets", "pro", "bonplan", "autres"], en: "Pets, pro equipment & more", fr: "Animaux, matériel pro & divers", about: "pets, professional equipment and everything else" }
 ];
 
+// French versions of the category pages (c/<slug>-fr.html), for French-side searches.
+const CATEGORY_FR = {
+  "cars-for-sale": { about: "voitures d'occasion, pick-up et utilitaires", items: ["Demandez de quel côté de l'île la voiture est immatriculée et vérifiez que le nom sur la carte grise est bien celui du vendeur.", "Demandez le dernier contrôle technique et le carnet d'entretien ; l'air salin est dur pour les voitures, cherchez la rouille sous la caisse et autour des passages de roue.", "Essayez la voiture de jour, avec une montée, et vérifiez que la climatisation souffle froid.", "Comparez le prix avec les voitures semblables de cette catégorie avant de faire une offre."] },
+  "car-rentals": { about: "locations de voitures à la journée ou à la semaine", items: ["Demandez ce que le prix comprend : assurance, franchise, conducteur supplémentaire et taxes, et si le tarif est par jour ou par semaine.", "Vérifiez que vous pouvez rouler avec cette voiture côté français et côté hollandais.", "Photographiez la voiture avec le loueur avant de partir, y compris les rayures existantes et le niveau de carburant.", "Convenez du versement et de la restitution de la caution, et gardez les conditions par écrit dans la messagerie."] },
+  "scooters-motorbikes": { about: "scooters, motos et quads", items: ["Vérifiez les papiers et que le numéro de cadre correspond aux documents.", "Démarrez le moteur à froid : un scooter qui ne démarre qu'à chaud peut avoir besoin de réparations.", "Contrôlez les pneus, les freins et la chaîne ou la courroie, et demandez la date du dernier entretien.", "Vérifiez qu'un casque est inclus ou prévoyez-en un."] },
+  "boats": { about: "bateaux, jet-skis et matériel marin", items: ["Demandez les papiers d'immatriculation et de propriété, et de quel côté de l'île le bateau est immatriculé.", "Pour un moteur, demandez les heures d'utilisation et le dernier entretien, et écoutez-le tourner dans l'eau si possible.", "Vérifiez la coque, la remorque et l'électricité (dégâts de l'eau salée).", "Pour un grand bateau, une expertise par un professionnel indépendant vaut son prix."] },
+  "property": { about: "appartements, maisons, chambres et terrains à louer ou à vendre", items: ["Visitez en personne avant de payer, et n'envoyez jamais de caution pour un logement que vous n'avez pas vu.", "Demandez ce que le loyer comprend : l'eau, l'électricité, internet et les meubles changent d'un logement à l'autre.", "Regardez le quartier le soir et par forte pluie si possible, et demandez s'il y a des volets anticycloniques.", "Obtenez par écrit le bail, le montant de la caution et le préavis."] },
+  "furniture-home": { about: "meubles, réfrigérateurs, lave-linge et climatiseurs", items: ["Demandez les dimensions exactes et mesurez vos portes.", "Demandez à voir l'appareil fonctionner : frigo froid, lave-linge sur un cycle complet, climatiseur qui souffle froid.", "Prévoyez le transport : demandez au vendeur ou cherchez un transporteur dans la catégorie Services.", "Vérifiez l'humidité et les insectes sur les meubles en bois."] },
+  "electronics": { about: "téléphones, ordinateurs, télévisions et consoles de jeux", items: ["Testez l'appareil sur place : écran, boutons, caméra, prise de charge et batterie.", "Pour un téléphone, vérifiez avant de payer qu'il n'est pas bloqué par un opérateur ou un compte (iCloud ou Google).", "Demandez la boîte ou la facture d'origine.", "Rencontrez-vous dans un lieu public fréquenté et payez seulement après le test."] },
+  "jobs": { about: "offres d'emploi et demandes d'emploi", items: ["Un vrai employeur ne vous demande jamais d'argent pour obtenir un emploi ou un permis de travail.", "Demandez le nom de l'entreprise, l'adresse et les horaires, et vérifiez que le poste et le salaire sont clairement décrits.", "Vérifiez les règles de permis de travail du côté de l'île où se trouve l'emploi.", "Passez l'entretien dans un lieu public ou professionnel."] },
+  "services": { about: "transport, réparations, ménage, beauté et autres services locaux", items: ["Demandez un prix clair ou un devis écrit avant le début du travail.", "Demandez des photos de travaux précédents ou des références.", "Convenez de la date, de l'heure et de ce qui est compris, et gardez-le dans la messagerie.", "Pour un gros travail, évitez de tout payer d'avance ; un acompte est plus courant."] },
+  "fashion-beauty": { about: "vêtements, chaussures, sacs et produits de beauté", items: ["Demandez la taille exacte et les mesures, car les tailles américaines et européennes diffèrent.", "Demandez des photos nettes à la lumière du jour pour voir la vraie couleur et l'usure.", "Pour un produit de beauté, vérifiez la date de péremption et qu'il est scellé.", "Pour un article de marque, demandez la facture ou une preuve d'achat."] },
+  "restaurants-leisure": { about: "restaurants, bars, sorties, activités et billets", items: ["Vérifiez la date, l'heure, le lieu de rendez-vous et ce que le prix comprend.", "Pour un billet, demandez comment il sera transféré et n'achetez près de la date qu'à quelqu'un que vous pouvez rencontrer.", "Pour une sortie en bateau ou une activité, demandez ce qui se passe en cas de mauvais temps.", "Confirmez les horaires avec le restaurant ou l'organisateur avant de vous déplacer."] },
+  "other": { about: "animaux, matériel professionnel et le reste", items: ["Pour un animal, demandez à le voir avec sa mère si possible et demandez le carnet de vaccination.", "Pour du matériel professionnel, demandez à le voir fonctionner, avec son âge et son entretien.", "Rencontrez-vous de jour dans un lieu public et vérifiez avant de payer.", "Au moindre doute, lisez notre guide pour éviter les arnaques."] }
+};
+
 const CATEGORY_NAV = `<nav class="guides" aria-label="Categories"><h2>Categories</h2><ul>
-${CATEGORY_PAGES.map(c => `<li><a href="/c/${c.slug}.html">${esc(c.en)} / ${esc(c.fr)}</a></li>`).join("\n")}
+${CATEGORY_PAGES.map(c => `<li><a href="/c/${c.slug}.html">${esc(c.en)}</a> / <a href="/c/${c.slug}-fr.html" lang="fr">${esc(c.fr)}</a></li>`).join("\n")}
 </ul></nav>`;
+
+const alternates = cat => [["en", ""], ["fr", "-fr"], ["x-default", ""]]
+  .map(([lang, suffix]) => `<link rel="alternate" hreflang="${lang}" href="${SITE}/c/${cat.slug}${suffix}.html">`).join("\n");
+
+function categoryPageFr(cat, listings) {
+  const mine = listings.filter(l => cat.codes.includes(l.category)).sort((a, b) => Number(b.id) - Number(a.id));
+  const latest = mine.length < 3
+    ? listings.filter(l => !cat.codes.includes(l.category)).sort((a, b) => Number(b.id) - Number(a.id)).slice(0, 6)
+    : [];
+  const fr = CATEGORY_FR[cat.slug];
+  const pageUrl = `${SITE}/c/${cat.slug}-fr.html`;
+  const name = `${cat.fr} à Saint-Martin / Sint Maarten`;
+  const description = `${cat.fr} à Saint-Martin et Sint Maarten : ${fr.about}, par des vendeurs des deux côtés de l'île. Prix en euros ou en dollars, annonce gratuite.`;
+  const item = (l, heading) => itemFor(l, heading).replace(" / day</p>", " / jour</p>");
+  const count = mine.length ? `${mine.length} annonce${mine.length > 1 ? "s" : ""}` : "aucune annonce";
+  const ld = {
+    "@context": "https://schema.org", "@type": "CollectionPage", name, url: pageUrl, inLanguage: "fr",
+    isPartOf: { "@id": `${SITE}/#website` },
+    mainEntity: { "@type": "ItemList", numberOfItems: mine.length,
+      itemListElement: mine.slice(0, 100).map((l, i) => ({ "@type": "ListItem", position: i + 1, url: `${SITE}/l/${l.id}.html`, name: l.title })) }
+  };
+  return `<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>${esc(cat.fr)} à Saint-Martin | Buy Sell Trade SXM</title>
+<meta name="description" content="${esc(description)}">
+<link rel="canonical" href="${esc(pageUrl)}">
+${alternates(cat)}
+<meta property="og:title" content="${esc(name)}">
+<meta property="og:url" content="${esc(pageUrl)}">
+<meta property="og:image" content="${SITE}/og-image.jpg">
+<link rel="stylesheet" href="/listing-page.css">
+<link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png">
+<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, "\\u003c")}</script>
+</head>
+<body>
+<header><a href="/">Buy Sell Trade SXM</a> · <a href="/c/${cat.slug}.html" lang="en">English</a></header>
+<main>
+<h1>${esc(name)}</h1>
+<p>${esc(cat.fr)} sur Buy Sell Trade SXM, la place de marché locale et gratuite de Saint-Martin et Sint Maarten : ${esc(fr.about)}, par des vendeurs du côté français et du côté hollandais. Chaque annonce indique son prix en euros ou en dollars et son quartier ; ouvrez-la pour voir les photos, puis contactez le vendeur par la messagerie. En ce moment : ${count}.</p>
+${mine.length ? `<ul class="listing-directory">${mine.map(l => item(l)).join("\n")}</ul>` : `<p>Aucune annonce dans cette catégorie pour le moment. <a href="/#browse">Voir toutes les annonces</a> ou <a href="/guides/post-free-ad.html">publier une annonce gratuite</a>.</p>`}
+${latest.length ? `<h2>Dernières annonces à Saint-Martin / Sint Maarten</h2>
+<ul class="listing-directory">${latest.map(l => item(l, "h3")).join("\n")}</ul>
+` : ""}<h2>${esc(cat.tips.hfr)}</h2>
+<ul>${fr.items.map(t => `<li>${esc(t)}</li>`).join("")}</ul>
+<p>Plus de conseils : <a href="/guides/buy-sell-safely.html">acheter et vendre en sécurité</a> · <a href="/guides/avoid-scams.html">éviter les arnaques</a>.</p>
+<p class="more"><a href="/#browse">Chercher dans le marché</a> · <a href="/l/">Toutes les annonces</a></p>
+${CATEGORY_NAV}
+${GUIDES}
+</main>
+</body>
+</html>
+`;
+}
 
 function categoryPageFor(cat, listings) {
   const mine = listings.filter(l => cat.codes.includes(l.category)).sort((a, b) => Number(b.id) - Number(a.id));
@@ -308,12 +381,16 @@ function categoryPageFor(cat, listings) {
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(description)}">
 <link rel="canonical" href="${esc(pageUrl)}">
+${alternates(cat)}
+<meta property="og:title" content="${esc(title)}">
+<meta property="og:url" content="${esc(pageUrl)}">
+<meta property="og:image" content="${SITE}/og-image.jpg">
 <link rel="stylesheet" href="/listing-page.css">
 <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png">
 <script type="application/ld+json">${JSON.stringify(ld).replace(/</g, "\\u003c")}</script>
 </head>
 <body>
-<header><a href="/">Buy Sell Trade SXM</a></header>
+<header><a href="/">Buy Sell Trade SXM</a> · <a href="/c/${cat.slug}-fr.html" lang="fr">Français</a></header>
 <main>
 <h1>${esc(cat.en)} in St Maarten / St Martin</h1>
 <p>${esc(cat.en)} on Buy Sell Trade SXM, the free local marketplace for Saint-Martin and Sint Maarten: ${esc(cat.about)}, from sellers on the French side and the Dutch side. Every listing shows its price in US dollars or euros and its area of the island; open one for photos and details, then contact the seller in the chat. There ${mine.length === 1 ? "is" : "are"} ${esc(count.replace(" right now", ""))} at the moment.</p>
@@ -335,7 +412,7 @@ ${GUIDES}
 }
 
 function sitemapFor(listings) {
-  const entries = STATIC_URLS.concat(CATEGORY_PAGES.map(c => ({ loc: `${SITE}/c/${c.slug}.html` })), listings.map(l => ({
+  const entries = STATIC_URLS.concat(CATEGORY_PAGES.flatMap(c => [{ loc: `${SITE}/c/${c.slug}.html` }, { loc: `${SITE}/c/${c.slug}-fr.html` }]), listings.map(l => ({
     loc: `${SITE}/l/${l.id}.html`,
     lastmod: l.created_at ? String(l.created_at).slice(0, 10) : undefined
   })));
@@ -415,15 +492,18 @@ async function main() {
   fs.writeFileSync(path.join(dir, "index.html"), directoryFor(listings));
   const catDir = path.join(outRoot, "c");
   fs.mkdirSync(catDir, { recursive: true });
-  for (const cat of CATEGORY_PAGES) fs.writeFileSync(path.join(catDir, `${cat.slug}.html`), categoryPageFor(cat, listings));
+  for (const cat of CATEGORY_PAGES) {
+    fs.writeFileSync(path.join(catDir, `${cat.slug}.html`), categoryPageFor(cat, listings));
+    fs.writeFileSync(path.join(catDir, `${cat.slug}-fr.html`), categoryPageFr(cat, listings));
+  }
   // Git does not track an empty folder; don't leave one behind.
   for (const d of [dir, shareDir]) if (!fs.readdirSync(d).length) fs.rmdirSync(d);
 
   fs.writeFileSync(path.join(outRoot, "sitemap.xml"), sitemapFor(listings));
-  console.log(`${listings.length} listing page(s) written (${branded} share image(s)), ${removed} removed, ${CATEGORY_PAGES.length} category pages, sitemap has ${STATIC_URLS.length + CATEGORY_PAGES.length + listings.length} URLs`);
+  console.log(`${listings.length} listing page(s) written (${branded} share image(s)), ${removed} removed, ${CATEGORY_PAGES.length * 2} category pages, sitemap has ${STATIC_URLS.length + CATEGORY_PAGES.length * 2 + listings.length} URLs`);
 }
 
-module.exports = { directoryFor, pageFor, relatedFor, sitemapFor, categoryPageFor, CATEGORY_PAGES };
+module.exports = { directoryFor, pageFor, relatedFor, sitemapFor, categoryPageFor, categoryPageFr, CATEGORY_PAGES };
 
 if (require.main === module) main().catch(err => {
   console.error(err.message || err);

@@ -1,7 +1,7 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const { directoryFor, pageFor, relatedFor, sitemapFor, categoryPageFor, CATEGORY_PAGES } = require("./build-listing-pages");
+const { directoryFor, pageFor, relatedFor, sitemapFor, categoryPageFor, categoryPageFr, CATEGORY_PAGES } = require("./build-listing-pages");
 
 const listings = [
   { id: 57, title: 'Car & trailer <sale>', area: 'Marigot', side: 'fr', category: 'voit', price_eur: 1250, currency: 'eur' },
@@ -65,3 +65,11 @@ const titleOf = l => pageFor(l).match(/<title>(.*?)<\/title>/)[1];
 const long = titleOf({ id: 1, title: 'Very long seller headline '.repeat(6), area: 'Simpson Bay', side: 'nl', currency: 'usd', price_usd: 1200 });
 assert(long.length <= 70 && long.includes('…') && long.endsWith('St Maarten'), 'Long titles are clipped and keep the island');
 assert(titleOf({ id: 2, title: 'Sofa', side: 'fr' }) === 'Sofa – St Martin | Buy Sell Trade SXM', 'Short titles keep the brand');
+
+for (const cat of CATEGORY_PAGES) {
+  const fr = categoryPageFr(cat, listings);
+  const url = `https://buyselltradesxm.com/c/${cat.slug}-fr.html`;
+  assert(fr.includes('<html lang="fr">') && fr.includes(`<link rel="canonical" href="${url}">`), 'French category page: ' + cat.slug);
+  assert(fr.includes('hreflang="en"') && categoryPageFor(cat, []).includes(`hreflang="fr" href="${url}"`) && sitemap.includes(`<loc>${url}</loc>`), 'French page is linked both ways and in the sitemap: ' + cat.slug);
+}
+console.log('French category pages OK');
