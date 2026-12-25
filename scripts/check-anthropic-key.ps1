@@ -30,6 +30,10 @@ try {
     Write-Host $_.ErrorDetails.Message
     exit 1
   }
+  if ("$($_.ErrorDetails.Message)" -match "credit balance") {
+    Write-Host "PAS DE CREDIT sur ce compte Anthropic -> RIEN enregistre. Ajoutez du credit (Plans & Billing), puis relancez."
+    exit 1
+  }
   # Un 400 (ex. modele) signifie quand meme que la cle est authentifiee.
   Write-Host ("Cle authentifiee (reponse {0}, non-401)." -f $status)
   $valid = $true
