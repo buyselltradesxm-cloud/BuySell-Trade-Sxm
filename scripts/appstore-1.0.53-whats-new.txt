@@ -1,0 +1,13 @@
+FRANÇAIS
+Meilleure recherche : les résultats s'affichent sous la barre de recherche et couvrent toutes les annonces, même avec des fautes courantes.
+Nouvel en-tête : le nom Buy Sell Trade s'affiche en entier.
+Annonces récentes dans un ordre aléatoire.
+iPad : 4 annonces par ligne, sans espace vide.
+Petites améliorations.
+
+ENGLISH
+Better search: results show under the search box and cover all listings, even with common spelling mistakes.
+New header: the Buy Sell Trade name now shows in full.
+Fresh finds now show in random order.
+iPad: 4 listings per row, with no empty space.
+Small improvements.
