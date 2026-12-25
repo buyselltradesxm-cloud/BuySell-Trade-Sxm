@@ -138,6 +138,8 @@
         });
       }, 60000);
     });
+    // shortcut: code -1 = the app's ad add-on refused, any other = Google refused; remove with the other app open notes.
+    AdMob.addListener('appOpenAdFailedToShow', function (error) { noteAdIssue("app open show failed detail", error); });
     AdMob.addListener('bannerAdLoaded', function () {
       window.__BST_ADMOB_STATUS__ = { state: 'loaded' };
       bannerShown = true;

@@ -133,8 +133,8 @@ window.AdsConfig = {
      * Foreground time must reach firstSessionDelayMs before the first ad
      * and cooldownMs between each later ad. */
     interstitialOptions: {
-      cooldownMs: 300000,          // 5 minutes of foreground use between ads (owner, 2026-12-22)
-      firstSessionDelayMs: 120000, // first ad only after 2 minutes of foreground use (owner, 2026-12-15)
+      cooldownMs: 180000,          // 3 minutes of foreground use between ads (owner, 2026-12-25)
+      firstSessionDelayMs: 60000,  // first ad only after 1 minute of foreground use (owner, 2026-12-25)
       maxPerSession: 5             // hard cap per session
     },
 
