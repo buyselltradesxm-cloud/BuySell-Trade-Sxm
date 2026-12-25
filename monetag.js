@@ -1,7 +1,7 @@
 /* monetag.js — extra third-party ads (Monetag In-Page Push, Adsterra Native Banner), website only.
- * Each tag is third-party code with full page access, so it loads only when ALL
- * of these hold: not the iPhone/Android app, nobody signed in, the address
- * carries no sign-in token, and the visitor pressed Accept in this box. */
+ * Both need: not the iPhone/Android app, no sign-in token in the address, and Accept in this box.
+ * Monetag is third-party code with full page access, so it also needs nobody signed in.
+ * Adsterra is sealed in a frame on another address, so signed-in visitors see it too (owner, 2026-12-25). */
 (function () {
   "use strict";
   var ZONE = "12562793";
@@ -15,13 +15,15 @@
     if (window.__BST_NATIVE_ADS__ || (cap && cap.isNativePlatform && cap.isNativePlatform())) return false;
     if (/access_token|refresh_token|token_hash|type=recovery|[?&]code=/.test(location.search + location.hash)) return false;
     if (/[?&]noads\b/.test(location.search)) return false;
+    try { return sessionStorage.getItem("bst_noads") !== "1"; } catch (e) { return false; }
+  }
+  function signedIn() {
     try {
-      if (sessionStorage.getItem("bst_noads") === "1") return false;
       for (var i = 0; i < localStorage.length; i++) {
-        if (/^sb-.+-auth-token/.test(localStorage.key(i))) return false;
+        if (/^sb-.+-auth-token/.test(localStorage.key(i))) return true;
       }
-    } catch (e) { return false; } // storage unreadable: cannot tell who is signed in
-    return true;
+      return false;
+    } catch (e) { return true; } // storage unreadable: cannot tell, so assume yes
   }
   if (!allowedHere()) return;
 
@@ -33,12 +35,14 @@
   }
 
   function loadTag() {
-    if (!allowedHere()) return; // someone may have signed in since the page loaded
-    var s = document.createElement("script");
-    s.async = true;
-    s.dataset.zone = ZONE;
-    s.src = "https://nap5k.com/tag.min.js";
-    document.body.appendChild(s);
+    if (!allowedHere()) return;
+    if (!signedIn()) { // checked now: someone may have signed in since the page loaded
+      var s = document.createElement("script");
+      s.async = true;
+      s.dataset.zone = ZONE;
+      s.src = "https://nap5k.com/tag.min.js";
+      document.body.appendChild(s);
+    }
 
     // Adsterra runs in a frame served from a different address, so its code cannot
     // read this page, the password box or the stored sign-in.
@@ -51,8 +55,15 @@
       var h = e.source === frame.contentWindow && e.origin === "https://buyselltradesxm-cloud.github.io" && e.data && e.data.bstAdHeight;
       if (h > 0) frame.style.height = Math.min(h, 800) + "px";
     });
-    var footer = document.querySelector("footer");
-    if (footer) footer.parentNode.insertBefore(frame, footer);
+    // Just above the listings: at the bottom of the page nobody scrolled to it.
+    var spot = document.querySelector(".results-head") || document.querySelector("footer");
+    if (spot) {
+      var label = document.createElement("p"); // the ads look like listings
+      label.textContent = fr ? "Publicité" : "Ad";
+      label.style.cssText = "margin:24px 0 -16px;font-size:12px;font-weight:700;color:#4a5d60";
+      spot.parentNode.insertBefore(label, spot);
+      spot.parentNode.insertBefore(frame, spot);
+    }
     else document.body.appendChild(frame);
   }
 

@@ -1,4 +1,4 @@
-// monetag.js must never load its third-party tag for the app, a signed-in person or a sign-in link.
+// monetag.js: no extra ad in the app, on a sign-in link or before Accept; signed-in people only get the sealed Adsterra frame.
 const fs = require('fs');
 const vm = require('vm');
 const assert = require('assert');
@@ -42,8 +42,10 @@ assert.ok(!source.includes('bauval.org'), 'Adsterra code never runs in the page 
 assert.equal(web[0].dataset.zone, '12562793');
 assert.equal(run({ accepted: false }).length, 0, 'nothing before Accept');
 assert.equal(run({ native: true }).length, 0, 'never in the apps');
-assert.equal(run({ keys: { 'sb-abc-auth-token': '{}' } }).length, 0, 'never when signed in');
+const sealedOnly = ['https://buyselltradesxm-cloud.github.io/legal/adsterra.html'];
+assert.deepEqual(run({ keys: { 'sb-abc-auth-token': '{}' } }).map(e => e.src), sealedOnly, 'signed in: never Monetag, only the sealed frame');
+assert.equal(run({ accepted: false, keys: { 'sb-abc-auth-token': '{}' } }).length, 0, 'signed in: nothing before Accept');
 assert.equal(run({ url: '?code=xyz' }).length, 0, 'never on a sign-in link');
-assert.equal(run({ lateKeys: { 'sb-abc-auth-token': '{}' } }).length, 0, 'signing in after the page started still blocks the tag');
+assert.deepEqual(run({ lateKeys: { 'sb-abc-auth-token': '{}' } }).map(e => e.src), sealedOnly, 'signing in after the page started still blocks Monetag');
 assert.equal(run({ accepted: false, keys: { bst_monetag: JSON.stringify({ value: 'yes', at: Date.now() }) } }).length, 0, 'an old Monetag-only Accept does not cover Adsterra');
 console.log('monetag check passed');
