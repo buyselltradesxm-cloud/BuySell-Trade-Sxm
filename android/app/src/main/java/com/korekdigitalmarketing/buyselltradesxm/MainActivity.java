@@ -132,16 +132,17 @@ public class MainActivity extends BridgeActivity {
         topAd = banner;
         boolean debug = (getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0;
         banner.setAdUnitId(debug ? "ca-app-pub-3940256099942544/6300978111" : getString(R.string.admob_browse_banner_id));
-        banner.setAdSize(AdSize.getInlineAdaptiveBannerAdSize(width, 60));
+        banner.setAdSize(SXMSponsoredView.size(this, width, 60));
         banner.setAdListener(new AdListener() {
             @Override public void onAdLoaded() {
-                if (topAd == banner) topAdSection.setVisibility(View.VISIBLE);
+                if (topAd == banner) { banner.setTag(Boolean.TRUE); topAdSection.setVisibility(View.VISIBLE); }
             }
             @Override public void onAdFailedToLoad(LoadAdError error) {
                 if (topAd == banner) { SXMSponsoredView.replaceEmptyBanner(banner, french); topAdSection.setVisibility(View.VISIBLE); }
             }
         });
         topAdSection.addView(banner);
+        topAdSection.setVisibility(View.VISIBLE);
         banner.loadAd(new AdRequest.Builder().build());
     }
 
@@ -177,16 +178,17 @@ public class MainActivity extends BridgeActivity {
         pageAd = banner;
         boolean debug = (getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0;
         banner.setAdUnitId(debug ? "ca-app-pub-3940256099942544/6300978111" : getString(compact ? R.string.admob_browse_banner_id : R.string.admob_profile_id)); // compact = listing, messages, post
-        banner.setAdSize(AdSize.getInlineAdaptiveBannerAdSize(width, 60)); // a 300 dp ad took half the profile screen and blocked scrolling
+        banner.setAdSize(SXMSponsoredView.size(this, width, 60));
         banner.setAdListener(new AdListener() {
             @Override public void onAdLoaded() {
-                if (pageAd == banner) pageAdSection.setVisibility(View.VISIBLE);
+                if (pageAd == banner) { banner.setTag(Boolean.TRUE); pageAdSection.setVisibility(View.VISIBLE); }
             }
             @Override public void onAdFailedToLoad(LoadAdError error) {
                 if (pageAd == banner) { SXMSponsoredView.replaceEmptyBanner(banner, french); pageAdSection.setVisibility(View.VISIBLE); }
             }
         });
         pageAdSection.addView(banner);
+        pageAdSection.setVisibility(View.VISIBLE);
         banner.loadAd(new AdRequest.Builder().build());
     }
 

@@ -831,7 +831,7 @@ final class SXMBrowseScreen extends ScrollView {
         sponsoredRestaurant.refreshVisibility();
         sponsoredFeed.refreshVisibility();
         header.setText(savedOnly ? (french ? "Favoris" : "Saved") : (french ? "Découvrir" : "Discover"));
-        adContainer.setVisibility(adsAllowed && inlineAd != null && inlineAd.getTag() == Boolean.TRUE ? View.VISIBLE : View.GONE);
+        adContainer.setVisibility(adsAllowed && inlineAd != null ? View.VISIBLE : View.GONE);
         loadInlineAd();
     }
 
@@ -873,7 +873,7 @@ final class SXMBrowseScreen extends ScrollView {
         searchAd = banner;
         banner.setAdUnitId(debug ? "ca-app-pub-3940256099942544/6300978111" :
             getResources().getString(R.string.admob_home_top_id));
-        banner.setAdSize(AdSize.getInlineAdaptiveBannerAdSize(width, 60));
+        banner.setAdSize(SXMSponsoredView.size(getContext(), width, 60));
         searchAdDisclosure = label(french ? "PUBLICITÉ" : "ADVERTISEMENT", 10, true);
         searchAdDisclosure.setTextColor(SEA);
         searchAdDisclosure.setPadding(0, 0, 0, dp(4));
@@ -881,13 +881,14 @@ final class SXMBrowseScreen extends ScrollView {
         searchAdContainer.addView(banner, new LinearLayout.LayoutParams(-1, -2));
         banner.setAdListener(new AdListener() {
             @Override public void onAdLoaded() {
-                if (searchAd == banner) searchAdContainer.setVisibility(View.VISIBLE);
+                if (searchAd == banner) { banner.setTag(Boolean.TRUE); searchAdContainer.setVisibility(View.VISIBLE); }
             }
             @Override public void onAdFailedToLoad(LoadAdError error) {
                 // Google had no ad: our own sponsor card instead of an empty space (owner, 2026-12-19).
                 if (searchAd == banner) { SXMSponsoredView.replaceEmptyBanner(banner, french); searchAdContainer.setVisibility(View.VISIBLE); }
             }
         });
+        searchAdContainer.setVisibility(View.VISIBLE); // space held while Google answers
         banner.loadAd(new AdRequest.Builder().build());
     }
 
@@ -912,7 +913,6 @@ final class SXMBrowseScreen extends ScrollView {
         box.setGravity(Gravity.CENTER_HORIZONTAL);
         box.setPadding(0, dp(8), 0, dp(8));
         box.setBackground(shape(Color.WHITE, 16));
-        box.setVisibility(View.GONE);
         TextView disclosure = label(french ? "PUBLICITÉ" : "ADVERTISEMENT", 10, true);
         disclosure.setTextColor(SEA);
         disclosure.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -921,10 +921,10 @@ final class SXMBrowseScreen extends ScrollView {
         AdView banner = new AdView(getContext());
         banner.setAdUnitId(debug ? "ca-app-pub-3940256099942544/6300978111" :
             getResources().getString(R.string.admob_home_feed_small_id));
-        banner.setAdSize(AdSize.getInlineAdaptiveBannerAdSize(width, 60));
+        banner.setAdSize(SXMSponsoredView.size(getContext(), width, 60));
         banner.setAdListener(new AdListener() {
             @Override public void onAdLoaded() {
-                if (smallAds[slot] == banner) box.setVisibility(View.VISIBLE);
+                if (smallAds[slot] == banner) { banner.setTag(Boolean.TRUE); box.setVisibility(View.VISIBLE); }
             }
             @Override public void onAdFailedToLoad(LoadAdError error) {
                 if (smallAds[slot] == banner) { SXMSponsoredView.replaceEmptyBanner(banner, french); box.setVisibility(View.VISIBLE); }
@@ -970,7 +970,7 @@ final class SXMBrowseScreen extends ScrollView {
         bottomAd = banner;
         banner.setAdUnitId(debug ? "ca-app-pub-3940256099942544/6300978111" :
             getResources().getString(R.string.admob_home_bottom_id));
-        banner.setAdSize(AdSize.getInlineAdaptiveBannerAdSize(width, 250));
+        banner.setAdSize(SXMSponsoredView.size(getContext(), width, 250));
         TextView disclosure = label(french ? "PUBLICITÉ" : "ADVERTISEMENT", 10, true);
         disclosure.setTextColor(SEA);
         disclosure.setPadding(0, 0, 0, dp(6));
@@ -978,12 +978,13 @@ final class SXMBrowseScreen extends ScrollView {
         bottomAdContainer.addView(banner, new LinearLayout.LayoutParams(-1, -2));
         banner.setAdListener(new AdListener() {
             @Override public void onAdLoaded() {
-                if (bottomAd == banner) bottomAdContainer.setVisibility(View.VISIBLE);
+                if (bottomAd == banner) { banner.setTag(Boolean.TRUE); bottomAdContainer.setVisibility(View.VISIBLE); }
             }
             @Override public void onAdFailedToLoad(LoadAdError error) {
                 if (bottomAd == banner) { SXMSponsoredView.replaceEmptyBanner(banner, french); bottomAdContainer.setVisibility(View.VISIBLE); }
             }
         });
+        bottomAdContainer.setVisibility(View.VISIBLE);
         banner.loadAd(new AdRequest.Builder().build());
     }
 
@@ -999,7 +1000,7 @@ final class SXMBrowseScreen extends ScrollView {
             getResources().getString(R.string.admob_home_feed_rect_id));
         int width = Math.max(250, (int) ((getResources().getDisplayMetrics().widthPixels - dp(36)) /
             getResources().getDisplayMetrics().density));
-        view.setAdSize(AdSize.getInlineAdaptiveBannerAdSize(width, 300));
+        view.setAdSize(SXMSponsoredView.size(getContext(), width, 300));
         view.setAdListener(new AdListener() {
             @Override public void onAdLoaded() {
                 if (inlineAd == view) {
@@ -1024,6 +1025,7 @@ final class SXMBrowseScreen extends ScrollView {
         disclosureParams.bottomMargin = dp(8);
         adContainer.addView(adDisclosure, disclosureParams);
         adContainer.addView(view, new LinearLayout.LayoutParams(-1, -2));
+        adContainer.setVisibility(View.VISIBLE);
         view.loadAd(new AdRequest.Builder().build());
     }
 
@@ -2593,7 +2595,6 @@ final class SXMBrowseScreen extends ScrollView {
         boolean debug = (getContext().getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0;
         LinearLayout box = new LinearLayout(getContext());
         box.setOrientation(LinearLayout.VERTICAL);
-        box.setVisibility(View.GONE);
         box.setPadding(0, dp(10), 0, 0);
         TextView disclosure = label(french ? "PUBLICITÉ" : "ADVERTISEMENT", 10, true);
         disclosure.setTextColor(labelColor);
@@ -2601,11 +2602,11 @@ final class SXMBrowseScreen extends ScrollView {
         AdView banner = new AdView(getContext());
         banner.setAdUnitId(debug ? "ca-app-pub-3940256099942544/6300978111" :
             getResources().getString(unit));
-        banner.setAdSize(AdSize.getInlineAdaptiveBannerAdSize(width, 60));
+        banner.setAdSize(SXMSponsoredView.size(getContext(), width, 60));
         box.addView(banner, new LinearLayout.LayoutParams(-1, -2));
         parent.addView(box, new LinearLayout.LayoutParams(-1, -2));
         banner.setAdListener(new AdListener() {
-            @Override public void onAdLoaded() { box.setVisibility(View.VISIBLE); }
+            @Override public void onAdLoaded() { banner.setTag(Boolean.TRUE); box.setVisibility(View.VISIBLE); }
             @Override public void onAdFailedToLoad(LoadAdError error) { SXMSponsoredView.replaceEmptyBanner(banner, french); box.setVisibility(View.VISIBLE); }
         });
         banner.loadAd(new AdRequest.Builder().build());

@@ -16,6 +16,7 @@ import android.widget.LinearLayout;
 
 import com.google.android.gms.ads.AdListener;
 import com.google.android.gms.ads.AdRequest;
+import com.google.android.gms.ads.AdSize;
 import com.google.android.gms.ads.AdView;
 import com.google.android.gms.ads.LoadAdError;
 
@@ -55,6 +56,13 @@ final class SXMSponsoredView extends WebView {
     private static final java.util.WeakHashMap<AdView, SXMSponsoredView> BACKUPS = new java.util.WeakHashMap<>();
     private static final long RETRY_MS = 60000;
 
+    /** The iPhone app's sizes (SXMAdSlot): 300x250 for big spots, else Google's anchored banner. Partner
+     *  networks sell these, and the height is known before the ad arrives so the space is held. */
+    static AdSize size(android.content.Context context, int width, int maxHeight) {
+        if (maxHeight >= 250 && width >= 300) return AdSize.MEDIUM_RECTANGLE;
+        return AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize(context, width);
+    }
+
     /** Google and its partners had no ad: show our own sponsor card (ads/popups/ on the website) where the
      *  banner is, keep the banner hidden underneath, and ask Google again every 60 s while the screen is
      *  on display; the first ad that comes back replaces the card (owner, 2026-12-20).
@@ -63,7 +71,8 @@ final class SXMSponsoredView extends WebView {
         if (!(banner.getParent() instanceof LinearLayout)) return;
         SXMSponsoredView backup = BACKUPS.get(banner);
         // A refresh that finds nothing keeps the ad already on screen: leave it there.
-        if (backup == null && banner.getVisibility() == View.VISIBLE && banner.getHeight() > 1) return;
+        // The tag, not the height: the space is held before any ad arrives.
+        if (backup == null && Boolean.TRUE.equals(banner.getTag()) && banner.getVisibility() == View.VISIBLE) return;
         if (backup == null) {
             LinearLayout parent = (LinearLayout) banner.getParent();
             backup = new SXMSponsoredView(banner.getContext(), "backup");
