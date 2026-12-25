@@ -11,7 +11,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 let lastRun = null;
 
 async function launch({ loadMs, tapAtMs, consentMs = 0, opts = {}, steps = [], runMs = 900, proAt = null, pro = false, consentFails = 0 }) {
-  let shown = 0, loads = 0, consentCalls = 0, inter = 0;
+  let onScreen = '', shown = 0, loads = 0, consentCalls = 0, inter = 0;
   const ids = [], reports = [], shownIds = [], perUnit = {};
   const listeners = {};
   const doc = {
@@ -23,9 +23,9 @@ async function launch({ loadMs, tapAtMs, consentMs = 0, opts = {}, steps = [], r
   const AdMob = {
     addListener() {}, initialize: async () => {}, requestConsentInfo: () => wait(consentMs).then(() => { if (++consentCalls <= consentFails) throw new Error('Request consent info failed'); return { canRequestAds: true }; }),
     showBanner: async () => {}, hideBanner: async () => {}, resumeBanner: async () => {}, removeBanner: async () => {},
-    prepareInterstitial: async () => {}, showInterstitial: async () => { inter += 1; }, trackingAuthorizationStatus: async () => ({ status: 'authorized' }), showAppOpen: async ({ adId } = {}) => { shown += 1; shownIds.push(adId); lastRun.log.push('show ' + adId + ' at ' + (Date.now() - win.performance.timeOrigin)); },
+    prepareInterstitial: async () => {}, showInterstitial: async () => { inter += 1; }, trackingAuthorizationStatus: async () => ({ status: 'authorized' }), showAppOpen: async ({ adId } = {}) => { onScreen = adId; setTimeout(() => { onScreen = ''; }, opts.showMs || 0); if (opts.showMs) wait(0).then(() => {}); shown += 1; shownIds.push(adId); lastRun.log.push('show ' + adId + ' at ' + (Date.now() - win.performance.timeOrigin)); if (opts.showMs) await wait(opts.showMs); },
     loadAppOpen: ({ adId }) => {
-      loads += 1; ids.push(adId); if (lastRun) lastRun.log.push('load ' + adId + ' at ' + (Date.now() - win.performance.timeOrigin));
+      if (adId === onScreen) lastRun.reloadedOnScreen = true; loads += 1; ids.push(adId); if (lastRun) lastRun.log.push('load ' + adId + ' at ' + (Date.now() - win.performance.timeOrigin));
       const first = (perUnit[adId] = (perUnit[adId] || 0) + 1) === 1;
       if ((opts.mainFails && adId === 'o') || (opts.backupFails && adId === 'ob')) return Promise.reject(new Error('No fill.'));
       const unitMs = adId === 'o' ? opts.mainMs : opts.backupMs; // per-unit first load time (Android asks both at once)
@@ -125,5 +125,10 @@ async function launch({ loadMs, tapAtMs, consentMs = 0, opts = {}, steps = [], r
   // Linux/Android timers can fire a few ms early: an ad ready before minLoadMs must still show at launch.
   assert.equal(await launch({ loadMs: 20, opts: { earlyTimers: true, coldWindowMs: 3000 } }), 1, 'early timers: launch ad still shown');
   assert.equal(await launch({ loadMs: 20, opts: { earlyTimers: true, coldWindowMs: 3000, platform: 'ios' } }), 1, 'early timers (iOS path): launch ad still shown');
-  console.log('app-open-check: 36 checks passed');
+  // Android hands back the ad on screen if it is asked for again, so nothing may reload it until it closes.
+await launch({ loadMs: 50, proAt: 250, opts: { showMs: 300 }, runMs: 700 });
+assert.ok(lastRun.log.some(l => l.startsWith('show o')), 'the launch ad showed');
+assert.ok(!lastRun.reloadedOnScreen, 'the ad on screen is not loaded again');
+
+console.log('app-open-check: 36 checks passed');
 })().catch(e => { console.error(e.message); console.error('last run:', JSON.stringify(lastRun)); process.exit(1); });

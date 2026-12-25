@@ -336,7 +336,8 @@
     }
     function loadUnit(id) {
       var u = openUnits[id];
-      if (!u || !bannerAllowed || !AdMob.loadAppOpen || unitReady(id) || u.loading) return;
+      // Never while an ad is up: Android answers with that same ad, which is gone once it closes.
+      if (!u || openShowing || !bannerAllowed || !AdMob.loadAppOpen || unitReady(id) || u.loading) return;
       u.loading = true;
       var backup = id === appOpenBackupId;
       AdMob.loadAppOpen({ adId: id, isTesting: testing })
