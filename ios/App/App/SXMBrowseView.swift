@@ -757,6 +757,8 @@ struct SXMBrowseView: View {
     @State private var subcategory: String?
     /// One page of the feed, same as the website: it stops here until "Show more listings" is tapped.
     @State private var visibleLimit = SXMBrowseView.feedPage
+    /// Sort picked next to the list title: "" = as before (random on the home feed), new, old, low, high.
+    @State private var sort = ""
     static let feedPage = 12
     /// Business cards on the home feed show their next listing every 8 s (website HOME_TURN_MS).
     @State private var turn = 0
@@ -796,11 +798,11 @@ struct SXMBrowseView: View {
     }
     /// Plain home feed: no category, search, place or seller-type filter (same rule as the website).
     private var homeFeed: Bool {
-        !model.showingSaved && category == nil && subcategory == nil && side == nil && area == nil &&
+        sort.isEmpty && !model.showingSaved && category == nil && subcategory == nil && side == nil && area == nil &&
             query.trimmingCharacters(in: .whitespaces).isEmpty && kindFilter.isEmpty
     }
     private var feed: (rows: [SXMListing], counts: [String: Int]) {
-        if !homeFeed { return (shown, [:]) }
+        if !homeFeed { return (SXMBrowseView.sorted(shown, by: sort), [:]) }
         let grouped = SXMBrowseView.onePerBusiness(shown, turn: turn)
         var byId: [String: SXMListing] = [:]
         for l in grouped.rows { byId[l.id] = l }
@@ -809,6 +811,38 @@ struct SXMBrowseView: View {
         var rows = feedOrder.compactMap { byId[$0] }
         for l in grouped.rows where byId[l.id] != nil && !feedOrder.contains(l.id) { rows.append(l) }
         return (rows, grouped.counts)
+    }
+    /// created_at comes from one database column, so the text order is the date order.
+    static func sorted(_ rows: [SXMListing], by sort: String) -> [SXMListing] {
+        if sort == "new" { return rows.sorted { ($0.createdAt ?? "") > ($1.createdAt ?? "") } }
+        if sort == "old" { return rows.sorted { ($0.createdAt ?? "") < ($1.createdAt ?? "") } }
+        if sort != "low" && sort != "high" { return rows }
+        // Listings that show no price stay at the end, whichever way the prices go.
+        let priced = rows.filter { $0.priceLabel != nil }
+        let unpriced = rows.filter { $0.priceLabel == nil }
+        let ordered = priced.sorted { a, b in
+            let left: Double = a.priceUsd ?? 0
+            let right: Double = b.priceUsd ?? 0
+            return sort == "low" ? left < right : left > right
+        }
+        return ordered + unpriced
+    }
+    private var sortMenu: some View {
+        Menu {
+            Picker(fr ? "Trier par" : "Sort by", selection: $sort) {
+                Text(fr ? "Sélection" : "Featured").tag("")
+                Text(fr ? "Plus récentes" : "Newest first").tag("new")
+                Text(fr ? "Plus anciennes" : "Oldest first").tag("old")
+                Text(fr ? "Prix croissant" : "Price: low to high").tag("low")
+                Text(fr ? "Prix décroissant" : "Price: high to low").tag("high")
+            }
+        } label: {
+            Label(fr ? "Trier" : "Sort", systemImage: "arrow.up.arrow.down")
+                .font(.subheadline.weight(.bold))
+                .padding(.horizontal, 14).padding(.vertical, 7)
+                .foregroundColor(sort.isEmpty ? ink : .white)
+                .background(Capsule().fill(sort.isEmpty ? Color.white : sea))
+        }
     }
     /// Rebuilds feedOrder in a new random order: on first load, and whenever the underlying feed
     /// changes shape (a refresh, a filter change back to the home feed, a new listing arriving).
@@ -910,10 +944,14 @@ struct SXMBrowseView: View {
                         SXMAgencyEntry(estate: category == "immo", french: fr) { model.agencies(category == "immo" ? "estate" : "rental") }
                     }
                     if showroomMode == nil {
-                        Text(model.showingSaved ? (fr ? "Vos favoris" : "Your saved finds") : (fr ? "Annonces récentes" : "Fresh finds"))
-                            .font(.system(size: 25, weight: .bold, design: .rounded))
-                            .foregroundColor(ink).padding(.horizontal, 20)
-                            .accessibilityAddTraits(.isHeader)
+                        HStack {
+                            Text(model.showingSaved ? (fr ? "Vos favoris" : "Your saved finds") : (fr ? "Annonces récentes" : "Fresh finds"))
+                                .font(.system(size: 25, weight: .bold, design: .rounded))
+                                .foregroundColor(ink)
+                                .accessibilityAddTraits(.isHeader)
+                            Spacer()
+                            sortMenu
+                        }.padding(.horizontal, 20)
                     }
                     if let mode = showroomMode {
                         SXMShowroom(mode: mode, listings: shown, model: model, seller: $showroomSeller)
@@ -967,6 +1005,7 @@ struct SXMBrowseView: View {
         .onChange(of: category) { _ in dealerShowroom = false; showroomSeller = nil; subcategory = nil }
         // Any filter or search change gives a different result set: start that list at page one.
         .onChange(of: shown.count) { _ in visibleLimit = SXMBrowseView.feedPage; syncFeedOrder() }
+        .onChange(of: sort) { _ in visibleLimit = SXMBrowseView.feedPage; syncFeedOrder() }
         .onAppear { syncFeedOrder() }
         .onReceive(turnTimer) { _ in
             if homeFeed && model.discoverVisible && model.detailsOpen == 0 && !reduceMotion { turn += 1 }

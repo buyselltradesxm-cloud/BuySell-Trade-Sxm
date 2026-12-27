@@ -1,0 +1,13 @@
+FRANÇAIS
+Nouveau bouton Trier : annonces les plus récentes, les plus anciennes, ou par prix.
+Meilleure recherche, même avec des fautes courantes.
+Annonces récentes dans un ordre aléatoire.
+iPad : 4 annonces par ligne, sans espace vide.
+Petites améliorations.
+
+ENGLISH
+New Sort button: newest first, oldest first, or by price.
+Better search, even with common spelling mistakes.
+Fresh finds now show in random order.
+iPad: 4 listings per row, with no empty space.
+Small improvements.
