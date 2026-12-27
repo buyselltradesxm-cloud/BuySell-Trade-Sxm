@@ -837,3 +837,5 @@ smaato.com, 1100054466,RESELLER, 07bcf65f187117b4
 sharethrough.com, 4782, RESELLER, d53b998a7bd4ecd2
 sharethrough.com, 5407, RESELLER, 060d053dcf45cbf3
 genieesspv.jp, s39, RESELLER
+
+facebook.com, 1662870248673327, DIRECT, c3e20eee3f780d68
