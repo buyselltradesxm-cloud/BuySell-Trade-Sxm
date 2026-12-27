@@ -1241,7 +1241,12 @@ struct SXMListingGrid: View {
                 SXMSponsoredSection(origin: model.sponsoredOrigin, placement: "restaurant", french: model.french)
             }
         } else if model.adsAllowed && !model.showingSaved && model.discoverVisible {
-            SXMInlineAdSection(french: model.french, maxHeight: 60, unit: SXMAdUnit.homeFeedSmall)
+            // After post 8 a big 300x250 box, which pays better than a strip (owner, 2026-12-27).
+            if posts == 8 {
+                SXMInlineAdSection(french: model.french, unit: SXMAdUnit.homeFeedRect)
+            } else {
+                SXMInlineAdSection(french: model.french, maxHeight: 60, unit: SXMAdUnit.homeFeedSmall)
+            }
         }
     }
 

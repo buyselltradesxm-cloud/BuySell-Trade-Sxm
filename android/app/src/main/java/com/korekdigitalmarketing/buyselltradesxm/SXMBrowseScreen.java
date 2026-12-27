@@ -879,8 +879,9 @@ final class SXMBrowseScreen extends ScrollView {
         box.addView(disclosure, new LinearLayout.LayoutParams(-1, -2));
         AdView banner = new AdView(getContext());
         banner.setAdUnitId(debug ? "ca-app-pub-3940256099942544/6300978111" :
-            getResources().getString(R.string.admob_home_feed_small_id));
-        banner.setAdSize(SXMSponsoredView.size(getContext(), width, 60));
+            getResources().getString(slot == 0 ? R.string.admob_home_feed_rect_id : R.string.admob_home_feed_small_id));
+        // Slot 0 (after post 8) is a big 300x250 box, which pays better than a strip (owner, 2026-12-27).
+        banner.setAdSize(SXMSponsoredView.size(getContext(), width, slot == 0 ? 300 : 60));
         banner.setAdListener(new AdListener() {
             @Override public void onAdLoaded() {
                 if (smallAds[slot] == banner) { banner.setTag(Boolean.TRUE); box.setVisibility(View.VISIBLE); }
