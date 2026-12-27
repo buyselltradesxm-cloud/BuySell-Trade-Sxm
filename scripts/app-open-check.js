@@ -11,6 +11,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 let lastRun = null;
 
 async function launch({ loadMs, tapAtMs, consentMs = 0, opts = {}, steps = [], runMs = 900, proAt = null, pro = false, consentFails = 0 }) {
+  const ticks = [];
   let onScreen = '', shown = 0, loads = 0, consentCalls = 0, inter = 0;
   const ids = [], reports = [], shownIds = [], perUnit = {};
   const listeners = {};
@@ -45,7 +46,7 @@ async function launch({ loadMs, tapAtMs, consentMs = 0, opts = {}, steps = [], r
   };
   const context = Object.assign(win, {
     window: win, document: doc, clearTimeout,
-    setTimeout: (fn, ms, ...rest) => { if (lastRun && ms < 5000) lastRun.log.push('timer ' + ms + ' at ' + (Date.now() - win.performance.timeOrigin)); return setTimeout(() => { if (lastRun && ms < 5000) lastRun.log.push('fire ' + ms + ' at ' + (Date.now() - win.performance.timeOrigin)); fn(...rest); }, opts.earlyTimers ? Math.max(0, (ms || 0) - 40) : ms); }, setInterval: () => 0, Date, Math, Promise, Number, String,
+    setTimeout: (fn, ms, ...rest) => { if (lastRun && ms < 5000) lastRun.log.push('timer ' + ms + ' at ' + (Date.now() - win.performance.timeOrigin)); return setTimeout(() => { if (lastRun && ms < 5000) lastRun.log.push('fire ' + ms + ' at ' + (Date.now() - win.performance.timeOrigin)); fn(...rest); }, opts.earlyTimers ? Math.max(0, (ms || 0) - 40) : ms); }, setInterval: fn => { ticks.push(fn); return 0; }, Date, Math, Promise, Number, String,
     MutationObserver: class { observe() {} },
   });
   const t0 = Date.now(); lastRun = { reports, ids, log: [] }; // printed if a check fails
@@ -54,7 +55,8 @@ async function launch({ loadMs, tapAtMs, consentMs = 0, opts = {}, steps = [], r
   const fire = type => (listeners[type] || []).forEach(fn => fn());
   const visible = v => { doc.visibilityState = v ? 'visible' : 'hidden'; doc.hidden = !v; fire('visibilitychange'); };
   if (proAt != null) setTimeout(() => { win.__BST_AD_FREE__ = pro; fire('w:bst:ad-free'); }, proAt);
-  const act = { tap: () => fire('pointerdown'), tab: () => fire('w:sxmTab'), browse: () => win.__BST_ADMOB_SET_BROWSE__(true) };
+  const act = { tap: () => fire('pointerdown'), tab: () => fire('w:sxmTab'), browse: () => win.__BST_ADMOB_SET_BROWSE__(true),
+    away: () => win.__BST_ADMOB_SET_BROWSE__(false), tick: () => ticks.forEach(fn => fn()) };
   for (const [at, what] of steps) setTimeout(() => act[what] ? act[what]() : visible(what === 'show'), at);
   await wait(runMs);
   lastRun.log.push('end ' + (Date.now() - t0) + ' ms, shown ' + shown);
@@ -122,6 +124,11 @@ async function launch({ loadMs, tapAtMs, consentMs = 0, opts = {}, steps = [], r
   assert.equal(await launch({ loadMs: 20, opts: Object.assign({ inter }, noLaunch), steps: [[100, 'tab'], [200, 'tab'], [1800, 'tab']], runMs: 2000 }), 2, 'tab changes: never inside the gap between ads');
   assert.equal(await launch({ loadMs: 20, opts: Object.assign({ inter: Object.assign({}, inter, { firstSessionDelayMs: 60000 }) }, noLaunch), steps: [[100, 'tab']], runMs: 300 }), 0, 'tab change before the first-ad delay: no ad');
   assert.equal(await launch({ loadMs: 20, opts: { inter }, steps: [[400, 'tab']], runMs: 700 }), 0, 'tab change within a minute of the launch ad: no ad');
+  // Never by a timer (owner, 2026-12-28), and an iPhone badge update is not a screen change.
+  for (const platform of ['android', 'ios']) {
+    assert.equal(await launch({ loadMs: 20, opts: Object.assign({ inter, platform }, noLaunch), steps: [[100, 'tick']], runMs: 300 }), 0, platform + ': no ad without a tap');
+  }
+  assert.equal(await launch({ loadMs: 20, opts: Object.assign({ inter, platform: 'ios' }, noLaunch), steps: [[100, 'away']], runMs: 300 }), 0, 'iPhone same screen reported again: no ad');
   // Linux/Android timers can fire a few ms early: an ad ready before minLoadMs must still show at launch.
   assert.equal(await launch({ loadMs: 20, opts: { earlyTimers: true, coldWindowMs: 3000 } }), 1, 'early timers: launch ad still shown');
   assert.equal(await launch({ loadMs: 20, opts: { earlyTimers: true, coldWindowMs: 3000, platform: 'ios' } }), 1, 'early timers (iOS path): launch ad still shown');
@@ -130,5 +137,5 @@ await launch({ loadMs: 50, proAt: 250, opts: { showMs: 300 }, runMs: 700 });
 assert.ok(lastRun.log.some(l => l.startsWith('show o')), 'the launch ad showed');
 assert.ok(!lastRun.reloadedOnScreen, 'the ad on screen is not loaded again');
 
-console.log('app-open-check: 36 checks passed');
+console.log('app-open-check: 39 checks passed');
 })().catch(e => { console.error(e.message); console.error('last run:', JSON.stringify(lastRun)); process.exit(1); });

@@ -129,12 +129,13 @@ window.AdsConfig = {
     },
 
     /* Interstitial eligibility is checked only at natural transitions
-     * (closing a listing, finishing a post), never by a background timer.
+     * (closing a listing, changing tab, finishing a post), never by a background
+     * timer (owner chose this, 2026-12-28: AdMob forbids surprise pop-ups).
      * Foreground time must reach firstSessionDelayMs before the first ad
      * and cooldownMs between each later ad. */
     interstitialOptions: {
-      cooldownMs: 180000,          // 3 minutes of foreground use between ads (owner, 2026-12-25)
-      firstSessionDelayMs: 60000,  // first ad only after 1 minute of foreground use (owner, 2026-12-25)
+      cooldownMs: 480000,          // then every 8 minutes of foreground use (owner, 2026-12-28)
+      firstSessionDelayMs: 180000, // first ad after 3 minutes of foreground use (owner, 2026-12-28)
       maxPerSession: 5             // hard cap per session
     },
 
@@ -148,8 +149,8 @@ window.AdsConfig = {
     sponsorPopup: {
       enabled: true,
       countdownSeconds: 7,            // stays 7 s before it can be closed (owner, 2026-12-22)
-      firstAfterMs: [180000, 180000], // first popup after 3 minutes in the app (owner, 2026-12-22)
-      gapMs: [300000, 300000],        // then every 5 minutes (owner, 2026-12-20)
+      firstAfterMs: [420000, 420000], // first flyer at 7 minutes: minute 3 belongs to the paying ad (owner, 2026-12-28)
+      gapMs: [480000, 480000],        // then every 8 minutes, between two paying ads
       maxPerSession: 2
     }
     // testingDevices: ["YOUR_DEVICE_ID"], // needed to see real-looking test ads on a physical device

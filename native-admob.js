@@ -106,9 +106,11 @@
       if (iosShell) iosShell.nativeAdsState({allowed: bannerAllowed, bannerId: (CFG.banner && CFG.banner.ios) || ""}).catch(function () {});
     }
     window.__BST_ADMOB_SET_BROWSE__ = function (visible) {
+      var changed = nativeBrowseVisible !== !!visible;
       nativeBrowseVisible = !!visible;
       syncBanner();
-      transitionAd(); // Android calls this on every tab tap
+      // Android calls this on every tab tap; the iPhone page also calls it when only a badge number changes.
+      if (platform === "android" || changed) transitionAd();
     };
     // A tab change is a natural break, like closing a listing: the full-screen ad may show there
     // (owner, 2026-12-22: about every 5 min, both stores). The 2 min / 5 min / per-session rules
@@ -486,6 +488,14 @@
       setTimeout(prepareInterstitial, 1500);
       return true;
     };
+
+    // One that could not open (an iPhone filter or photo window on top) does not use up its turn.
+    AdMob.addListener("interstitialAdFailedToShow", function (error) {
+      noteAdIssue("interstitial show failed", error);
+      lastShownActiveMs = activeMs - COOLDOWN_MS + 30000;
+      shownThisSession -= 1;
+      prepareInterstitial();
+    });
 
     /* ---- Popup sponsored ads (ads/popups/, sponsor-popup.html) -----------
        At a random moment of foreground use, the app shows the popup page in its own
