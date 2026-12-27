@@ -1,0 +1,13 @@
+FRANÇAIS
+Les annonces les plus récentes s'affichent en premier.
+Nouveau bouton Trier : plus récentes, plus anciennes, ou par prix.
+Meilleure recherche, même avec des fautes courantes.
+iPad : 4 annonces par ligne, sans espace vide.
+Petites améliorations.
+
+ENGLISH
+The latest posts now show first.
+New Sort button: newest first, oldest first, or by price.
+Better search, even with common spelling mistakes.
+iPad: 4 listings per row, with no empty space.
+Small improvements.
