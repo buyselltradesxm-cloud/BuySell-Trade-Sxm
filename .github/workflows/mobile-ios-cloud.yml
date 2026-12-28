@@ -25,6 +25,14 @@ on:
         required: false
         default: false
         type: boolean
+      mac_type:
+        description: "xcode-27 = iOS 27 SDK; macos-26 = iOS 26 SDK, for when no xcode-27 Mac is free (Apple refuses it from April 2027)"
+        required: false
+        default: "xcode-27"
+        type: choice
+        options:
+          - xcode-27
+          - macos-26
 
 # The build only reads the repo; signing/publishing use repository secrets.
 permissions:
@@ -34,7 +42,7 @@ jobs:
   simulator-build:
     name: iOS simulator build
     if: ${{ github.event.inputs.build_type == 'simulator' }}
-    runs-on: xcode-27
+    runs-on: ${{ inputs.mac_type }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -124,7 +132,7 @@ jobs:
     environment: store
     name: Signed iOS IPA
     if: ${{ github.event.inputs.build_type == 'app-store' }}
-    runs-on: xcode-27
+    runs-on: ${{ inputs.mac_type }}
     env:
       APP_BUNDLE_ID: com.korekdigitalmarketing.buyselltradesxm
       APPLE_TEAM_ID: CJ7X9S5JDT
@@ -275,9 +283,10 @@ jobs:
           mkdir -p "$VERIFY_PATH"
           ditto -x -k "$IPA_PATH" "$VERIFY_PATH"
           APP_PATH="$VERIFY_PATH/Payload/App.app"
+          MIN_SDK=${{ inputs.mac_type == 'macos-26' && 26 || 27 }}
           SDK_NAME="$(/usr/libexec/PlistBuddy -c 'Print :DTSDKName' "$APP_PATH/Info.plist")"
-          if [[ ! "$SDK_NAME" =~ ^iphoneos([0-9]+)(\.|$) ]] || (( BASH_REMATCH[1] < 27 )); then
-            echo "::error::The signed app uses $SDK_NAME; App Store builds require the iOS 27 SDK or later."
+          if [[ ! "$SDK_NAME" =~ ^iphoneos([0-9]+)(\.|$) ]] || (( BASH_REMATCH[1] < MIN_SDK )); then
+            echo "::error::The signed app uses $SDK_NAME; App Store builds require the iOS $MIN_SDK SDK or later on this Mac type."
             exit 1
           fi
           echo "Verified signed app SDK: $SDK_NAME"
