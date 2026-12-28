@@ -763,6 +763,11 @@ struct SXMBrowseView: View {
     /// Business cards on the home feed show their next listing every 8 s (website HOME_TURN_MS).
     @State private var turn = 0
     private let turnTimer = Timer.publish(every: 8, on: .main, in: .common).autoconnect()
+    // Fresh finds carousel (owner 2026-12-28): opens on the latest posts, then every 5 s one card under
+    // the newest fades into a post further down. feedOrder is the order after those moves.
+    @State private var feedOrder: [String] = []
+    @State private var feedTouchedAt = Date.distantPast
+    private let feedCarouselTimer = Timer.publish(every: 5, on: .main, in: .common).autoconnect()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private var fr: Bool { model.french }
     private var showroomMode: SXMShowroomMode? {
@@ -795,8 +800,30 @@ struct SXMBrowseView: View {
     }
     private var feed: (rows: [SXMListing], counts: [String: Int]) {
         if !homeFeed { return (SXMBrowseView.sorted(shown, by: sort), [:]) }
-        // Fresh finds always starts with the latest posts (owner, 2026-12-27).
-        return SXMBrowseView.onePerBusiness(SXMBrowseView.sorted(shown, by: "new"), turn: turn)
+        // Fresh finds always opens on the latest posts (owner, 2026-12-27).
+        let grouped = SXMBrowseView.onePerBusiness(SXMBrowseView.sorted(shown, by: "new"), turn: turn)
+        var byKey: [String: SXMListing] = [:]
+        for l in grouped.rows { byKey[SXMBrowseView.feedKey(l, grouped.counts)] = l }
+        let moved: [SXMListing] = feedOrder.compactMap { byKey[$0] }
+        // A new or removed post changes the set: back to newest first.
+        if feedOrder.count != grouped.rows.count || moved.count != grouped.rows.count { return grouped }
+        return (moved, grouped.counts)
+    }
+    /// A business card keeps its place while its listing changes, so it is known by its seller.
+    static func feedKey(_ l: SXMListing, _ counts: [String: Int]) -> String {
+        if l.isPro == true, let seller = l.sellerId, counts[seller] != nil { return "seller:" + seller }
+        return l.id
+    }
+    /// The newest post stays first. One other card near the top changes places with a post not drawn yet.
+    private func swapFreshCard() {
+        if Date().timeIntervalSince(feedTouchedAt) < 3 { return }
+        let home = feed
+        var keys: [String] = home.rows.map { SXMBrowseView.feedKey($0, home.counts) }
+        // shortcut: only the 5 cards under the newest move; follow the scroll position if movement is wanted further down.
+        let top: Int = min(visibleLimit, 6)
+        if keys.count <= visibleLimit || top < 2 { return }
+        keys.swapAt(Int.random(in: 1..<top), Int.random(in: visibleLimit..<keys.count))
+        feedOrder = keys
     }
     /// created_at comes from one database column, so the text order is the date order.
     static func sorted(_ rows: [SXMListing], by sort: String) -> [SXMListing] {
@@ -846,7 +873,8 @@ struct SXMBrowseView: View {
             guard l.isPro == true, let seller = l.sellerId, let group = groups[seller] else { out.append(l); continue }
             if placed.insert(seller).inserted {
                 // The business's newest listing first, then each turn shows the next one.
-                out.append(group[turn % group.count])
+                // The very first card of the page never turns: it is the latest post.
+                out.append(group[(out.isEmpty ? 0 : turn) % group.count])
             }
         }
         return (out, groups.mapValues { $0.count })
@@ -958,7 +986,7 @@ struct SXMBrowseView: View {
             }
             .background(paper.ignoresSafeArea())
             .bottomAd(model.showingSaved && model.adsAllowed, french: model.french)
-            .refreshable { await model.refresh(); sponsoredRevision += 1; turn = 0 }
+            .refreshable { await model.refresh(); sponsoredRevision += 1; turn = 0; feedOrder = [] }
             .navigationBarHidden(true)
             .sheet(isPresented: $showFilters) { filters }
         }
@@ -967,11 +995,20 @@ struct SXMBrowseView: View {
         .onChange(of: model.showingSaved) { _ in query = ""; category = nil; side = nil; area = nil }
         .onChange(of: category) { _ in dealerShowroom = false; showroomSeller = nil; subcategory = nil }
         // Any filter or search change gives a different result set: start that list at page one.
-        .onChange(of: shown.count) { _ in visibleLimit = SXMBrowseView.feedPage }
+        .onChange(of: shown.count) { _ in visibleLimit = SXMBrowseView.feedPage; feedOrder = [] }
         .onChange(of: sort) { _ in visibleLimit = SXMBrowseView.feedPage }
         .onReceive(turnTimer) { _ in
             if homeFeed && model.discoverVisible && model.detailsOpen == 0 && !reduceMotion { turn += 1 }
         }
+        .onReceive(feedCarouselTimer) { _ in
+            if homeFeed && model.discoverVisible && model.detailsOpen == 0 && !reduceMotion {
+                withAnimation(.easeInOut(duration: 0.6)) { swapFreshCard() }
+            }
+        }
+        .simultaneousGesture(DragGesture(minimumDistance: 0).onChanged { _ in feedTouchedAt = Date() })
+        // Coming back to Discover or to the app starts again from the latest posts.
+        .onChange(of: model.discoverVisible) { _ in feedOrder = [] }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in feedOrder = [] }
     }
     private var header: some View {
         HStack(spacing: 12) {
