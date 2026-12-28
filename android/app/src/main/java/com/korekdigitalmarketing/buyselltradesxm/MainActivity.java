@@ -59,6 +59,8 @@ public class MainActivity extends BridgeActivity {
         com.unity3d.ads.metadata.MetaData unityPrivacy = new com.unity3d.ads.metadata.MetaData(this);
         unityPrivacy.set("privacy.consent", false);
         unityPrivacy.commit();
+        // Meta: Limited Data Use, applied by Meta in the US states that require it (0, 0 = by location)
+        com.facebook.ads.AdSettings.setDataProcessingOptions(new String[] {"LDU"}, 0, 0);
         registerPlugin(PlayBillingPlugin.class);
         registerPlugin(SXMSharePlugin.class);
         registerPlugin(SXMLayoutPlugin.class);

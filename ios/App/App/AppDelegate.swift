@@ -4,6 +4,8 @@ import BigoADS
 import PangleAdapter
 import VungleAdsSDK
 import UnityAds
+import FBAudienceNetwork
+import AppTrackingTransparency
 
 @UIApplicationMain
 class AppDelegate: UIResponder, UIApplicationDelegate {
@@ -24,6 +26,13 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         let unityPrivacy = UADSMetaData()
         unityPrivacy.set("privacy.consent", value: false)
         unityPrivacy.commit()
+        // Meta: Limited Data Use, applied by Meta in the US states that require it (0, 0 = by location)
+        FBAdSettings.setDataProcessingOptions(["LDU"], country: 0, state: 0)
+        // Meta reads this flag only below iOS 17; true only if the user already allowed tracking
+        if #available(iOS 14, *) {
+            let trackingAllowed = ATTrackingManager.trackingAuthorizationStatus == .authorized
+            FBAdSettings.setAdvertiserTrackingEnabled(trackingAllowed)
+        }
         return true
     }
 

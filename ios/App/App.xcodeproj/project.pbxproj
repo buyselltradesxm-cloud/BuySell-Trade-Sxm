@@ -18,6 +18,7 @@
 		C170AD012FCA4BEA8D083001 /* PangleAdapterTarget in Frameworks */ = {isa = PBXBuildFile; productRef = C170AD022FCA4BEA8D083002 /* PangleAdapterTarget */; };
 		D180AD012FCA4BEA8D084001 /* LiftoffMonetizeAdapterTarget in Frameworks */ = {isa = PBXBuildFile; productRef = D180AD022FCA4BEA8D084002 /* LiftoffMonetizeAdapterTarget */; };
 		E190AD012FCA4BEA8D084001 /* UnityAdapterTarget in Frameworks */ = {isa = PBXBuildFile; productRef = E190AD022FCA4BEA8D084002 /* UnityAdapterTarget */; };
+		F1A0AD012FCA4BEA8D085001 /* MetaAdapterTarget in Frameworks */ = {isa = PBXBuildFile; productRef = F1A0AD022FCA4BEA8D085002 /* MetaAdapterTarget */; };
 		50379B232058CBB4000EE86E /* capacitor.config.json in Resources */ = {isa = PBXBuildFile; fileRef = 50379B222058CBB4000EE86E /* capacitor.config.json */; };
 		504EC3081FED79650016851F /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 504EC3071FED79650016851F /* AppDelegate.swift */; };
 		504EC30D1FED79650016851F /* Main.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 504EC30B1FED79650016851F /* Main.storyboard */; };
@@ -59,6 +60,7 @@
 				C170AD012FCA4BEA8D083001 /* PangleAdapterTarget in Frameworks */,
 				D180AD012FCA4BEA8D084001 /* LiftoffMonetizeAdapterTarget in Frameworks */,
 				E190AD012FCA4BEA8D084001 /* UnityAdapterTarget in Frameworks */,
+				F1A0AD012FCA4BEA8D085001 /* MetaAdapterTarget in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -127,6 +129,7 @@
 				C170AD022FCA4BEA8D083002 /* PangleAdapterTarget */,
 				D180AD022FCA4BEA8D084002 /* LiftoffMonetizeAdapterTarget */,
 				E190AD022FCA4BEA8D084002 /* UnityAdapterTarget */,
+				F1A0AD022FCA4BEA8D085002 /* MetaAdapterTarget */,
 			);
 			productName = App;
 			productReference = 504EC3041FED79650016851F /* App.app */;
@@ -164,6 +167,7 @@
 				C170AD032FCA4BEA8D083003 /* XCRemoteSwiftPackageReference "googleads-mobile-ios-mediation-pangle" */,
 				D180AD032FCA4BEA8D084003 /* XCRemoteSwiftPackageReference "googleads-mobile-ios-mediation-liftoffmonetize" */,
 				E190AD032FCA4BEA8D084003 /* XCRemoteSwiftPackageReference "googleads-mobile-ios-mediation-unity" */,
+				F1A0AD032FCA4BEA8D085003 /* XCRemoteSwiftPackageReference "googleads-mobile-ios-mediation-meta" */,
 			);
 			productRefGroup = 504EC3051FED79650016851F /* Products */;
 			projectDirPath = "";
@@ -463,6 +467,14 @@
 				revision = 188967a5c062987496cd276b83dc25e84f87d9a6;
 			};
 		};
+		F1A0AD032FCA4BEA8D085003 /* XCRemoteSwiftPackageReference "googleads-mobile-ios-mediation-meta" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/googleads/googleads-mobile-ios-mediation-meta.git";
+			requirement = {
+				kind = revision;
+				revision = 7ca1a0d560dfe4128009f8766e9205e095692813;
+			};
+		};
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
@@ -490,6 +502,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = E190AD032FCA4BEA8D084003 /* XCRemoteSwiftPackageReference "googleads-mobile-ios-mediation-unity" */;
 			productName = UnityAdapterTarget;
+		};
+		F1A0AD022FCA4BEA8D085002 /* MetaAdapterTarget */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = F1A0AD032FCA4BEA8D085003 /* XCRemoteSwiftPackageReference "googleads-mobile-ios-mediation-meta" */;
+			productName = MetaAdapterTarget;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};
