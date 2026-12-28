@@ -78,8 +78,8 @@
     var frame = sealedFrame();
     if (!frame) return;
     placed = true;
-    // Just above the listings: at the bottom of the page nobody scrolled to it.
-    var spot = document.querySelector(".results-head") || document.querySelector("footer");
+    // Higher in the homepage flow, after neighborhood browsing and before featured listings.
+    var spot = document.querySelector(".results > .board-head") || document.querySelector(".results-head") || document.querySelector("footer");
     if (spot) {
       var label = document.createElement("p"); // the ads look like listings
       label.textContent = fr ? "Publicité" : "Ad";
