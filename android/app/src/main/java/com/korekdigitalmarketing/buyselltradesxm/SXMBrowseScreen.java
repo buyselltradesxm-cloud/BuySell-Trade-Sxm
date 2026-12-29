@@ -188,6 +188,9 @@ final class SXMBrowseScreen extends ScrollView {
         boolean plain = vehicle != null;
         if (plain) for (String w : words)
             if (!vehicle.get(0).contains(w) && !SALE_WORDS.contains(w) && !ANY_CAR_WORDS.contains(w)) plain = false;
+        // "toyota": the rental shows unless a Toyota is really for sale; a repair ad must not hide it.
+        boolean carForSale = false;
+        for (JSONObject l : list) if (l.optString("category").equals("voit") && isForSale(l)) carForSale = true;
         List<JSONObject> kept = new ArrayList<>();
         for (JSONObject l : list) {
             if (renting) { if (!isForSale(l)) kept.add(l); continue; }
@@ -195,7 +198,7 @@ final class SXMBrowseScreen extends ScrollView {
             if (seeker) { if (SEEKER_SUBS.contains(sub)) kept.add(l); continue; }
             if (job && (SEEKER_SUBS.contains(sub) || (onlyJob && (!category.equals("job") || NOT_JOB_OFFERS.contains(sub))))) continue;
             if (isForRent(l) && (buying || (!category.equals("immo") && vehicle != null) ||
-                (category.equals("locvoit") && !RENTAL_EXTRA_SUBS.contains(sub)))) continue;
+                (carForSale && category.equals("locvoit") && !RENTAL_EXTRA_SUBS.contains(sub)))) continue;
             if (plain && (PLAIN_HIDDEN_CATS.contains(category) || vehicle.get(1).contains(sub))) continue;
             kept.add(l);
         }

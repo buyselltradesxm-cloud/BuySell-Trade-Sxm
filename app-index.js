@@ -2942,10 +2942,12 @@ function refineSearch(list, query, inRentals){
   const onlyJob = words.every(w=>JOB_WORDS.has(w));
   const vehicle = PLAIN_SEARCHES.find(p=>words.some(w=>p.words.has(w)));
   const plain = vehicle && words.every(w=>vehicle.words.has(w) || SALE_WORDS.has(w) || ANY_CAR_WORDS.has(w));
+  // "toyota": the rental shows unless a Toyota is really for sale; a repair ad must not hide it.
+  const carForSale = list.some(l=>l.cat === "voit" && isForSale(l));
   const kept = list.filter(l=>{
     if(seeker) return SEEKER_SUBS.has(l.sub);
     if(job && (SEEKER_SUBS.has(l.sub) || (onlyJob && (l.cat !== "job" || NOT_JOB_OFFERS.has(l.sub))))) return false;
-    if(isForRent(l) && (buying || (l.cat !== "immo" && vehicle) || (l.cat === "locvoit" && !RENTAL_EXTRA_SUBS.has(l.sub)))) return false;
+    if(isForRent(l) && (buying || (l.cat !== "immo" && vehicle) || (carForSale && l.cat === "locvoit" && !RENTAL_EXTRA_SUBS.has(l.sub)))) return false;
     return !(plain && (PLAIN_HIDDEN_CATS.has(l.cat) || vehicle.hide.has(l.sub)));
   });
   // Nothing else found (a rental company's name, a model nobody sells): its rentals beat an empty page.

@@ -497,6 +497,8 @@ struct SXMSearchWords {
         }
         let vehicle: Bool = !vehicleWords.isEmpty
         let plain: Bool = vehicle && words.allSatisfy { vehicleWords.contains($0) || saleWords.contains($0) || anyCarWords.contains($0) }
+        // "toyota": the rental shows unless a Toyota is really for sale; a repair ad must not hide it.
+        let carForSale: Bool = list.contains { $0.category == "voit" && $0.isForSale }
         let kept: [SXMListing] = list.filter { l in
             let sub: String = l.subcategory ?? ""
             let cat: String = l.category ?? ""
@@ -506,7 +508,7 @@ struct SXMSearchWords {
             if l.isForRent {
                 if buying { return false }
                 if vehicle && cat != "immo" { return false }
-                if cat == "locvoit" && !rentalExtraSubs.contains(sub) { return false }
+                if carForSale && cat == "locvoit" && !rentalExtraSubs.contains(sub) { return false }
             }
             if plain && (plainHiddenCats.contains(cat) || hidden.contains(sub)) { return false }
             return true
