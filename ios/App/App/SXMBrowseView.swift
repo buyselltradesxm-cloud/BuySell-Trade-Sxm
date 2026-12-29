@@ -155,44 +155,57 @@ struct SXMListing: Codable, Identifiable, Equatable {
         sellerPhone = (try? c.decode(String.self, forKey: .sellerPhone)).flatMap { $0.trimmingCharacters(in: .whitespaces).isEmpty ? nil : $0 }
     }
 
-    /// Same words as the website's searchAliases(), so "bike" finds a scooter filed under Vehicles.
+    /// Same broad words as the website's SEARCH_WORDS (no "sofa" or "phone": they would find the whole category).
     static let searchWords: [String: String] = [
-        "voit": "vehicules vehicles vehicle car cars voiture voitures auto autos camion truck trucks",
-        "immo": "immobilier property real estate maison apartment appartement rent rental sale vendre louer",
-        "elec": "electronique electronics electronic phone phones laptop laptops ordinateur telephone",
-        "meub": "maison meubles home furniture sofa canape table chair chaise",
-        "mode": "mode fashion",
-        "job": "emploi jobs job work travail hiring cv resume",
-        "serv": "services service cleaning plumber plumbing mechanic construction beauty",
-        "pets": "animaux pets",
-        "bat": "bateaux boats boat bateau jet ski jetski nautique marine",
+        "voit": "vehicle vehicles vehicule vehicules car cars voiture voitures auto autos",
+        "locvoit": "car cars voiture voitures",
+        "immo": "property real estate immobilier",
+        "elec": "electronics electronic electronique",
+        "meub": "furniture meuble meubles",
+        "menag": "appliance appliances electromenager",
+        "mode": "fashion mode",
+        "job": "job jobs emploi work travail hiring",
+        "serv": "service services",
+        "beauty": "beauty beaute",
+        "pets": "pets animaux",
+        "bat": "boat boats bateau bateaux nautique marine",
         "gaming": "gaming",
-        "beauty": "beaute beauty",
-        "scoot": "motos scooters motorcycles scooter moto motorcycle bike bikes",
-        "locvoit": "locations de voitures car rentals cars voiture rental location louer",
-        "menag": "electromenager appliances appliance frigo refrigerator washer washing",
-        "dining": "restaurants bars sorties nightlife restaurant bar pub beach club cafe food truck sortie",
-        "tourism": "excursions activites tours activities tour excursion activite plongee snorkeling diving jet ski spa wellness",
-        "transport": "taxis transferts transfers taxi transfert airport aeroport chauffeur navette shuttle cruise croisiere",
-        "food": "alimentation boissons food drinks foods boisson meal repas",
-        "lois": "loisirs leisure",
-        "billet": "billetterie tickets",
-        "pro": "materiel pro business gear",
-        "bonplan": "bons plans deals",
+        "lois": "leisure loisirs",
+        "billet": "tickets billetterie",
+        "food": "food foods drinks alimentation boissons",
+        "dining": "restaurant restaurants bar bars nightlife sorties",
+        "tourism": "tour tours excursion excursions activity activities activite activites",
+        "transport": "taxi taxis transfer transfers transfert transferts shuttle navette",
+        "pro": "business gear materiel pro",
         "scooter-sale": "scooter scooters moto motos motorcycle motorcycles motorbike motorbikes bike bikes",
         "motorbike-sale": "scooter scooters moto motos motorcycle motorcycles motorbike motorbikes bike bikes",
         "motorbike-parts": "scooter scooters moto motos motorcycle motorcycles motorbike motorbikes bike bikes",
         "scooter-mechanic": "scooter scooters moto motos motorcycle motorcycles motorbike motorbikes bike bikes",
-        "bike-equipment": "velo velos bicycle bicycles bike bikes"
+        "looking-work": "looking for work job cherche recherche emploi travail cv resume",
+        "cv": "looking for work job cherche recherche emploi travail cv resume",
+        "bicycle-sale": "velo velos bicycle bicycles bike bikes ebike vtt",
+        "bike-equipment": "velo velos bicycle bicycles bike bikes ebike vtt"
     ]
     static func fold(_ text: String) -> String {
         text.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil).lowercased()
+    }
+    var isForRent: Bool {
+        if category == "locvoit" { return true }
+        let sub: String = subcategory ?? ""
+        let starts: [String] = ["rent", "vacation-rental", "short-term", "roommates", "hotel-guesthouse", "boat-rental"]
+        return starts.contains { sub.hasPrefix($0) }
+    }
+    var isForSale: Bool {
+        if isForRent { return false }
+        let sub: String = subcategory ?? ""
+        return sub.hasPrefix("sale") || sub.hasSuffix("-sale") || sub == "dealer-inventory" || sub.hasPrefix("new-")
     }
     /// Every search word must appear in the listing text or in its category words, as typed or translated.
     func matches(_ terms: [String], _ words: SXMSearchWords) -> Bool {
         let own = SXMListing.fold([title, titleFr ?? "", titleEn ?? "", description ?? "", searchKeywords ?? ""].joined(separator: " "))
         let text = SXMListing.fold([title, titleFr ?? "", titleEn ?? "", description ?? "", area ?? "", searchKeywords ?? ""].joined(separator: " ")) + " " +
-            (SXMListing.searchWords[category ?? ""] ?? "") + " " + (SXMListing.searchWords[subcategory ?? ""] ?? "")
+            (SXMListing.searchWords[category ?? ""] ?? "") + " " + (SXMListing.searchWords[subcategory ?? ""] ?? "") + " " +
+            (subcategory ?? "") + (isForRent ? " rent rental rentals location locations louer" : "")
         return words.matches(text: text, own: own, terms: terms)
     }
 
@@ -439,6 +452,69 @@ struct SXMSearchWords {
         phrases = map.keys.filter { $0.contains(" ") }.sorted { $0.count > $1.count }
     }
 
+    private static func wordSet(_ text: String) -> Set<String> { Set(text.split(separator: " ").map(String.init)) }
+    static let rentWords = wordSet("rent rents rental rentals renting hire louer loue location locations loyer")
+    static let saleWords = wordSet("sale vendre vente buy acheter achat")
+    static let fillerWords = wordSet("a an the for in to of my de du des d la le les un une en pour")
+    static let carWords = wordSet("car cars auto autos automobile automobiles voiture voitures vehicle vehicles vehicule vehicules")
+    static let anyCarWords = wordSet("used new occasion neuf neuve second hand")
+    static let exactWords = wordSet("car cars auto autos automobile automobiles voiture voitures vehicle vehicles vehicule vehicules moto motos motorcycle motorcycles scooter scooters boat boats bateau bateaux jetski nautique house")
+    static let jobWords = wordSet("job jobs emploi emplois travail work hiring")
+    static let seekerWords = wordSet("looking seeking cherche recherche")
+    static let cvWords = wordSet("cv resume")
+    static let seekerSubs = wordSet("looking-work cv")
+    static let notJobOffers = wordSet("paid-job-post training")
+    // Just "car", "boat" or "scooter": hide its parts, trailers and repairs.
+    static let boatWords = wordSet("boat boats bateau bateaux")
+    static let motoWords = wordSet("scooter scooters moto motos motorcycle motorcycles motorbike motorbikes bike bikes velo velos bicycle bicycles")
+    static let carHidden = wordSet("vehicle-trailers auto-parts car-accessories truck-parts mechanic auto-body-repair towing car-installations car-wash vehicle-import dealer-account")
+    static let boatHidden = wordSet("jet-ski-sale marine-trailer marine-parts marine-service")
+    static let motoHidden = wordSet("motorbike-parts helmets-gear scooter-mechanic")
+    static let plainHiddenCats = wordSet("serv tourism transport")
+    static let rentalExtraSubs = wordSet("rental-concierge rental-tour rental-other")
+
+    /// "car" means a car to buy, "car rental" a car to rent; "job" companies hiring. Same rules as the website's refineSearch().
+    static func refineSearch(_ list: [SXMListing], query: String, inRentals: Bool) -> [SXMListing] {
+        let words: [String] = normalize(query).split(separator: " ").map(String.init).filter { !fillerWords.contains($0) }
+        if words.isEmpty { return list }
+        func has(_ set: Set<String>) -> Bool { words.contains { set.contains($0) } }
+        if inRentals || has(rentWords) { return list.filter { !$0.isForSale } }
+        let buying: Bool = has(saleWords)
+        let job: Bool = has(jobWords)
+        let seeker: Bool = has(cvWords) || (job && has(seekerWords))
+        let onlyJob: Bool = words.allSatisfy { jobWords.contains($0) }
+        var vehicleWords: Set<String> = []
+        var hidden: Set<String> = []
+        if has(carWords) {
+            vehicleWords = carWords
+            hidden = carHidden
+        } else if has(boatWords) {
+            vehicleWords = boatWords
+            hidden = boatHidden
+        } else if has(motoWords) {
+            vehicleWords = motoWords
+            hidden = motoHidden
+        }
+        let vehicle: Bool = !vehicleWords.isEmpty
+        let plain: Bool = vehicle && words.allSatisfy { vehicleWords.contains($0) || saleWords.contains($0) || anyCarWords.contains($0) }
+        let kept: [SXMListing] = list.filter { l in
+            let sub: String = l.subcategory ?? ""
+            let cat: String = l.category ?? ""
+            if seeker { return seekerSubs.contains(sub) }
+            if job && seekerSubs.contains(sub) { return false }
+            if onlyJob && (cat != "job" || notJobOffers.contains(sub)) { return false }
+            if l.isForRent {
+                if buying { return false }
+                if vehicle && cat != "immo" { return false }
+                if cat == "locvoit" && !rentalExtraSubs.contains(sub) { return false }
+            }
+            if plain && (plainHiddenCats.contains(cat) || hidden.contains(sub)) { return false }
+            return true
+        }
+        // Nothing else found (a rental company's name, a model nobody sells): its rentals beat an empty page.
+        return kept.isEmpty ? list : kept
+    }
+
     /// Lowercase, no accents, only letters and digits: the same text the website searches.
     static func normalize(_ text: String) -> String {
         let folded = text.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil).lowercased()
@@ -454,13 +530,29 @@ struct SXMSearchWords {
             out.append(p)
             q = q.replacingOccurrences(of: " \(p) ", with: " ")
         }
-        return out + q.split(separator: " ").map(String.init)
+        let all: [String] = out + q.split(separator: " ").map(String.init)
+        // "the car", "sofa for sale": little words and "for sale" are not looked for in the listing.
+        // "looking for work" keeps "work": refineSearch() puts the job seekers first.
+        let job: Bool = all.contains { Self.jobWords.contains($0) }
+        let skipped: Set<String> = Self.fillerWords.union(Self.saleWords).union(job ? Self.seekerWords : [])
+        let useful: [String] = all.filter { term in
+            term.split(separator: " ").map(String.init).contains { !skipped.contains($0) }
+        }
+        return useful.isEmpty ? all : useful
     }
 
     func alternatives(_ word: String) -> [String] {
         if let alts = translations[word] { return alts }
         if word.count > 3, word.hasSuffix("s") || word.hasSuffix("x") { return translations[String(word.dropLast())] ?? [] }
         return []
+    }
+
+    /// From the start of a word only: "table" must not find "comfortable". "car" must be the whole word, and so
+    /// must one or two letters ("ac", "tv"), or be followed by a number ("ps" finds "ps5").
+    static func found(_ term: String, in all: String) -> Bool {
+        if exactWords.contains(term) { return all.contains(" " + term + " ") }
+        if term.count < 3 { return all.range(of: " " + term + "[0-9]* ", options: .regularExpression) != nil }
+        return all.contains(" " + term)
     }
 
     /// `text` (listing + category words) and `own` (the seller's title and description) are already folded.
@@ -470,8 +562,7 @@ struct SXMSearchWords {
         let all = " " + Self.normalize(text) + " "
         let padded = " " + Self.normalize(own) + " "
         return terms.allSatisfy { term in
-            // From the start of a word only: "table" must not find "comfortable"; "car" not "carte".
-            all.contains(term == "car" ? " car " : " " + term) || alternatives(term).contains { alt in
+            Self.found(term, in: all) || alternatives(term).contains { alt in
                 padded.contains(" \(alt) ") || padded.contains(" \(alt)s ") || padded.contains(" \(alt)x ")
             }
         }
@@ -783,7 +874,10 @@ struct SXMBrowseView: View {
     private var shown: [SXMListing] {
         let terms = model.searchWords.terms(query)
         let source = model.showingSaved ? model.saved : model.listings
-        if !terms.isEmpty { return source.filter { $0.matches(terms, model.searchWords) } }
+        if !terms.isEmpty {
+            let found = source.filter { $0.matches(terms, model.searchWords) }
+            return model.showingSaved ? found : SXMSearchWords.refineSearch(found, query: query, inRentals: category == "locvoit")
+        }
         return source.filter { l in
             (category == nil || l.category == category) &&
             (showroomMode != .dealer || l.subcategory == "dealer-inventory") &&

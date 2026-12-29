@@ -2872,28 +2872,84 @@ function normalizeQuery(text){
     .trim();
 }
 
+// Broad words only: "sofa" or "phone" here would find every listing of the category. The precise words
+// come from the seller's text and its hidden keywords. Same tables and rules in the iOS and Android apps.
+const wordSet = text=>new Set(text.split(" "));
+const SEARCH_WORDS = {
+  voit:"vehicle vehicles vehicule vehicules car cars voiture voitures auto autos",
+  locvoit:"car cars voiture voitures",
+  immo:"property real estate immobilier",
+  elec:"electronics electronic electronique",
+  meub:"furniture meuble meubles",
+  menag:"appliance appliances electromenager",
+  mode:"fashion mode",
+  job:"job jobs emploi work travail hiring",
+  serv:"service services",
+  beauty:"beauty beaute",
+  pets:"pets animaux",
+  bat:"boat boats bateau bateaux nautique marine",
+  gaming:"gaming",
+  lois:"leisure loisirs",
+  billet:"tickets billetterie",
+  food:"food foods drinks alimentation boissons",
+  dining:"restaurant restaurants bar bars nightlife sorties",
+  tourism:"tour tours excursion excursions activity activities activite activites",
+  transport:"taxi taxis transfer transfers transfert transferts shuttle navette",
+  pro:"business gear materiel pro",
+  "scooter-sale":"scooter scooters moto motos motorcycle motorcycles motorbike motorbikes bike bikes",
+  "motorbike-sale":"scooter scooters moto motos motorcycle motorcycles motorbike motorbikes bike bikes",
+  "motorbike-parts":"scooter scooters moto motos motorcycle motorcycles motorbike motorbikes bike bikes",
+  "scooter-mechanic":"scooter scooters moto motos motorcycle motorcycles motorbike motorbikes bike bikes",
+  "looking-work":"looking for work job cherche recherche emploi travail cv resume",
+  cv:"looking for work job cherche recherche emploi travail cv resume",
+  "bicycle-sale":"velo velos bicycle bicycles bike bikes ebike vtt",
+  "bike-equipment":"velo velos bicycle bicycles bike bikes ebike vtt"
+};
+const RENT_WORDS = wordSet("rent rents rental rentals renting hire louer loue location locations loyer");
+const SALE_WORDS = wordSet("sale vendre vente buy acheter achat");
+const FILLER_WORDS = wordSet("a an the for in to of my de du des d la le les un une en pour");
+const CAR_WORDS = wordSet("car cars auto autos automobile automobiles voiture voitures vehicle vehicles vehicule vehicules");
+const ANY_CAR_WORDS = wordSet("used new occasion neuf neuve second hand");
+const EXACT_WORDS = wordSet("car cars auto autos automobile automobiles voiture voitures vehicle vehicles vehicule vehicules moto motos motorcycle motorcycles scooter scooters boat boats bateau bateaux jetski nautique house");
+const JOB_WORDS = wordSet("job jobs emploi emplois travail work hiring");
+const SEEKER_WORDS = wordSet("looking seeking cherche recherche");
+const CV_WORDS = wordSet("cv resume");
+const SEEKER_SUBS = wordSet("looking-work cv");
+const NOT_JOB_OFFERS = wordSet("paid-job-post training");
+// Just "car", "boat" or "scooter": hide its parts, trailers and repairs.
+const PLAIN_SEARCHES = [
+  {words:CAR_WORDS, hide:wordSet("vehicle-trailers auto-parts car-accessories truck-parts mechanic auto-body-repair towing car-installations car-wash vehicle-import dealer-account")},
+  {words:wordSet("boat boats bateau bateaux"), hide:wordSet("jet-ski-sale marine-trailer marine-parts marine-service")},
+  {words:wordSet("scooter scooters moto motos motorcycle motorcycles motorbike motorbikes bike bikes velo velos bicycle bicycles"), hide:wordSet("motorbike-parts helmets-gear scooter-mechanic")}
+];
+const PLAIN_HIDDEN_CATS = wordSet("serv tourism transport");
+const RENTAL_EXTRA_SUBS = wordSet("rental-concierge rental-tour rental-other");
+const isForRent = l=>l.cat === "locvoit" || /^(rent|vacation-rental|short-term|roommates|hotel-guesthouse|boat-rental)/.test(l.sub || "");
+const isForSale = l=>!isForRent(l) && /(^sale|-sale$|^dealer-inventory$|^new-)/.test(l.sub || "");
+
 function searchAliases(l){
-  const aliases = {
-    voit:"vehicle vehicles car cars voiture voitures auto autos camion truck trucks",
-    locvoit:"car cars voiture voitures rental rentals location louer",
-    scoot:"scooter scooters moto motos motorcycle motorcycles bike bikes",
-    bat:"boat boats bateau bateaux jet ski jetski nautique marine",
-    immo:"property real estate immobilier maison apartment appartement rent rental sale vendre louer",
-    elec:"electronics electronic phone phones laptop laptops ordinateur telephone",
-    meub:"home furniture maison meubles sofa canape table chair chaise",
-    menag:"appliance appliances electromenager frigo refrigerator washer washing",
-    job:"job jobs emploi work travail hiring cv resume",
-    serv:"service services cleaning plumber plumbing mechanic construction beauty",
-    dining:"restaurant restaurants bar bars pub beach club café cafe food truck nightlife sortie sorties",
-    tourism:"tour tours excursion excursions activité activités plongee snorkeling diving jet ski spa wellness",
-    transport:"taxi taxis transfert transferts airport aeroport chauffeur navette shuttle cruise croisiere",
-    food:"food foods drinks alimentation boisson meal repas"
-  };
-  const twoWheels = "scooter scooters moto motos motorcycle motorcycles motorbike motorbikes bike bikes";
-  const subAliases = {"scooter-sale":twoWheels, "motorbike-sale":twoWheels, "motorbike-parts":twoWheels,
-    "scooter-mechanic":twoWheels, "bike-equipment":"velo velos bicycle bicycles bike bikes",
-    "bicycle-sale":"velo velos vélo vélos bicycle bicycles bike bikes ebike e-bike vtt"};
-  return `${aliases[l.cat] || ""} ${subAliases[l.sub] || ""}`;
+  return `${SEARCH_WORDS[l.cat] || ""} ${SEARCH_WORDS[l.sub] || ""} ${isForRent(l) ? "rent rental rentals location locations louer" : ""}`;
+}
+
+// "car" means a car to buy, "car rental" a car to rent: never both together (owner, 2026-12-29). Same for
+// boats and motorbikes; "job" means companies hiring, "looking for work" or "cv" the job seekers.
+function refineSearch(list, query, inRentals){
+  const words = normalizeQuery(query).split(" ").filter(w=>w && !FILLER_WORDS.has(w));
+  if(!words.length) return list;
+  if(inRentals || words.some(w=>RENT_WORDS.has(w))) return list.filter(l=>!isForSale(l));
+  const buying = words.some(w=>SALE_WORDS.has(w)), job = words.some(w=>JOB_WORDS.has(w));
+  const seeker = words.some(w=>CV_WORDS.has(w)) || (job && words.some(w=>SEEKER_WORDS.has(w)));
+  const onlyJob = words.every(w=>JOB_WORDS.has(w));
+  const vehicle = PLAIN_SEARCHES.find(p=>words.some(w=>p.words.has(w)));
+  const plain = vehicle && words.every(w=>vehicle.words.has(w) || SALE_WORDS.has(w) || ANY_CAR_WORDS.has(w));
+  const kept = list.filter(l=>{
+    if(seeker) return SEEKER_SUBS.has(l.sub);
+    if(job && (SEEKER_SUBS.has(l.sub) || (onlyJob && (l.cat !== "job" || NOT_JOB_OFFERS.has(l.sub))))) return false;
+    if(isForRent(l) && (buying || (l.cat !== "immo" && vehicle) || (l.cat === "locvoit" && !RENTAL_EXTRA_SUBS.has(l.sub)))) return false;
+    return !(plain && (PLAIN_HIDDEN_CATS.has(l.cat) || vehicle.hide.has(l.sub)));
+  });
+  // Nothing else found (a rental company's name, a model nobody sells): its rentals beat an empty page.
+  return kept.length ? kept : list;
 }
 
 function subcatText(l){
@@ -2904,11 +2960,10 @@ function subcatText(l){
 }
 
 function listingSearchText(l){
-  const cat = CATS.find(c=>c.id===l.cat);
   const vehicle = l.vehicle || {};
   return normalizeQuery([
     l.t,l.tf,l.te,l.desc,l.desce,l.kw,l.area,l.side,
-    cat?.fr,cat?.en,l.cat,subcatText(l),searchAliases(l),
+    subcatText(l),searchAliases(l),
     vehicle.year,vehicle.color,vehicle.fuel,vehicle.transmission
   ].filter(Boolean).join(" "));
 }
@@ -2934,7 +2989,12 @@ function searchTerms(query){
   let q = ` ${normalizeQuery(query)} `;
   const terms = [];
   searchPhrases.forEach(phrase=>{ if(q.includes(` ${phrase} `)){ terms.push(phrase); q = q.split(` ${phrase} `).join(" "); } });
-  return terms.concat(q.split(" ").filter(Boolean));
+  const all = terms.concat(q.split(" ").filter(Boolean));
+  // "the car", "sofa for sale": little words and "for sale" are not looked for in the listing.
+  // "looking for work" keeps "work": refineSearch() puts the job seekers first.
+  const job = all.some(w=>JOB_WORDS.has(w));
+  const useful = all.filter(w=>!w.split(" ").every(x=>FILLER_WORDS.has(x) || SALE_WORDS.has(x) || (job && SEEKER_WORDS.has(x))));
+  return useful.length ? useful : all;
 }
 function searchTranslations(word){
   const alts = searchWordMap?.get(word) || (word.length > 3 && /[sx]$/.test(word) && searchWordMap?.get(word.slice(0, -1)));
@@ -2949,17 +3009,12 @@ function listingMatchesQuery(l, query){
   // every "Maison & meubles" listing through "maison").
   const padded = ` ${normalizeQuery([l.t, l.tf, l.te, l.desc, l.desce, l.kw].filter(Boolean).join(" "))} `;
   const tokens = new Set(hay.split(" ").filter(Boolean));
-  const exactCategoryWords = new Set([
-    "car","cars","auto","autos","voiture","voitures","vehicle","vehicles",
-    "moto","motos","motorcycle","motorcycles","scooter","scooters",
-    "boat","boats","bateau","bateaux","jetski","nautique"
-  ]);
   // A translation must be a whole word (plural allowed), so "ac" never matches "achat".
   const hasWord = w=>padded.includes(` ${w} `) || padded.includes(` ${w}s `) || padded.includes(` ${w}x `);
   // A word counts from its start only: "table" must not find "comfortable". One or two letters
   // ("ac", "tv") must be the whole word, or be followed by a number ("ps" finds "ps5").
   const startsWord = w=>w.length < 3 ? new RegExp(`(^| )${w}\\d*( |$)`).test(hay) : ` ${hay}`.includes(` ${w}`);
-  return words.every(word=>(exactCategoryWords.has(word) ? tokens.has(word) : startsWord(word)) ||
+  return words.every(word=>(EXACT_WORDS.has(word) ? tokens.has(word) : startsWord(word)) ||
     searchTranslations(word).some(hasWord));
 }
 
@@ -3164,7 +3219,8 @@ function render(){
   document.querySelectorAll("[data-market-category]").forEach(b=>b.setAttribute("aria-pressed", String(b.dataset.marketCategory === state.cat)));
   restoreListingsIfNeeded();
   // featured board
-  const matches = L.filter(passesFilters);
+  const found = L.filter(passesFilters);
+  const matches = state.q ? refineSearch(found, state.q, state.cat === "locvoit" || rentalSearch) : found;
   setHomeBusinesses(matches);
   drawBoard(matches);
   syncBoardNav();
@@ -3228,13 +3284,16 @@ function render(){
 }
 
 /* ---------------- INTERACTIONS ---------------- */
+let rentalSearch = false; // searched from the car rentals category
 function applySearch(e){
   if(e){
     e.preventDefault();
     e.stopPropagation();
   }
   restoreListingsIfNeeded();
-  state.q = document.getElementById("q").value.trim();
+  const q = document.getElementById("q").value.trim();
+  rentalSearch = state.cat === "locvoit" || (rentalSearch && q === state.q);
+  state.q = q;
   state.area = document.getElementById("area").value;
   state.cat = "all";
   state.subcat = "";
@@ -3264,6 +3323,8 @@ function applySearch(e){
   });
   return false;
 }
+// Emptying the box brings every listing back at once, without pressing Enter.
+document.getElementById("q")?.addEventListener("input", e=>{ if(!e.target.value.trim() && state.q) applySearch(); });
 function applyFilterSearch(){
   toggleFilters(false);
   state.sides.clear();

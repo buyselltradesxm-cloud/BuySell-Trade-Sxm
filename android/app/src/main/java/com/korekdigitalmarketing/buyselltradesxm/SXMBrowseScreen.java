@@ -53,36 +53,38 @@ final class SXMBrowseScreen extends ScrollView {
         "&seller_id=not.is.null&or=(status.is.null,status.in.(active,reserved))&order=is_boosted.desc.nullslast,created_at.desc&limit=300";
     // Public publishable key; protected writes continue through the signed-in WebView.
     private static final String PUBLIC_KEY = "sb_publishable_2EgfSBNrfE-5rIC2qS__tg_dCoEFyac";
-    // Same words as the website's searchAliases(), so "bike" finds a scooter filed under Vehicles.
+    // Same broad words as the website's SEARCH_WORDS (no "sofa" or "phone": they would find the whole category).
     private static final java.util.Map<String, String> SEARCH_WORDS = new java.util.HashMap<>();
     static {
         String[][] rows = {
-            {"voit", "vehicules vehicles vehicle car cars voiture voitures auto autos camion truck trucks"},
-            {"immo", "immobilier property real estate maison apartment appartement rent rental sale vendre louer"},
-            {"elec", "electronique electronics electronic phone phones laptop laptops ordinateur telephone"},
-            {"meub", "maison meubles home furniture sofa canape table chair chaise"},
-            {"mode", "mode fashion"},
-            {"job", "emploi jobs job work travail hiring cv resume"},
-            {"serv", "services service cleaning plumber plumbing mechanic construction beauty"},
-            {"pets", "animaux pets"},
-            {"bat", "bateaux boats boat bateau jet ski jetski nautique marine"},
+            {"voit", "vehicle vehicles vehicule vehicules car cars voiture voitures auto autos"},
+            {"locvoit", "car cars voiture voitures"},
+            {"immo", "property real estate immobilier"},
+            {"elec", "electronics electronic electronique"},
+            {"meub", "furniture meuble meubles"},
+            {"menag", "appliance appliances electromenager"},
+            {"mode", "fashion mode"},
+            {"job", "job jobs emploi work travail hiring"},
+            {"serv", "service services"},
+            {"beauty", "beauty beaute"},
+            {"pets", "pets animaux"},
+            {"bat", "boat boats bateau bateaux nautique marine"},
             {"gaming", "gaming"},
-            {"beauty", "beaute beauty"},
-            {"scoot", "motos scooters motorcycles scooter moto motorcycle bike bikes"},
-            {"locvoit", "locations de voitures car rentals cars voiture rental location louer"},
-            {"menag", "electromenager appliances appliance frigo refrigerator washer washing"},
-            {"dining", "restaurants bars sorties nightlife restaurant bar pub beach club cafe food truck sortie"},
-            {"tourism", "excursions activites tours activities tour excursion activite plongee snorkeling diving jet ski spa wellness"},
-            {"transport", "taxis transferts transfers taxi transfert airport aeroport chauffeur navette shuttle cruise croisiere"},
-            {"food", "alimentation boissons food drinks foods boisson meal repas"},
-            {"lois", "loisirs leisure"},
-            {"billet", "billetterie tickets"},
-            {"pro", "materiel pro business gear"},
+            {"lois", "leisure loisirs"},
+            {"billet", "tickets billetterie"},
+            {"food", "food foods drinks alimentation boissons"},
+            {"dining", "restaurant restaurants bar bars nightlife sorties"},
+            {"tourism", "tour tours excursion excursions activity activities activite activites"},
+            {"transport", "taxi taxis transfer transfers transfert transferts shuttle navette"},
+            {"pro", "business gear materiel pro"},
             {"scooter-sale", "scooter scooters moto motos motorcycle motorcycles motorbike motorbikes bike bikes"},
             {"motorbike-sale", "scooter scooters moto motos motorcycle motorcycles motorbike motorbikes bike bikes"},
             {"motorbike-parts", "scooter scooters moto motos motorcycle motorcycles motorbike motorbikes bike bikes"},
             {"scooter-mechanic", "scooter scooters moto motos motorcycle motorcycles motorbike motorbikes bike bikes"},
-            {"bike-equipment", "velo velos bicycle bicycles bike bikes"}
+            {"looking-work", "looking for work job cherche recherche emploi travail cv resume"},
+            {"cv", "looking for work job cherche recherche emploi travail cv resume"},
+            {"bicycle-sale", "velo velos bicycle bicycles bike bikes ebike vtt"},
+            {"bike-equipment", "velo velos bicycle bicycles bike bikes ebike vtt"}
         };
         for (String[] row : rows) SEARCH_WORDS.put(row[0], row[1]);
     }
@@ -124,7 +126,13 @@ final class SXMBrowseScreen extends ScrollView {
         List<String> terms = new ArrayList<>();
         for (String p : PHRASES) if (q.contains(" " + p + " ")) { terms.add(p); q = q.replace(" " + p + " ", " "); }
         for (String w : q.trim().split(" ")) if (!w.isEmpty()) terms.add(w);
-        return terms.toArray(new String[0]);
+        // "the car", "sofa for sale": little words and "for sale" are not looked for in the listing.
+        // "looking for work" keeps "work": refineSearch() puts the job seekers first.
+        boolean job = anyIn(terms, JOB_WORDS);
+        List<String> useful = new ArrayList<>();
+        for (String t : terms) for (String w : t.split(" "))
+            if (!FILLER_WORDS.contains(w) && !SALE_WORDS.contains(w) && !(job && SEEKER_WORDS.contains(w))) { useful.add(t); break; }
+        return (useful.isEmpty() ? terms : useful).toArray(new String[0]);
     }
     static List<String> translations(String word) {
         List<String> alts = TRANSLATIONS.get(word);
@@ -139,17 +147,75 @@ final class SXMBrowseScreen extends ScrollView {
         String translated = l.isNull(key) ? "" : l.optString(key, "").trim();
         return translated.isEmpty() ? l.optString("title", "") : translated;
     }
+    private static Set<String> wordSet(String text) { return new HashSet<>(java.util.Arrays.asList(text.split(" "))); }
+    private static final Set<String> RENT_WORDS = wordSet("rent rents rental rentals renting hire louer loue location locations loyer");
+    private static final Set<String> SALE_WORDS = wordSet("sale vendre vente buy acheter achat");
+    private static final Set<String> FILLER_WORDS = wordSet("a an the for in to of my de du des d la le les un une en pour");
+    private static final Set<String> CAR_WORDS = wordSet("car cars auto autos automobile automobiles voiture voitures vehicle vehicles vehicule vehicules");
+    private static final Set<String> ANY_CAR_WORDS = wordSet("used new occasion neuf neuve second hand");
+    private static final Set<String> EXACT_WORDS = wordSet("car cars auto autos automobile automobiles voiture voitures vehicle vehicles vehicule vehicules moto motos motorcycle motorcycles scooter scooters boat boats bateau bateaux jetski nautique house");
+    private static final Set<String> JOB_WORDS = wordSet("job jobs emploi emplois travail work hiring");
+    private static final Set<String> SEEKER_WORDS = wordSet("looking seeking cherche recherche");
+    private static final Set<String> CV_WORDS = wordSet("cv resume");
+    private static final Set<String> SEEKER_SUBS = wordSet("looking-work cv");
+    private static final Set<String> NOT_JOB_OFFERS = wordSet("paid-job-post training");
+    // Just "car", "boat" or "scooter": {its words, the parts, trailers and repairs to hide}.
+    private static final List<List<Set<String>>> PLAIN_SEARCHES = java.util.Arrays.asList(
+        java.util.Arrays.asList(CAR_WORDS, wordSet("vehicle-trailers auto-parts car-accessories truck-parts mechanic auto-body-repair towing car-installations car-wash vehicle-import dealer-account")),
+        java.util.Arrays.asList(wordSet("boat boats bateau bateaux"), wordSet("jet-ski-sale marine-trailer marine-parts marine-service")),
+        java.util.Arrays.asList(wordSet("scooter scooters moto motos motorcycle motorcycles motorbike motorbikes bike bikes velo velos bicycle bicycles"), wordSet("motorbike-parts helmets-gear scooter-mechanic")));
+    private static final Set<String> PLAIN_HIDDEN_CATS = wordSet("serv tourism transport");
+    private static final Set<String> RENTAL_EXTRA_SUBS = wordSet("rental-concierge rental-tour rental-other");
+    static String sub(JSONObject l) { return l.isNull("subcategory") ? "" : l.optString("subcategory"); }
+    static boolean isForRent(JSONObject l) {
+        return l.optString("category").equals("locvoit") || sub(l).matches("^(rent|vacation-rental|short-term|roommates|hotel-guesthouse|boat-rental).*");
+    }
+    static boolean isForSale(JSONObject l) {
+        String sub = sub(l);
+        return !isForRent(l) && (sub.startsWith("sale") || sub.endsWith("-sale") || sub.equals("dealer-inventory") || sub.startsWith("new-"));
+    }
+    private static boolean anyIn(List<String> words, Set<String> set) { for (String w : words) if (set.contains(w)) return true; return false; }
+    /** "car" means a car to buy, "car rental" a car to rent; "job" companies hiring. Same rules as the website's refineSearch(). */
+    static List<JSONObject> refineSearch(List<JSONObject> list, String query, boolean inRentals) {
+        List<String> words = new ArrayList<>();
+        for (String w : searchText(query).split(" ")) if (!w.isEmpty() && !FILLER_WORDS.contains(w)) words.add(w);
+        if (words.isEmpty()) return list;
+        boolean renting = inRentals || anyIn(words, RENT_WORDS), buying = anyIn(words, SALE_WORDS), job = anyIn(words, JOB_WORDS);
+        boolean seeker = anyIn(words, CV_WORDS) || (job && anyIn(words, SEEKER_WORDS));
+        boolean onlyJob = JOB_WORDS.containsAll(words);
+        List<Set<String>> vehicle = null;
+        for (List<Set<String>> p : PLAIN_SEARCHES) if (vehicle == null && anyIn(words, p.get(0))) vehicle = p;
+        boolean plain = vehicle != null;
+        if (plain) for (String w : words)
+            if (!vehicle.get(0).contains(w) && !SALE_WORDS.contains(w) && !ANY_CAR_WORDS.contains(w)) plain = false;
+        List<JSONObject> kept = new ArrayList<>();
+        for (JSONObject l : list) {
+            if (renting) { if (!isForSale(l)) kept.add(l); continue; }
+            String category = l.optString("category"), sub = sub(l);
+            if (seeker) { if (SEEKER_SUBS.contains(sub)) kept.add(l); continue; }
+            if (job && (SEEKER_SUBS.contains(sub) || (onlyJob && (!category.equals("job") || NOT_JOB_OFFERS.contains(sub))))) continue;
+            if (isForRent(l) && (buying || (!category.equals("immo") && vehicle != null) ||
+                (category.equals("locvoit") && !RENTAL_EXTRA_SUBS.contains(sub)))) continue;
+            if (plain && (PLAIN_HIDDEN_CATS.contains(category) || vehicle.get(1).contains(sub))) continue;
+            kept.add(l);
+        }
+        // Nothing else found (a rental company's name, a model nobody sells): its rentals beat an empty page.
+        return renting || !kept.isEmpty() ? kept : list;
+    }
     static boolean matchesSearch(JSONObject l, String[] terms) {
         // search_keywords: hidden French + English words from the listing-keywords function (never shown).
         String text = fold(displayTitle(l, true) + " " + displayTitle(l, false) + " " + l.optString("title") + " " + l.optString("description") + " " + l.optString("area") + " " + keywords(l)) + " " +
-            SEARCH_WORDS.getOrDefault(l.optString("category"), "") + " " + SEARCH_WORDS.getOrDefault(l.optString("subcategory"), "");
+            SEARCH_WORDS.getOrDefault(l.optString("category"), "") + " " + SEARCH_WORDS.getOrDefault(sub(l), "") + " " + sub(l) + (isForRent(l) ? " rent rental rentals location locations louer" : "");
         String all = " " + searchText(text) + " ";
         // Translations only look at the seller's own words, so "house" does not find every
         // "Maison & meubles" listing through "maison".
         String padded = " " + searchText(displayTitle(l, true) + " " + displayTitle(l, false) + " " + l.optString("title") + " " + l.optString("description") + " " + keywords(l)) + " ";
         for (String term : terms) {
-            // From the start of a word only: "table" must not find "comfortable"; "car" not "carte".
-            if (all.contains(term.equals("car") ? " car " : " " + term)) continue;
+            // From the start of a word only: "table" must not find "comfortable". "car" must be the whole word, and so
+            // must one or two letters ("ac", "tv"), or be followed by a number ("ps" finds "ps5").
+            if (EXACT_WORDS.contains(term) ? all.contains(" " + term + " ")
+                : term.length() < 3 ? java.util.regex.Pattern.compile(" " + term + "\\d* ").matcher(all).find()
+                : all.contains(" " + term)) continue;
             boolean translated = false;
             // A translation must be a whole word (plural allowed), so "ac" never matches "achat".
             for (String alt : translations(term))
@@ -1192,6 +1258,7 @@ final class SXMBrowseScreen extends ScrollView {
             if (!savedOnly && !kindMatches(l)) continue;
             shown.add(l);
         }
+        if (searching && !savedOnly) shown = refineSearch(shown, search.getText().toString(), category.equals("locvoit"));
         String showroom = searching ? "" : showroomMode();
         businessSlots.clear();
         feedSlots.clear();

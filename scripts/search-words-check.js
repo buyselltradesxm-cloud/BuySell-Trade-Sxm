@@ -49,6 +49,50 @@ const cases = [
   ['aparment', {t:'Studio, bel appartement', cat:'immo'}, true],
   ['iphnoe', {t:'iPhone 16', cat:'elec'}, true],
   ['i phone', {t:'Samsung Galaxy', cat:'elec'}, false],
+  // A category's broad words must not name one precise item
+  ['sofa', {t:'Buffet ancien', cat:'meub'}, false],
+  ['phone', {t:'Security camera', cat:'elec', sub:'cameras'}, false],
+  ['plumber', {t:'Babysitting', cat:'serv'}, false],
+  ['truck', {t:'Suzuki Swift', cat:'voit', sub:'car-sale'}, false],
+  ['maison', {t:'Buffet ancien', cat:'meub'}, false],
+  ['scooter', {t:'BMX', cat:'scoot', sub:'bicycle-sale'}, false],
+  ['sofa for sale', {t:'Grey sofa', cat:'meub'}, true],
+];
+
+// Cars to buy and cars to rent are never mixed. [query, in the rentals category, listings that must show]
+const stock = [
+  {id:'swift', t:'Suzuki Swift', cat:'voit', sub:'car-sale'},
+  {id:'dealer', t:'Kia Rio', cat:'voit', sub:'dealer-inventory'},
+  {id:'bumper', t:'Suzuki bumper', kw:'car parts', cat:'voit', sub:'auto-parts'},
+  {id:'garage', t:'Car repair', cat:'serv', sub:'mechanic-service'},
+  {id:'hire', t:'Suzuki Jimny', cat:'locvoit', sub:'rental-car'},
+  {id:'jeep', t:'Jeep Wrangler', desc:'Sunny Rentals', cat:'locvoit', sub:'rental-car'},
+  {id:'tour', t:'Island tour', cat:'locvoit', sub:'rental-tour'},
+  {id:'flat', t:'Apartment', cat:'immo', sub:'rent-apartment'},
+  {id:'condo', t:'Apartment', cat:'immo', sub:'sale-apartment'},
+  {id:'van', t:'Renault Trafic', cat:'voit', sub:'van-sale'},
+  {id:'sail', t:'Lagoon 42', cat:'bat', sub:'boat-sale'},
+  {id:'trailer', t:'Trailer', kw:'boat trailer', cat:'bat', sub:'marine-trailer'},
+  {id:'charter', t:'Day charter', cat:'bat', sub:'boat-rental'},
+  {id:'trip', t:'Sunset boat trip', cat:'tourism', sub:'boat-trips'},
+  {id:'vespa', t:'Vespa 125', cat:'scoot', sub:'scooter-sale'},
+  {id:'bmx', t:'BMX', cat:'scoot', sub:'bicycle-sale'},
+  {id:'exhaust', t:'Exhaust', kw:'scooter parts', cat:'scoot', sub:'motorbike-parts'},
+  {id:'quad', t:'Scooter per day', cat:'locvoit', sub:'rental-other'},
+  {id:'waiter', t:'Waiter wanted', cat:'job', sub:'hospitality'},
+  {id:'anna', t:'Experienced waiter', cat:'job', sub:'looking-work'},
+  {id:'laptop', t:'Laptop, works great', cat:'elec', sub:'laptops'},
+];
+const separated = [
+  ['car', false, 'swift dealer van'], ['the car', false, 'swift dealer van'], ['voiture à vendre', false, 'swift dealer van'],
+  ['Suzuki', false, 'swift bumper'], ['car parts', false, 'bumper'],
+  ['car rental', false, 'hire jeep tour quad'], ['location voiture', false, 'hire jeep tour quad'], ['suzuki', true, 'bumper hire'],
+  ['jeep', false, 'jeep'], ['sunny', false, 'jeep'], ['island tour', false, 'tour trip'],
+  ['apartment', false, 'flat condo'], ['apartment for rent', false, 'flat'], ['apartment for sale', false, 'condo'],
+  ['boat', false, 'sail'], ['bateau à vendre', false, 'sail'], ['boat rental', false, 'charter'], ['boat trailer', false, 'trailer'], ['boat trip', false, 'trip'],
+  ['scooter', false, 'vespa'], ['bike', false, 'vespa bmx'], ['scooter parts', false, 'exhaust'], ['scooter rental', false, 'quad'],
+  ['job', false, 'waiter'], ['emploi', false, 'waiter'], ['waiter job', false, 'waiter'], ['waiter', false, 'waiter anna'],
+  ['looking for work', false, 'anna'], ['cherche emploi', false, 'anna'], ['cv', false, 'anna'],
 ];
 
 (async()=>{
@@ -60,6 +104,14 @@ const cases = [
     await p.waitForFunction(()=>typeof searchWordMap !== 'undefined' && searchWordMap && searchWordMap.size > 0, null, {timeout:15000});
     const got = await p.evaluate(cases=>cases.map(([q, l])=>listingMatchesQuery({desc:'', area:'Marigot', ...l}, q)), cases);
     cases.forEach(([q, l, want], i)=>assert.strictEqual(got[i], want, `${page}: "${q}" vs "${l.t}" should be ${want}`));
+    const shown = await p.evaluate(([stock, qs])=>qs.map(([q, inRentals])=>refineSearch(
+      stock.filter(l=>listingMatchesQuery({desc:'', area:'Marigot', ...l}, q)), q, inRentals).map(l=>l.id).join(' ')), [stock, separated]);
+    separated.forEach(([q, inRentals, want], i)=>assert.strictEqual(shown[i], want, `${page}: "${q}"${inRentals ? ' in rentals' : ''}`));
+    // The real search box: a search, then an emptied box brings everything back without Enter.
+    await p.fill('#q', 'zzzz'); await p.press('#q', 'Enter');
+    assert.strictEqual(await p.evaluate(()=>state.q), 'zzzz');
+    await p.fill('#q', '');
+    assert.strictEqual(await p.evaluate(()=>state.q), '', `${page}: emptied box clears the search`);
     await p.close();
     console.log(`${page}: ${cases.length} French/English search cases passed`);
   }
