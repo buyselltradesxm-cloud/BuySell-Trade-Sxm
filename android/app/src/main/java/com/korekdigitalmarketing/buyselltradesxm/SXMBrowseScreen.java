@@ -165,10 +165,15 @@ final class SXMBrowseScreen extends ScrollView {
         java.util.Arrays.asList(wordSet("boat boats bateau bateaux"), wordSet("jet-ski-sale marine-trailer marine-parts marine-service")),
         java.util.Arrays.asList(wordSet("scooter scooters moto motos motorcycle motorcycles motorbike motorbikes bike bikes velo velos bicycle bicycles"), wordSet("motorbike-parts helmets-gear scooter-mechanic")));
     private static final Set<String> PLAIN_HIDDEN_CATS = wordSet("serv tourism transport");
-    private static final Set<String> RENTAL_EXTRA_SUBS = wordSet("rental-concierge rental-tour rental-other");
+    private static final Set<String> RENTAL_EXTRA_SUBS = wordSet("rental-concierge rental-tour");
     static String sub(JSONObject l) { return l.isNull("subcategory") ? "" : l.optString("subcategory"); }
     static boolean isForRent(JSONObject l) {
         return l.optString("category").equals("locvoit") || sub(l).matches("^(rent|vacation-rental|short-term|roommates|hotel-guesthouse|boat-rental).*");
+    }
+    /** Cars, boats and scooters to rent: shown only to someone who asks for a rental (owner, 2026-12-29). Homes show both. */
+    static boolean isRentalPost(JSONObject l) {
+        String category = l.optString("category");
+        return isForRent(l) && (category.equals("locvoit") || category.equals("bat")) && !RENTAL_EXTRA_SUBS.contains(sub(l));
     }
     static boolean isForSale(JSONObject l) {
         String sub = sub(l);
@@ -188,22 +193,21 @@ final class SXMBrowseScreen extends ScrollView {
         boolean plain = vehicle != null;
         if (plain) for (String w : words)
             if (!vehicle.get(0).contains(w) && !SALE_WORDS.contains(w) && !ANY_CAR_WORDS.contains(w)) plain = false;
-        // "toyota": the rental shows unless a Toyota is really for sale; a repair ad must not hide it.
-        boolean carForSale = false;
-        for (JSONObject l : list) if (l.optString("category").equals("voit") && isForSale(l)) carForSale = true;
         List<JSONObject> kept = new ArrayList<>();
         for (JSONObject l : list) {
             if (renting) { if (!isForSale(l)) kept.add(l); continue; }
             String category = l.optString("category"), sub = sub(l);
             if (seeker) { if (SEEKER_SUBS.contains(sub)) kept.add(l); continue; }
             if (job && (SEEKER_SUBS.contains(sub) || (onlyJob && (!category.equals("job") || NOT_JOB_OFFERS.contains(sub))))) continue;
-            if (isForRent(l) && (buying || (!category.equals("immo") && vehicle != null) ||
-                (carForSale && category.equals("locvoit") && !RENTAL_EXTRA_SUBS.contains(sub)))) continue;
+            if (isForRent(l) && (buying || (!category.equals("immo") && vehicle != null) || isRentalPost(l))) continue;
             if (plain && (PLAIN_HIDDEN_CATS.contains(category) || vehicle.get(1).contains(sub))) continue;
             kept.add(l);
         }
-        // Nothing else found (a rental company's name, a model nobody sells): its rentals beat an empty page.
-        return renting || !kept.isEmpty() ? kept : list;
+        if (renting || !kept.isEmpty()) return kept;
+        // Nothing left: the closest results, but never a rental, nor a spray "job" for someone who wants work.
+        for (JSONObject l : list)
+            if (!isRentalPost(l) && (l.optString("category").equals("job") || !(seeker || onlyJob))) kept.add(l);
+        return kept;
     }
     static boolean matchesSearch(JSONObject l, String[] terms) {
         // search_keywords: hidden French + English words from the listing-keywords function (never shown).
@@ -1261,6 +1265,11 @@ final class SXMBrowseScreen extends ScrollView {
             if (!savedOnly && !kindMatches(l)) continue;
             shown.add(l);
         }
+        boolean rentalsFound = false, onlyCars = true;
+        if (searching && !savedOnly) for (JSONObject l : shown) if (isRentalPost(l)) {
+            rentalsFound = true;
+            if (!sub(l).equals("rental-car") && !sub(l).equals("rental-vip")) onlyCars = false;
+        }
         if (searching && !savedOnly) shown = refineSearch(shown, search.getText().toString(), category.equals("locvoit"));
         String showroom = searching ? "" : showroomMode();
         businessSlots.clear();
@@ -1287,12 +1296,22 @@ final class SXMBrowseScreen extends ScrollView {
             grid.addView(agencyEntry("estate"), entryParams);
         }
         if (shown.isEmpty()) {
-            TextView empty = label(french ? "Aucune annonce ici pour le moment. Essayez un autre quartier ou une autre catégorie." :
+            TextView empty = label(rentalsFound ? (french ? "Personne n'en vend pour le moment." : "Nobody is selling this right now.") :
+                french ? "Aucune annonce ici pour le moment. Essayez un autre quartier ou une autre catégorie." :
                 "Nothing here yet. Try another area or category.", 15, false);
             empty.setTextColor(Color.rgb(89, 110, 111));
             empty.setPadding(dp(18), dp(22), dp(18), dp(22));
             empty.setBackground(shape(Color.WHITE, 15));
             grid.addView(empty);
+            if (rentalsFound) {
+                TextView rentals = button(onlyCars ? (french ? "Voir les voitures à louer" : "See cars to rent") : (french ? "Voir les locations" : "See rentals"));
+                rentals.setOnClickListener(v -> {
+                    search.setText(search.getText().toString().trim() + (french ? " location" : " rental"));
+                    search.setSelection(search.length());
+                });
+                LinearLayout.LayoutParams rentalsParams = new LinearLayout.LayoutParams(-1, dp(48)); rentalsParams.topMargin = dp(12);
+                grid.addView(rentals, rentalsParams);
+            }
             if (savedOnly) addSavedAd();
             return;
         }

@@ -2923,8 +2923,10 @@ const PLAIN_SEARCHES = [
   {words:wordSet("scooter scooters moto motos motorcycle motorcycles motorbike motorbikes bike bikes velo velos bicycle bicycles"), hide:wordSet("motorbike-parts helmets-gear scooter-mechanic")}
 ];
 const PLAIN_HIDDEN_CATS = wordSet("serv tourism transport");
-const RENTAL_EXTRA_SUBS = wordSet("rental-concierge rental-tour rental-other");
+const RENTAL_EXTRA_SUBS = wordSet("rental-concierge rental-tour");
 const isForRent = l=>l.cat === "locvoit" || /^(rent|vacation-rental|short-term|roommates|hotel-guesthouse|boat-rental)/.test(l.sub || "");
+// Cars, boats and scooters to rent: shown only to someone who asks for a rental (owner, 2026-12-29). Homes show both.
+const isRentalPost = l=>isForRent(l) && (l.cat === "locvoit" || l.cat === "bat") && !RENTAL_EXTRA_SUBS.has(l.sub);
 const isForSale = l=>!isForRent(l) && /(^sale|-sale$|^dealer-inventory$|^new-)/.test(l.sub || "");
 
 function searchAliases(l){
@@ -2942,16 +2944,14 @@ function refineSearch(list, query, inRentals){
   const onlyJob = words.every(w=>JOB_WORDS.has(w));
   const vehicle = PLAIN_SEARCHES.find(p=>words.some(w=>p.words.has(w)));
   const plain = vehicle && words.every(w=>vehicle.words.has(w) || SALE_WORDS.has(w) || ANY_CAR_WORDS.has(w));
-  // "toyota": the rental shows unless a Toyota is really for sale; a repair ad must not hide it.
-  const carForSale = list.some(l=>l.cat === "voit" && isForSale(l));
   const kept = list.filter(l=>{
     if(seeker) return SEEKER_SUBS.has(l.sub);
     if(job && (SEEKER_SUBS.has(l.sub) || (onlyJob && (l.cat !== "job" || NOT_JOB_OFFERS.has(l.sub))))) return false;
-    if(isForRent(l) && (buying || (l.cat !== "immo" && vehicle) || (carForSale && l.cat === "locvoit" && !RENTAL_EXTRA_SUBS.has(l.sub)))) return false;
+    if(isForRent(l) && (buying || (l.cat !== "immo" && vehicle) || isRentalPost(l))) return false;
     return !(plain && (PLAIN_HIDDEN_CATS.has(l.cat) || vehicle.hide.has(l.sub)));
   });
-  // Nothing else found (a rental company's name, a model nobody sells): its rentals beat an empty page.
-  return kept.length ? kept : list;
+  // Nothing left: the closest results, but never a rental, nor a spray "job" for someone who wants work.
+  return kept.length ? kept : list.filter(l=>!isRentalPost(l) && (l.cat === "job" || !(seeker || onlyJob)));
 }
 
 function subcatText(l){
@@ -3244,7 +3244,7 @@ function render(){
   const agencyEntry = typeof agencyEntryHTML === "function" ? agencyEntryHTML(state.cat) : "";
   grid.innerHTML = showroom ? agencyEntry + showroomHTML(gridList) : gridList.length
     ? agencyEntry + showroomEntry + gridCardsHTML(0, Math.min(gridShown, gridList.length)) + gridMoreHTML()
-    : `<div class="no-results"><b>${t().noneT}</b>${t().noneB}</div>${L.length ? "" : categoryGuideHTML()}`;
+    : `<div class="no-results"><b>${t().noneT}</b>${state.q && found.some(isRentalPost) ? rentalsButtonHTML(found.filter(isRentalPost)) : t().noneB}</div>${L.length ? "" : categoryGuideHTML()}`;
   window.SearchAlerts?.renderCta?.(gridList.length);
 
   document.getElementById("count").innerHTML =
@@ -3286,6 +3286,16 @@ function render(){
 }
 
 /* ---------------- INTERACTIONS ---------------- */
+// Only rentals match: say so and keep them one tap away.
+function rentalsButtonHTML(rentals){
+  const fr = state.lang === "fr", cars = rentals.every(l=>l.sub === "rental-car" || l.sub === "rental-vip");
+  return `${fr ? "Personne n'en vend pour le moment." : "Nobody is selling this right now."}<br><button class="grid-more" type="button" style="margin-top:16px" data-click="searchRentals">${
+    cars ? (fr ? "Voir les voitures à louer" : "See cars to rent") : (fr ? "Voir les locations" : "See rentals")}</button>`;
+}
+function searchRentals(){
+  document.getElementById("q").value = `${state.q} ${state.lang === "fr" ? "location" : "rental"}`;
+  applySearch();
+}
 let rentalSearch = false; // searched from the car rentals category
 function applySearch(e){
   if(e){

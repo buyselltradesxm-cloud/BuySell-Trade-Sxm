@@ -195,6 +195,11 @@ struct SXMListing: Codable, Identifiable, Equatable {
         let starts: [String] = ["rent", "vacation-rental", "short-term", "roommates", "hotel-guesthouse", "boat-rental"]
         return starts.contains { sub.hasPrefix($0) }
     }
+    /// Cars, boats and scooters to rent: shown only to someone who asks for a rental (owner, 2026-12-29). Homes show both.
+    var isRentalPost: Bool {
+        if category != "locvoit" && category != "bat" { return false }
+        return isForRent && !SXMSearchWords.rentalExtraSubs.contains(subcategory ?? "")
+    }
     var isForSale: Bool {
         if isForRent { return false }
         let sub: String = subcategory ?? ""
@@ -471,7 +476,7 @@ struct SXMSearchWords {
     static let boatHidden = wordSet("jet-ski-sale marine-trailer marine-parts marine-service")
     static let motoHidden = wordSet("motorbike-parts helmets-gear scooter-mechanic")
     static let plainHiddenCats = wordSet("serv tourism transport")
-    static let rentalExtraSubs = wordSet("rental-concierge rental-tour rental-other")
+    static let rentalExtraSubs = wordSet("rental-concierge rental-tour")
 
     /// "car" means a car to buy, "car rental" a car to rent; "job" companies hiring. Same rules as the website's refineSearch().
     static func refineSearch(_ list: [SXMListing], query: String, inRentals: Bool) -> [SXMListing] {
@@ -497,8 +502,6 @@ struct SXMSearchWords {
         }
         let vehicle: Bool = !vehicleWords.isEmpty
         let plain: Bool = vehicle && words.allSatisfy { vehicleWords.contains($0) || saleWords.contains($0) || anyCarWords.contains($0) }
-        // "toyota": the rental shows unless a Toyota is really for sale; a repair ad must not hide it.
-        let carForSale: Bool = list.contains { $0.category == "voit" && $0.isForSale }
         let kept: [SXMListing] = list.filter { l in
             let sub: String = l.subcategory ?? ""
             let cat: String = l.category ?? ""
@@ -508,13 +511,18 @@ struct SXMSearchWords {
             if l.isForRent {
                 if buying { return false }
                 if vehicle && cat != "immo" { return false }
-                if carForSale && cat == "locvoit" && !rentalExtraSubs.contains(sub) { return false }
+                if l.isRentalPost { return false }
             }
             if plain && (plainHiddenCats.contains(cat) || hidden.contains(sub)) { return false }
             return true
         }
-        // Nothing else found (a rental company's name, a model nobody sells): its rentals beat an empty page.
-        return kept.isEmpty ? list : kept
+        if !kept.isEmpty { return kept }
+        // Nothing left: the closest results, but never a rental, nor a spray "job" for someone who wants work.
+        let wantsWork: Bool = seeker || onlyJob
+        return list.filter { l in
+            if l.isRentalPost { return false }
+            return l.category == "job" || !wantsWork
+        }
     }
 
     /// Lowercase, no accents, only letters and digits: the same text the website searches.
@@ -873,6 +881,17 @@ struct SXMBrowseView: View {
     /// Searching looks at every listing and puts the results right under the search box,
     /// above the keyboard: the banner and category/area filters step aside until the box is empty.
     private var searching: Bool { !model.searchWords.terms(query).isEmpty }
+    /// The rentals a search found but does not show: the empty page offers them behind a button.
+    private var hiddenRentals: [SXMListing] {
+        let terms = model.searchWords.terms(query)
+        if terms.isEmpty || model.showingSaved { return [] }
+        return model.listings.filter { $0.isRentalPost && $0.matches(terms, model.searchWords) }
+    }
+    private var rentalsLabel: String {
+        let cars: Bool = hiddenRentals.allSatisfy { $0.subcategory == "rental-car" || $0.subcategory == "rental-vip" }
+        if cars { return fr ? "Voir les voitures à louer" : "See cars to rent" }
+        return fr ? "Voir les locations" : "See rentals"
+    }
     private var shown: [SXMListing] {
         let terms = model.searchWords.terms(query)
         let source = model.showingSaved ? model.saved : model.listings
@@ -1048,6 +1067,10 @@ struct SXMBrowseView: View {
                             else {
                                 Image(systemName: model.showingSaved ? "heart" : "magnifyingglass").font(.largeTitle)
                                 Text(fr ? "Aucune annonce trouvée" : "No listings found").font(.headline)
+                                if !hiddenRentals.isEmpty {
+                                    Text(fr ? "Personne n'en vend pour le moment." : "Nobody is selling this right now.").font(.subheadline)
+                                    Button(rentalsLabel) { query += fr ? " location" : " rental" }.buttonStyle(.borderedProminent)
+                                }
                                 Button(fr ? "Effacer les filtres" : "Clear filters") { query = ""; category = nil; side = nil; area = nil }
                             }
                         }.foregroundColor(ink).frame(maxWidth: .infinity).padding(24)

@@ -74,7 +74,7 @@ const stock = [
   {id:'van', t:'Renault Trafic', cat:'voit', sub:'van-sale'},
   {id:'sail', t:'Lagoon 42', cat:'bat', sub:'boat-sale'},
   {id:'trailer', t:'Trailer', kw:'boat trailer', cat:'bat', sub:'marine-trailer'},
-  {id:'charter', t:'Day charter', cat:'bat', sub:'boat-rental'},
+  {id:'charter', t:'Lagoon day charter', cat:'bat', sub:'boat-rental'},
   {id:'trip', t:'Sunset boat trip', cat:'tourism', sub:'boat-trips'},
   {id:'vespa', t:'Vespa 125', cat:'scoot', sub:'scooter-sale'},
   {id:'bmx', t:'BMX', cat:'scoot', sub:'bicycle-sale'},
@@ -88,9 +88,9 @@ const separated = [
   ['car', false, 'swift dealer van'], ['the car', false, 'swift dealer van'], ['voiture à vendre', false, 'swift dealer van'],
   ['Suzuki', false, 'swift bumper'], ['car parts', false, 'bumper'],
   ['car rental', false, 'hire jeep hilux tour quad'], ['location voiture', false, 'hire jeep hilux tour quad'], ['suzuki', true, 'bumper hire'],
-  ['toyota', false, 'garage hilux'], ['jeep', false, 'jeep'], ['sunny', false, 'jeep'], ['island tour', false, 'tour trip'],
+  ['toyota', false, 'garage'], ['jeep', false, ''], ['sunny', false, ''], ['jeep', true, 'jeep'], ['jeep rental', false, 'jeep'], ['island tour', false, 'tour trip'],
   ['apartment', false, 'flat condo'], ['apartment for rent', false, 'flat'], ['apartment for sale', false, 'condo'],
-  ['boat', false, 'sail'], ['bateau à vendre', false, 'sail'], ['boat rental', false, 'charter'], ['boat trailer', false, 'trailer'], ['boat trip', false, 'trip'],
+  ['boat', false, 'sail'], ['bateau à vendre', false, 'sail'], ['boat rental', false, 'charter'], ['boat trailer', false, 'trailer'], ['lagoon', false, 'sail'], ['charter', false, ''], ['boat trip', false, 'trip'],
   ['scooter', false, 'vespa'], ['bike', false, 'vespa bmx'], ['scooter parts', false, 'exhaust'], ['scooter rental', false, 'quad'],
   ['job', false, 'waiter'], ['emploi', false, 'waiter'], ['waiter job', false, 'waiter'], ['waiter', false, 'waiter anna'],
   ['looking for work', false, 'anna'], ['cherche emploi', false, 'anna'], ['cv', false, 'anna'],
@@ -108,6 +108,12 @@ const separated = [
     const shown = await p.evaluate(([stock, qs])=>qs.map(([q, inRentals])=>refineSearch(
       stock.filter(l=>listingMatchesQuery({desc:'', area:'Marigot', ...l}, q)), q, inRentals).map(l=>l.id).join(' ')), [stock, separated]);
     separated.forEach(([q, inRentals, want], i)=>assert.strictEqual(shown[i], want, `${page}: "${q}"${inRentals ? ' in rentals' : ''}`));
+    assert.strictEqual(await p.evaluate(l=>refineSearch([l], 'job').length, {t:'Might need a spray job', cat:'scoot', sub:'scooter-sale'}), 0);
+    // Only a rental matches (the i10 sample listing): an empty page with a button to the rentals.
+    await p.fill('#q', 'i10'); await p.press('#q', 'Enter');
+    assert.strictEqual(await p.evaluate(()=>gridList.length), 0, `${page}: "i10" is only for rent`);
+    await p.click('.no-results button');
+    assert(await p.evaluate(()=>gridList.length > 0 && gridList.every(isRentalPost)), `${page}: the button shows the rentals`);
     // The real search box: a search, then an emptied box brings everything back without Enter.
     await p.fill('#q', 'zzzz'); await p.press('#q', 'Enter');
     assert.strictEqual(await p.evaluate(()=>state.q), 'zzzz');
